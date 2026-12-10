@@ -77,7 +77,7 @@ try{for(const [width,options] of [[375,phone],[1440,desktop]]){
   await p.locator('#ow-ideas-list button',{hasText:'Add a dragon'}).click();
   await p.locator('#ow-ideas-title',{hasText:'That edit did not finish'}).waitFor();
   assert.equal(await p.locator('#ow-ideas-sub').textContent(),'Shared beta budget is paused. Play stays free.');
-  assert.match(await p.locator('#ow-ideas-note').textContent(),/available when shared editing resumes/);
+  assert.equal(await p.locator('#ow-ideas-note').textContent(),'The request stopped before generation.');
   assert.equal(await p.locator('#ow-ideas-left').isVisible(),false);
   assert.equal(await p.locator('#ow-ideas-list button').count(),4);await noOverflow(p,'375 failed');await p.screenshot({path:'qa/first-edit/failed-375.png'});
   const postsBeforePlay=t.posts.length;

@@ -756,7 +756,7 @@ function renderIdeas(){
   $('ow-ideas-actions').hidden=!ready;$('ow-ideas-more').hidden=!(left&&includedRemaining>0);
   $('ow-ideas-left').hidden=!left||busy||paused;
   $('ow-ideas-left').textContent=includedRemaining>0?freeEditsText():'No free AI edits left right now';
-  const note=paused?'Your included attempt will be available when shared editing resumes.':busy?'Keep this tab open. It can take a minute.':!left?'':includedRemaining>0?'Each try counts, even if it fails, and comes back 24 hours after you use it. Text edits only.':'They come back 24 hours after use. You can keep playing, or use your own Anthropic key in the editor.';
+  const note=paused?'The request stopped before generation.':busy?'Keep this tab open. It can take a minute.':!left?'':includedRemaining>0?'Each try counts, even if it fails, and comes back 24 hours after you use it. Text edits only.':'They come back 24 hours after use. You can keep playing, or use your own Anthropic key in the editor.';
   $('ow-ideas-note').textContent=note;$('ow-ideas-note').hidden=!note;
   $('ow-ideas-keep-playing').hidden=!paused;
   if(ideasMode==='working')tickIdeas();
