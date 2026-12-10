@@ -251,6 +251,7 @@
 #ow-ideas .ow-ideas-primary{background:#e0e4ea;border:none;color:#111;border-radius:10px;padding:8px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer}
 #ow-ideas .ow-ideas-primary:hover{background:#fff}
 #ow-ideas .ow-ideas-secondary{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);color:#e8ecf0;border-radius:10px;padding:8px 16px;font-family:inherit;font-size:14px;cursor:pointer}
+#ow-ideas-keep-playing{min-height:44px;margin-top:8px}
 .ow-ideas-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin:4px 0 6px}
 .ow-ideas-bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#7c3aed,#a855f7,#60a5fa);transition:width .9s linear}
 .ow-ideas-meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#c5cddb}
@@ -260,6 +261,10 @@
   padding:8px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #ow-ideas button:focus-visible{outline:3px solid #a9c6ff;outline-offset:2px}
 @media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}}
+@media(max-height:500px){
+  .ow-ideas-card:has(#ow-ideas-keep-playing:not([hidden])){max-height:calc(100dvh - 76px);overflow-y:auto}
+  .ow-ideas-card:has(#ow-ideas-keep-playing:not([hidden])) .ow-ideas-sub{display:block}
+}
 @media(prefers-reduced-motion:reduce){.ow-ideas-bar span{transition:none}}
 </style>
 
@@ -338,6 +343,7 @@
       </div>
       <p class="ow-ideas-left" id="ow-ideas-left"></p>
       <p class="ow-ideas-note" id="ow-ideas-note"></p>
+      <button type="button" class="ow-ideas-primary" id="ow-ideas-keep-playing" hidden>Keep playing</button>
     </div>
     <button type="button" class="ow-ideas-pill" id="ow-ideas-pill" hidden></button>
   </section>
@@ -704,7 +710,7 @@ const IDEAS=[
 ];
 const IDEAS_PREF='ow_ideas_card',SHARE_PROMPT='ow_share_prompt';
 const ideasBox=$('ow-ideas'),ideasCard=$('ow-ideas-card'),ideasPill=$('ow-ideas-pill');
-let ideasMode=null,ideasCollapsed=false,ideasDetail='',ideasTimer=null,ideasStarted=0,editSource='';
+let ideasMode=null,ideasCollapsed=false,ideasDetail='',ideasBudgetPaused=false,ideasTimer=null,ideasStarted=0,editSource='';
 function readStore(store,key){try{return store.getItem(key)}catch{return null}}
 function writeStore(store,key,value){try{value===null?store.removeItem(key):store.setItem(key,value)}catch{}}
 function freeEditsText(){return includedRemaining===1?'1 free AI edit left':includedRemaining+' free AI edits left'}
@@ -714,7 +720,7 @@ function runIdea(idea){
   mp('example_prompt_clicked');
   input.value=idea.prompt;editSource='idea';sendMessage();
   // sendMessage returns before any request when an edit cannot start; say why here too.
-  if(!isProcessing&&ideasMode){ideasMode='failed';ideasDetail=includedReason||'This edit could not start.';renderIdeas();}
+  if(!isProcessing&&ideasMode)ideasEnded(includedReason||'This edit could not start.');
 }
 function writeOwn(){if(!panelOpen)openPanel();else input.focus()}
 function ideasStage(seconds){
@@ -736,6 +742,7 @@ function renderIdeas(){
   if(!ideasMode||(ideasMode==='ideas'&&!left)){ideasBox.hidden=true;return}
   ideasBox.hidden=false;ideasCard.hidden=ideasCollapsed;ideasPill.hidden=!ideasCollapsed;
   const busy=ideasMode==='working'||ideasMode==='done',ready=ideasMode==='ready',failed=ideasMode==='failed';
+  const paused=failed&&ideasBudgetPaused;
   const canTry=left&&includedRemaining>0&&!busy&&!ready;
   $('ow-ideas-title').textContent=busy?'Claude is editing your game':ready?'Your version is ready':failed?'That edit did not finish':'Change this game with words';
   const sub=busy?'Your new version opens here by itself when it is ready.':ready?'Only you can see it. Share the link and friends can play your version.':failed?ideasDetail:canTry?'Pick an idea and Claude edits the game for you. No signup.':'';
@@ -747,13 +754,14 @@ function renderIdeas(){
   }
   $('ow-ideas-progress').hidden=!busy;
   $('ow-ideas-actions').hidden=!ready;$('ow-ideas-more').hidden=!(left&&includedRemaining>0);
-  $('ow-ideas-left').hidden=!left||busy;
+  $('ow-ideas-left').hidden=!left||busy||paused;
   $('ow-ideas-left').textContent=includedRemaining>0?freeEditsText():'No free AI edits left right now';
-  const note=busy?'Keep this tab open. It can take a minute.':!left?'':includedRemaining>0?'Each try counts, even if it fails, and comes back 24 hours after you use it. Text edits only.':'They come back 24 hours after use. You can keep playing, or use your own Anthropic key in the editor.';
+  const note=paused?'The request stopped before generation.':busy?'Keep this tab open. It can take a minute.':!left?'':includedRemaining>0?'Each try counts, even if it fails, and comes back 24 hours after you use it. Text edits only.':'They come back 24 hours after use. You can keep playing, or use your own Anthropic key in the editor.';
   $('ow-ideas-note').textContent=note;$('ow-ideas-note').hidden=!note;
+  $('ow-ideas-keep-playing').hidden=!paused;
   if(ideasMode==='working')tickIdeas();
   else if(ideasMode==='done'){$('ow-ideas-bar').style.width='100%';$('ow-ideas-stage').textContent='Done. Opening your version';ideasPill.textContent='Opening your version'}
-  else ideasPill.textContent=ready?'Share your version':left&&includedRemaining>0?'\u2728 '+freeEditsText():'\u2728 Edit this game';
+  else ideasPill.textContent=ready?'Share your version':left&&includedRemaining>0&&!paused?'\u2728 '+freeEditsText():'\u2728 Edit this game';
 }
 function syncIdeas(){
   if(!ideasMode){
@@ -767,12 +775,14 @@ function ideasWorking(){
   ideasMode='working';ideasCollapsed=false;ideasStarted=Date.now();clearInterval(ideasTimer);ideasTimer=setInterval(tickIdeas,1000);
   renderIdeas();if(!panelOpen)ideasCard.focus({preventScroll:true});
 }
-function ideasEnded(failure){
+function ideasEnded(failure,budgetPaused=false){
   clearInterval(ideasTimer);ideasTimer=null;
   if(!ideasMode)return;
-  ideasMode=failure===null?'done':'failed';ideasDetail=failure||'';renderIdeas();
+  ideasMode=failure===null?'done':'failed';ideasDetail=failure||'';ideasBudgetPaused=budgetPaused;renderIdeas();
 }
-$('ow-ideas-hide').onclick=()=>{ideasCollapsed=true;if(ideasMode==='ideas')writeStore(localStorage,IDEAS_PREF,'collapsed');renderIdeas();ideasPill.focus()};
+function collapseIdeas(){ideasCollapsed=true;if(ideasMode==='ideas')writeStore(localStorage,IDEAS_PREF,'collapsed');renderIdeas();ideasPill.focus()}
+$('ow-ideas-hide').onclick=collapseIdeas;
+$('ow-ideas-keep-playing').onclick=()=>{if(panelOpen)closePanel();collapseIdeas()};
 ideasPill.onclick=()=>{ideasCollapsed=false;renderIdeas();ideasCard.focus({preventScroll:true})};
 $('ow-ideas-more').onclick=()=>{writeStore(sessionStorage,SHARE_PROMPT,null);ideasMode='ideas';renderIdeas();$('ow-ideas-list').querySelector('button')?.focus()};
 $('ow-ideas-share').onclick=async()=>{const button=$('ow-ideas-share');if(await handleShare(currentVersionId,button))writeStore(sessionStorage,SHARE_PROMPT,null)};
@@ -841,6 +851,7 @@ async function sendMessage(){
   renderFunding();
   ideasWorking();
 
+  let budgetPaused=false;
   try{
     const headers={'Content-Type':'application/json',...Auth.headers()};
     const viewer=editViewer();
@@ -853,6 +864,7 @@ async function sendMessage(){
     if(!r.ok){
       if(included&&editViewer()===viewer){
         includedReason=data.detail||'Included creation could not complete.';
+        budgetPaused=data.code==='budget_paused'&&data.dispatched===false;
         if(previousEdit()?.id===body.request_id){
           if(data.dispatched===false)sessionStorage.removeItem(previousEditKey);
           else if(r.status===502&&data.code==='invalid_result'&&data.dispatched===true)failedEdit=body.request_id;
@@ -894,7 +906,7 @@ async function sendMessage(){
     addMsg('assistant','Error: '+(err.name==='AbortError'?'Stopped waiting; this does not cancel or refund an already-dispatched attempt.':err.message));
     const previous=previousEdit()?.id;
     const recovery=included&&previous&&failedEdit!==previous?' Open Edit Game and choose Check previous edit.':'';
-    ideasEnded((err.name==='AbortError'?'Stopped waiting. The edit may still finish and count.':err.message)+recovery);
+    ideasEnded((err.name==='AbortError'?'Stopped waiting. The edit may still finish and count.':err.message)+recovery,budgetPaused);
     setStatus('Failed','ow-error');setTimeout(()=>setStatus(''),3000);
   }finally{
     creationWait=null;$('ow-stop-waiting').hidden=true;sendBtn.disabled=false;isProcessing=false;funding.disabled=false;$('ow-use-own-key').disabled=false;$('ow-btn-apikey').disabled=false;
