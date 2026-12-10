@@ -12,6 +12,7 @@ Use the **Open World** menu during play to visit [Hangar Lake Resort](https://op
 
 - **Play first.** The game runs without an account.
 - **Change it in plain words.** Try an included text edit when the shared allowance is available. Saved changes stay private until you share them.
+- **Keep playing when shared editing pauses.** Choose **Keep playing** to return to the game. Reopen **Edit Game** in the same tab to find your draft.
 - **Pick up an interrupted edit.** Open **Edit Game** and choose **Check previous edit**. If a version saved, open it from the result.
 - **Share and play others' games.** Public games can be played and starred without exposing your chat.
 - **Optional own-key mode.** Choose your own Anthropic key to use provider billing for your edits.

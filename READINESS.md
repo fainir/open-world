@@ -56,6 +56,7 @@ Production https://open-world.gg. FastAPI/SQLite/static studio; exact run/test/d
 | ID | Flow or gate | Status | Evidence / next action |
 |---|---|---|---|
 | X4 | A new visitor reaches a first AI edit in one click and is asked to share it | verified | [Acceptance](qa/first-edit.md): PR #15 (625a53d) deployed as 97ea2a97 SUCCESS, live equals main. Live 375/1440 card over the real game; one real included edit via "Turn the sky purple" saved private version 2 in 15.3 s with the share prompt and 1 edit left. 73 unittest, 8 node, synthetic 375/1440 states. Weekly read: `POST /api/chat` plus `POST /api/chat/idea`. |
+| X10 | Return to play after a shared-budget refusal | building | At phone and desktop widths, keep the attempted edit in the draft and give the reader a labeled path back to the game. Preserve success, sharing and other failure paths. |
 
 ## Share loop and portal - November 3
 

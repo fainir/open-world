@@ -20,6 +20,9 @@ async function fresh(options,setup){
  return {c,p,errors,posts,external,holdNext(){return new Promise(resolve=>{hold=route=>resolve(route)})},failNext(json){fail=json}};
 }
 const card=p=>p.locator('#ow-ideas-card'),pill=p=>p.locator('#ow-ideas-pill');
+async function openHomeIdeas(p){
+ await pill(p).click();await card(p).waitFor();
+}
 async function noOverflow(p,label){
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,label+' horizontal overflow');
  const box=await card(p).boundingBox(),vw=p.viewportSize().width,vh=p.viewportSize().height;
@@ -28,7 +31,9 @@ async function noOverflow(p,label){
 }
 try{for(const [width,options] of [[375,phone],[1440,desktop]]){
  const t=await fresh(options),p=t.p;const shot=name=>p.screenshot({path:`qa/first-edit/${name}-${width}.png`});
- await p.goto(base+'/');await card(p).waitFor();
+ await p.goto(base+'/');
+ if(width===1440)await p.locator('#ow-fab').click();
+ await openHomeIdeas(p);
  assert.equal(await p.locator('#ow-ideas-title').textContent(),'Change this game with words');
  assert.equal(await p.locator('#ow-ideas-left').textContent(),'2 free AI edits left');
  const chips=await p.locator('#ow-ideas-list button').allTextContents();
@@ -67,17 +72,26 @@ try{for(const [width,options] of [[375,phone],[1440,desktop]]){
  assert.deepEqual(t.errors,[]);assert.deepEqual(t.external,[]);await t.c.close();
 }
  // Phone: a failure keeps the draft and says why; ideas remain while edits are left; the last edit says none remain.
- {const t=await fresh(phone),p=t.p;await p.goto(base+'/');await card(p).waitFor();
+ {const t=await fresh(phone),p=t.p;await p.goto(base+'/');await openHomeIdeas(p);
   t.failNext({detail:'Shared beta budget is paused. Play stays free.',code:'budget_paused',dispatched:false});
   await p.locator('#ow-ideas-list button',{hasText:'Add a dragon'}).click();
   await p.locator('#ow-ideas-title',{hasText:'That edit did not finish'}).waitFor();
   assert.equal(await p.locator('#ow-ideas-sub').textContent(),'Shared beta budget is paused. Play stays free.');
+  assert.match(await p.locator('#ow-ideas-note').textContent(),/available when shared editing resumes/);
+  assert.equal(await p.locator('#ow-ideas-left').isVisible(),false);
   assert.equal(await p.locator('#ow-ideas-list button').count(),4);await noOverflow(p,'375 failed');await p.screenshot({path:'qa/first-edit/failed-375.png'});
+  const postsBeforePlay=t.posts.length;
+  await p.getByRole('button',{name:'Keep playing',exact:true}).tap();await pill(p).waitFor();
+  assert.equal(await card(p).isVisible(),false);
+  assert.equal(await p.locator('#ow-panel.ow-open').count(),0);
+  assert.equal(t.posts.length,postsBeforePlay);
+  await pill(p).click();await card(p).waitFor();
   await p.locator('#ow-ideas-list button',{hasText:'Write your own'}).click();await p.locator('#ow-panel.ow-open').waitFor();
   assert.match(await p.locator('#ow-input').inputValue(),/^Add a big friendly dragon /);await p.locator('#ow-panel-close').click();
   // Typed edits keep the original path.
   t.failNext({detail:'Synthetic typed failure.',dispatched:false});await p.locator('#ow-fab').click();await p.locator('#ow-input').fill('A small typed change');
   await p.getByRole('button',{name:'Send game change',exact:true}).click();await p.locator('#ow-messages',{hasText:'Synthetic typed failure.'}).waitFor();
+  assert.equal(await p.getByRole('button',{name:'Keep playing',exact:true}).isVisible(),false);
   assert.equal(t.posts.at(-1).path,'/api/chat');await p.locator('#ow-panel-close').click();
   await p.locator('#ow-ideas-list button',{hasText:'Turn the sky purple'}).click();await p.waitForURL(/\/v\//);
   await p.locator('#ow-ideas-title',{hasText:'Your version is ready'}).waitFor();await p.locator('#ow-ideas-left',{hasText:'1 free AI edit left'}).waitFor();
