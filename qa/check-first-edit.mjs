@@ -117,13 +117,15 @@ try{for(const [width,options] of [[375,phone],[1440,desktop]]){
   });
   await p.locator('#ow-img-preview').waitFor();
   await note.filter({hasText:'Image edits use your Anthropic API key.'}).waitFor();
-  const box=await note.boundingBox();
+  const remove=p.getByRole('button',{name:'Remove attached image',exact:true});
+  const box=await note.boundingBox(),removeBox=await remove.boundingBox();
   assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=options.viewport.height);
+  assert.ok(removeBox.y+removeBox.height<=box.y,'Remove stays above the notice even for a tiny image');
   await p.locator('#ow-use-own-key').click();
   await p.locator('#ow-apikey-modal.ow-show').waitFor();
   await p.locator('#ow-apikey-close').click();
   assert.equal(await note.isVisible(),true);
-  await p.getByRole('button',{name:'Remove attached image',exact:true}).click();
+  await remove.click();
   assert.equal(await note.textContent(),'');
   assert.equal(await p.locator('#ow-img-preview').isVisible(),false);
   assert.deepEqual(t.posts,[]);assert.deepEqual(t.errors,[]);await t.c.close();
