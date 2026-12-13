@@ -57,6 +57,7 @@ Production https://open-world.gg. FastAPI/SQLite/static studio; exact run/test/d
 |---|---|---|---|
 | X4 | A new visitor reaches a first AI edit in one click and is asked to share it | verified | [Acceptance](qa/first-edit.md): PR #15 (625a53d) deployed as 97ea2a97 SUCCESS, live equals main. Live 375/1440 card over the real game; one real included edit via "Turn the sky purple" saved private version 2 in 15.3 s with the share prompt and 1 edit left. 73 unittest, 8 node, synthetic 375/1440 states. Weekly read: `POST /api/chat` plus `POST /api/chat/idea`. |
 | X10 | Return to play after a shared-budget refusal | verified | [PR #28](https://github.com/fainir/open-world/pull/28) passed 102 tests, independent review and the first-edit browser regression. The live 375, 667 and 1440 px replays each returned to the real game through **Keep playing** and preserved the draft. [Production proof](https://github.com/fainir/oss-growth/blob/00d16bdc/qa/marketing-2026-12-10/openworld-paused-edit-recovery.md#live-recovery). |
+| X11 | See the Anthropic API key requirement as soon as an image is attached | building | [First-edit browser regression](qa/check-first-edit.mjs) checks the notice before Send, after closing the key dialog and after removing the image on phone and desktop. The notice uses the editor's existing status pattern. Confirm the same flow on the serving release. |
 
 ## Share loop and portal - November 3
 

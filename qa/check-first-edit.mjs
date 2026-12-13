@@ -100,9 +100,37 @@ try{for(const [width,options] of [[375,phone],[1440,desktop]]){
   assert.equal(await p.locator('#ow-ideas-more').isVisible(),false);assert.match(await p.locator('#ow-ideas-note').textContent(),/come back 24 hours after use/);
   await noOverflow(p,'375 none left');await p.screenshot({path:'qa/first-edit/none-left-375.png'});
   assert.deepEqual(t.errors,[]);assert.deepEqual(t.external,[]);await t.c.close();}
+ // Disclose the key requirement before a visitor sends the first image edit.
+ for(const [width,options] of [[375,phone],[1440,desktop]]){
+  const t=await fresh(options),p=t.p;await p.goto(base+'/');
+  const open=p.locator('#ow-fab');
+  if(width===375)await open.tap();else await open.press('Enter');
+  await p.waitForFunction(()=>document.getElementById('ow-panel').getBoundingClientRect().right<=innerWidth);
+  const note=p.locator('#ow-img-key-note');
+  assert.equal(await note.textContent(),'');
+  const chooser=p.waitForEvent('filechooser');
+  const attach=p.getByRole('button',{name:'Attach an image',exact:true});
+  if(width===375)await attach.tap();else await attach.press('Enter');
+  await (await chooser).setFiles({
+   name:'fixture.png',mimeType:'image/png',
+   buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aSfoAAAAASUVORK5CYII=','base64')
+  });
+  await p.locator('#ow-img-preview').waitFor();
+  await note.filter({hasText:'Image edits use your Anthropic API key.'}).waitFor();
+  const box=await note.boundingBox();
+  assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=options.viewport.height);
+  await p.locator('#ow-use-own-key').click();
+  await p.locator('#ow-apikey-modal.ow-show').waitFor();
+  await p.locator('#ow-apikey-close').click();
+  assert.equal(await note.isVisible(),true);
+  await p.getByRole('button',{name:'Remove attached image',exact:true}).click();
+  assert.equal(await note.textContent(),'');
+  assert.equal(await p.locator('#ow-img-preview').isVisible(),false);
+  assert.deepEqual(t.posts,[]);assert.deepEqual(t.errors,[]);await t.c.close();
+ }
  // Returning editors and own-key mode never see the ideas card.
  for(const setup of [{ow_session_id:'00000000-0000-4000-8000-000000000000'},{ow_ai_funding:'byok'}]){
   const t=await fresh(desktop,setup),p=t.p;await p.goto(base+'/');await p.locator('#ow-included-status').filter({hasText:/attempts|Anthropic/}).waitFor();await p.waitForTimeout(300);
   assert.equal(await p.locator('#ow-ideas').isVisible(),false,JSON.stringify(setup));await t.c.close();}
- console.log('375/1440: ideas over the game with the plain free-edit count, hide/restore, one-click included edit on /api/chat/idea with live progress, private version, share prompt and link, failure detail with ideas kept, typed edits on /api/chat, none-left copy, no card for returning or own-key editors; no overflow, 44px targets, no page errors or external requests.');
+ console.log('375/1440: ideas over the game with the plain free-edit count, hide/restore, one-click included edit on /api/chat/idea with live progress, private version, share prompt and link, failure detail with ideas kept, typed edits on /api/chat, none-left copy, image-edit key disclosed before sending, no card for returning or own-key editors; no overflow, 44px targets, no page errors or external requests.');
 }finally{await browser.close();}
