@@ -19,7 +19,7 @@ Use the **Open World** menu during play to visit [Hangar Lake Resort](https://op
 
 Made by [Nir Feinstein](https://nirfeinste.in). Feedback and bug reports are welcome in [Issues](https://github.com/fainir/open-world/issues).
 
-## Try a two-minute resort visit
+## Try a first resort visit
 
 Open [Hangar Lake Resort](https://open-world.gg/island/resort) and choose **Play the resort** after it loads. On a phone, turn it sideways for the movement controls. Choose **Go outside** to reach the front entrance, then use the movement controls to walk a short loop and find the entrance again.
 
