@@ -8,7 +8,7 @@ const browser=await chromium.launch({headless:true,executablePath:'/Applications
 const config="window.SiteAnalyticsConfig={gaId:'G-SYNTHETIC',mixpanelToken:'"+'a'.repeat(32)+"',betterloopKey:'bl_synthetic_public_key'};";
 const sdk="window.__sdkCalls=[];window.Betterloop={init:o=>__sdkCalls.push(['init',o]),shutdown:o=>__sdkCalls.push(['shutdown',o]),track:e=>__sdkCalls.push(['track',e])};";
 async function fixture(width,options={}) {
- const context=await browser.newContext({viewport:{width,height:900}}),requests=[];let delayed;
+ const context=await browser.newContext({viewport:{width,height:options.height??900},hasTouch:options.touch??false,isMobile:options.touch??false}),requests=[];let delayed;
  await context.route('**/*',async route=>{
   const u=new URL(route.request().url());
   if(u.pathname.endsWith('/analytics-config.js'))return route.fulfill({contentType:'text/javascript',body:config});
@@ -26,12 +26,47 @@ async function fixture(width,options={}) {
  await page.goto(base+(options.blocked?'/privacy':'/')+'?private=sentinel-DO-NOT-SEND#secret-sentinel',{waitUntil:'domcontentloaded',timeout:120000});console.log('Fixture page ready',width,options);
  return {context,page,requests,errors,release:()=>delayed?.()};
 }
-async function open(page){const button=page.locator('[data-analytics-open]').last();if(!await button.isVisible()){const editor=page.locator('#ow-fab');if(await editor.count())await editor.click();}await button.click();await page.getByRole('dialog',{name:'Optional website analytics',exact:true}).waitFor();}
+async function open(page) {
+ const editor=page.locator('#ow-panel');
+ if(await editor.count()&&!await editor.evaluate(el=>el.classList.contains('ow-open'))) {
+  await page.locator('#ow-fab').click();
+ }
+ await page.locator('[data-analytics-open]').last().click();
+ await page.getByRole('dialog',{name:'Optional website analytics',exact:true}).waitFor();
+}
 try {
+ for(const [width,height] of [[320,568],[667,375]]) {
+  const f=await fixture(width,{height,touch:true});
+  await f.page.locator('#ow-fab').tap();
+  const panel=f.page.locator('#ow-panel.ow-open');
+  await panel.waitFor();
+  const draft=panel.getByRole('textbox',{name:'Describe a game change'});
+  await draft.fill('Move the wooden sign');
+  const choice=panel.getByRole('button',{name:'Analytics choices',exact:true});
+  await choice.tap({timeout:5000});
+  const dialog=f.page.getByRole('dialog',{name:'Optional website analytics',exact:true});
+  const off=dialog.getByRole('button',{name:'Keep analytics off',exact:true});
+  await off.waitFor();
+  assert.equal(await off.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+  await off.tap();
+  await dialog.waitFor({state:'hidden'});
+  assert.equal(await choice.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await draft.inputValue(),'Move the wooden sign');
+  assert.deepEqual(f.requests,[]);
+  assert.deepEqual(f.errors,[]);
+  await f.context.close();
+  console.log(width+'x'+height+': touch choices, focus return and no data collection while off');
+ }
  for(const width of [375,1440]) {
   const f=await fixture(width);assert.equal(f.requests.length,0);assert.equal(await f.page.evaluate(()=>Object.keys(localStorage).some(k=>k.endsWith('.device'))),false);
   await open(f.page);const dialog=f.page.getByRole('dialog',{name:'Optional website analytics',exact:true});
   assert.equal(await dialog.getByRole('button',{name:'Keep analytics off',exact:true}).evaluate(el=>el===document.activeElement),true);
+  await f.page.keyboard.press('Escape');
+  await dialog.waitFor({state:'hidden',timeout:5000});
+  assert.equal(await f.page.locator('#ow-panel.ow-open [data-analytics-open]').evaluate(el=>el===document.activeElement),true);
+  assert.deepEqual(f.requests,[]);
+  await open(f.page);
   for(let i=0;i<10;i++){await f.page.keyboard.press('Tab');assert.equal(await dialog.evaluate(el=>el.contains(document.activeElement)),true);}
   assert.equal(await dialog.evaluate(el=>el.scrollWidth<=innerWidth),true);
   await f.page.screenshot({path:'qa/analytics-choices-'+width+'.jpg',type:'jpeg',quality:75});
