@@ -31,6 +31,7 @@ Production https://open-world.gg. FastAPI/SQLite/static studio; exact run/test/d
 
 | T1 | Optional public studio analytics, explicit device choice and safe payload/route boundaries | verified | [Source and actual375/1440 acceptance](qa/analytics.md):30 ASGI and8 analytics cases, all three transports intercepted, withdrawal/races and memory lock pass. No real provider receipt is claimed |
 | T2 | Existing analytics project configuration and public rollout/receipt | verified | [Actual public release](qa/analytics.md), [live375/1440](qa/analytics-live.log), [exact public config/source/health](qa/analytics-public-http.log). Genuine Google204, Mixpanel200/body1 and cross-origin Betterloop200/bodyok; actual Store action to all3, no pre-consent requests, sanitized context, withdrawal, private account/contact exclusion and GPC pass. Same existing service/data volume; dashboard visibility is not inferred from HTTP proof |
+| T3 | Reach analytics choices from the editor on a short phone | building | The live 320 × 568 viewport clipped the editor control. Give the existing editor panel vertical scrolling so players can reach the choices by touch or keyboard. Verify the dialog, focus return, draft input and default-off behavior. [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) · [Keyboard access](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html) |
 
 ## Contact, email and current costs - October 31
 
