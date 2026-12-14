@@ -31,7 +31,7 @@ Production https://open-world.gg. FastAPI/SQLite/static studio; exact run/test/d
 
 | T1 | Optional public studio analytics, explicit device choice and safe payload/route boundaries | verified | [Source and actual375/1440 acceptance](qa/analytics.md):30 ASGI and8 analytics cases, all three transports intercepted, withdrawal/races and memory lock pass. No real provider receipt is claimed |
 | T2 | Existing analytics project configuration and public rollout/receipt | verified | [Actual public release](qa/analytics.md), [live375/1440](qa/analytics-live.log), [exact public config/source/health](qa/analytics-public-http.log). Genuine Google204, Mixpanel200/body1 and cross-origin Betterloop200/bodyok; actual Store action to all3, no pre-consent requests, sanitized context, withdrawal, private account/contact exclusion and GPC pass. Same existing service/data volume; dashboard visibility is not inferred from HTTP proof |
-| T3 | Reach analytics choices from the editor on a short phone | building | The live 320 × 568 viewport clipped the editor control. Give the existing editor panel vertical scrolling so players can reach the choices by touch or keyboard. Verify the dialog, focus return, draft input and default-off behavior. [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) · [Keyboard access](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html) |
+| T3 | Reach analytics choices from the editor on a short phone | verified | [PR #32](https://github.com/fainir/open-world/pull/32) passed 102 source tests and independent touch and keyboard checks. On the live release at 09:52 Jerusalem on December 14, tracked swipes reached the control at 320 × 568 and 667 × 375. At 1440 × 900, two Escapes closed the dialog and then the editor, with focus restored at both steps. All four widths preserved draft input. The production consent check intercepted both providers after Allow and recorded no application writes. [Release](https://railway.com/project/0715cb1d-44c0-48c3-94e7-bedc0de00ede/service/f913ee3a-6dee-4891-8dd1-80dd849e6681?id=6beca086-54bd-4310-9475-f01b935f1783) · [Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) |
 
 ## Contact, email and current costs - October 31
 
@@ -79,6 +79,8 @@ No buildable row remains in this scoped release. The limited included beta is de
 Shared inherited credential and provider-budget actions stay in the portfolio ledger; no duplicate owner request here. Hosted CI no longer needs an allowance action. No new provider review is required for unchanged configuration.
 
 ## Log (last10)
+
+- 2026-12-14 - Live phone and landscape swipes reached Analytics choices. Desktop Escape dismissed the dialog before the editor. Dismissal returned focus and preserved the draft. [Verified release](https://github.com/fainir/open-world/pull/32).
 
 - 2026-11-22. Public Chrome followed the new city controls through the Diving Contest, and tested the Arcade board and Gallery controls in a compact touch viewport. [City gameplay guide](qa/city-play-guide.md)
 
