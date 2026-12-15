@@ -70,7 +70,8 @@ Production https://open-world.gg. FastAPI/SQLite/static studio; exact run/test/d
 | X8 | Remix landing toast does not cover the ideas card | open | At 375 the 3 s "Remix: describe a change..." toast sits over two idea buttons ([screenshot](qa/share-loop/live/remix-375.jpg)). Fix: show the toast only when the ideas card stays hidden after the allowance check. |
 | X9 | Let recipients start the published OpenWorld demos when the game is ready | verified | All five first-party shared demos now have a guarded Start and Retry. [PR #24](https://github.com/fainir/open-world/pull/24) passed 88 tests and is live. Enchanted Forest passed normal, delayed and failed loads in both the shared page and Remix on 375px and 1440px. The opaque sandbox remains in place. [Live game](https://open-world.gg/shared/0cf0e229) · [Provider readback](https://railway.com/project/0715cb1d-44c0-48c3-94e7-bedc0de00ede/service/f913ee3a-6dee-4891-8dd1-80dd849e6681?id=c9c3d130-905c-4fae-a306-766c8cc49d3f) · [Browser evidence](qa/shared-demo-startup.md). |
 | X12 | Prepare the standalone guest game and covers for ZokoGames Basic Launch | verified | The unzipped game ran inside a cross-origin browser frame at 360 × 780, 740 × 360 and 1440 × 900. The game starts with a delayed or missing SDK. Touch menus can be opened and closed, and the SDK fixture records starts, pauses and resumes. [Build and artwork](release/zokogames/README.md) · [Browser check](qa/check-zokogames-zip.mjs). |
-| X13 | Confirm where ZokoGames would feature the game before deciding to submit | waiting | First reply sent December 15. Check the publisher’s reply December 17 through the portfolio growth review. Submission requires the owner’s developer account and agreement once a placement is worth testing. Start audience measurement at verified public placement. |
+| X13 | Confirm the ZokoGames placement and play the exact guest archive in the official preview | verified | ZokoGames confirmed catalog, category, search and studio placement after approval. The public Preview recorded SDK initialization, start and stop. An anonymous download from the [review prerelease](https://github.com/fainir/open-world/releases/tag/zokogames-preview-2026-12-15) matched the tested archive byte for byte. Gmail Sent confirmed the publisher follow-up. [Placement and preview](https://github.com/fainir/oss-growth/blob/ebab6086/qa/marketing-2026-12-15/openworld-zokogames.md#publisher-placement-and-preview). |
+| X14 | Complete the ZokoGames developer signup for Basic Launch submission | owner | The passwordless form is open in personal Chrome with the OpenWorld address filled in. The owner reviews the terms and completes signup. The verified archive and three covers are available for studio submission after that step. [Exact owner action](https://github.com/fainir/oss-growth/blob/ebab6086/OWNER-TODO.md#38-complete-the-zokogames-developer-signup-for-openworld). |
 
 ## Remaining buildable work
 
@@ -78,9 +79,13 @@ No buildable row remains in this scoped release. The limited included beta is de
 
 ## Owner / waiting
 
+1. Complete the passwordless [ZokoGames developer signup](https://developer.zokogames.com/signup?next=%2Fonboarding) staged in Chrome. This opens studio setup and unblocks X14.
+
 Shared inherited credential and provider-budget actions stay in the portfolio ledger; no duplicate owner request here. Hosted CI no longer needs an allowance action. No new provider review is required for unchanged configuration.
 
 ## Log (last10)
+
+- 2026-12-15 - ZokoGames confirmed Basic Launch catalog discovery. Its official Preview recorded start and stop from the exact guest archive. The public technical-review download matched the tested ZIP. [Review prerelease](https://github.com/fainir/open-world/releases/tag/zokogames-preview-2026-12-15).
 
 - 2026-12-14 - Live phone and landscape swipes reached Analytics choices. Desktop Escape dismissed the dialog before the editor. Dismissal returned focus and preserved the draft. [Verified release](https://github.com/fainir/open-world/pull/32).
 
