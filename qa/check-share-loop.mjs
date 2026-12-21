@@ -19,8 +19,6 @@ async function open(options,mode){
  await c.addInitScript(mode=>{
   if(window!==top)return;// The opaque game frame rejects storage on purpose.
   localStorage.setItem('openworld.analytics.v1','off');
-  // A returning visitor's old chat must not block a remix.
-  if(location.pathname.startsWith('/v/'))localStorage.setItem('ow_session_id','qa-old-session');
   window.__shares=[];
   if(mode==='sheet')Object.defineProperty(Navigator.prototype,'share',{configurable:true,value:async data=>{window.__shares.push(data)}});
   else Object.defineProperty(Navigator.prototype,'share',{configurable:true,value:undefined});
@@ -73,6 +71,7 @@ try{for(const [width,options] of widths){
  assert.equal(await p.locator('#ow-game').getAttribute('src'),'/game/base?autoplay=1');
  // 3. Remix this opens the editor on that version, with a fresh chat.
  await bar(p,width);
+ await p.evaluate(()=>localStorage.setItem('ow_session_id','qa-old-session'));
  const allowance=base+'/api/creation-allowance';
  let releaseAllowance,remaining=1;
  const allowanceReady=new Promise(resolve=>{releaseAllowance=resolve;});
@@ -85,7 +84,7 @@ try{for(const [width,options] of widths){
  await p.getByRole('link',{name:'Remix this'}).click();
  await allowanceRequested;
  await p.waitForURL(u=>u.pathname==='/v/'+game.id);assert.equal(new URL(p.url()).search,'','remix flag is removed after use');
- assert.equal(await p.evaluate(()=>localStorage.getItem('ow_session_id')),null,'old chat cleared for the remix');
+ assert.equal(await p.evaluate(()=>localStorage.getItem('ow_session_id')),'qa-old-session','the remix leaves the saved chat available');
  const toast=p.locator('#ow-toast.ow-show',{hasText:'Remix: describe a change and it becomes your own copy.'});
  try{assert.equal(await toast.count(),0,'no remix toast while the allowance is still loading');}finally{releaseAllowance();}
  const ideas=p.locator('#ow-ideas-card');

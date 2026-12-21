@@ -396,6 +396,7 @@
       <button class="ow-modal-close" id="ow-versions-close">&times;</button>
       <h3>Version History</h3>
       <div id="ow-versions-list"></div>
+      <a class="ow-hdr-btn" id="ow-resume-saved" href="/" hidden>Return to saved game</a>
     </div>
   </div>
 
@@ -470,13 +471,25 @@ const fab=$('ow-fab'),panel=$('ow-panel'),msgs=$('ow-messages'),input=$('ow-inpu
   apiKeyInput=$('ow-api-key'),apikeyModalInput=$('ow-apikey-input');
 
 // ── State ──
-// "Remix this" on a shared game lands on /v/<id>?remix=1: start a new chat from that version,
-// the same way the store's Play does, so the first edit branches a private copy.
-const remixing=/^\/v\/[a-f0-9-]+$/.test(location.pathname)&&new URLSearchParams(location.search).get('remix')==='1';
-const playOnHome=location.pathname==='/'&&new URLSearchParams(location.search).get('signin')!=='1';
-if(remixing){localStorage.removeItem(SK.SESSION);history.replaceState(history.state,'',location.pathname)}
-let sessionId=localStorage.getItem(SK.SESSION);
-let currentVersionId=localStorage.getItem(SK.VERSION);
+// A public preview starts its own chat without replacing the last saved game.
+const route=new URL(location.href);
+const versionPage=/^\/v\/[a-f0-9-]+$/.test(route.pathname);
+const remixRequested=versionPage&&route.searchParams.get('remix')==='1';
+const remixing=versionPage&&(remixRequested||history.state?.openWorldRemix===true);
+const basePreview=route.pathname==='/'&&route.searchParams.get('preview')==='base';
+const playOnHome=route.pathname==='/'&&route.searchParams.get('signin')!=='1';
+let previewOnly=remixing||basePreview;
+const previewPrefix='ow_preview_';
+const previewId=previewOnly?(history.state?.openWorldPreviewId||crypto.randomUUID?.()):null;
+const previewChatKey=previewId?`${previewPrefix}${previewId}_chat`:null;
+if(remixRequested||(previewId&&!history.state?.openWorldPreviewId)){
+  route.searchParams.delete('remix');
+  history.replaceState({...history.state,openWorldRemix:remixing,openWorldPreviewId:previewId},'',route);
+}
+let previewChat=null;
+try{if(previewChatKey)previewChat=JSON.parse(readStore(sessionStorage,previewChatKey));}catch{}
+let sessionId=previewOnly?(previewChat?.sid||null):localStorage.getItem(SK.SESSION);
+let currentVersionId=basePreview?null:localStorage.getItem(SK.VERSION);
 let panelOpen=false;
 let isProcessing=false;
 let pendingVersionUrl=null;
@@ -494,7 +507,7 @@ const Auth={
   getToken(){return localStorage.getItem(SK.TOKEN)},
   getUser(){try{return JSON.parse(localStorage.getItem(SK.USER))}catch{return null}},
   setAuth(token,user){localStorage.setItem(SK.TOKEN,token);localStorage.setItem(SK.USER,JSON.stringify(user));resetEditRecovery()},
-  clearAuth(){localStorage.removeItem(SK.TOKEN);localStorage.removeItem(SK.USER);resetEditRecovery()},
+  clearAuth(){localStorage.removeItem(SK.TOKEN);localStorage.removeItem(SK.USER);discardPreviewChats();resetEditRecovery()},
   isLoggedIn(){return!!this.getToken()},
   headers(){
     let guest=localStorage.getItem(SK.GUEST);
@@ -611,7 +624,8 @@ document.querySelectorAll('.ow-modal-overlay').forEach((modal,index)=>{
 
 // Included usage is an explicit mode. Saving a key never silently pays for it.
 const funding=$('ow-funding'),includedStatus=$('ow-included-status');
-const previousEditKey='ow_included_request',checkPrevious=$('ow-check-previous'),openPrevious=$('ow-open-previous');
+const previousEditKey=previewId?`${previewPrefix}${previewId}_edit`:'ow_included_request';
+const checkPrevious=$('ow-check-previous'),openPrevious=$('ow-open-previous');
 funding.value=localStorage.getItem(SK.FUNDING)==='byok'?'byok':'included';
 let includedEnabled=false,includedRemaining=0,includedReason='',creationWait=null,recoveredEdit=null,failedEdit=null;
 let recoveryViewer=editViewer();
@@ -627,8 +641,23 @@ function resetEditRecovery(){
   writeStore(sessionStorage,previousEditKey,null);recoveredEdit=null;failedEdit=null;includedReason='';renderFunding();
 }
 addEventListener('storage',event=>{
-  if(event.key===SK.TOKEN||event.key===SK.GUEST||event.key===null)resetEditRecovery();
+  if(event.key===SK.TOKEN||event.key===SK.GUEST||event.key===null){
+    if(event.key!==SK.GUEST||event.oldValue!==null)discardPreviewChats();
+    resetEditRecovery();
+  }
 });
+function discardPreviewChats(){
+  for(const key of Object.keys(sessionStorage))if(key.startsWith(previewPrefix))sessionStorage.removeItem(key);
+  previewChat=null;
+  if(!previewOnly)return;
+  sessionId=null;
+  msgs.textContent='';
+  input.value='';input.style.height='auto';
+  pendingImageB64=null;pendingImageType=null;pendingSendAfterKey=false;
+  showAttachedImage(false);
+  setStatus('');
+  creationWait?.abort();
+}
 function renderFunding(){
   apiKeyInput.closest('.ow-apikey').hidden=funding.value!=='byok';
   includedStatus.textContent=funding.value==='byok'?'Your Anthropic account pays for these requests. Included allowance is untouched.':includedReason||(!includedEnabled?'Included Claude creation is currently unavailable. Play stays free; using your own key is optional.':includedRemaining+' included attempts left in the rolling 24-hour allowance. Text only; shared budget and size limits apply. No signup needed for a guest demo.');
@@ -690,11 +719,12 @@ async function refreshAllowance(){
 funding.onchange=()=>{localStorage.setItem(SK.FUNDING,funding.value);includedReason='';renderFunding();renderIdeas();};
 $('ow-use-own-key').onclick=()=>{funding.value='byok';funding.onchange();$('ow-btn-apikey').click();};
 renderFunding();
-async function includedRequestId(message){
+async function includedRequestId({message,session_id,current_version_id},viewer){
   if(!crypto?.subtle||!crypto?.randomUUID)throw Error('This browser cannot preserve a safe creation reference. Use an up-to-date browser or choose your own key.');
   resetEditRecovery();
-  const material=JSON.stringify({message,session_id:sessionId,current_version_id:currentVersionId});
+  const material=JSON.stringify({message,session_id,current_version_id});
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(material)),hash=[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,'0')).join('');
+  if(editViewer()!==viewer)return null;
   const previous=previousEdit();
   if(previous?.hash===hash&&typeof previous.id==='string'){
     if(failedEdit===previous.id)throw Error('Revise your draft before sending this edit again.');
@@ -864,15 +894,21 @@ async function sendMessage(){
   ideasWorking();
 
   let budgetPaused=false;
+  let viewer;
+  const viewerChanged=()=>viewer!==undefined&&editViewer()!==viewer;
   try{
     const headers={'Content-Type':'application/json',...Auth.headers()};
-    const viewer=editViewer();
-    const body={message,session_id:sessionId,current_version_id:currentVersionId,funding:included?'included':'byok'};
-    if(included)body.request_id=await includedRequestId(message);else body.api_key=apiKey;
+    viewer=editViewer();
+    // After a text reply, edits continue from the copy already made in this preview's chat.
+    const editVersionId=previewOnly&&sessionId?null:currentVersionId;
+    const body={message,session_id:sessionId,current_version_id:editVersionId,funding:included?'included':'byok'};
+    if(included)body.request_id=await includedRequestId(body,viewer);else body.api_key=apiKey;
+    if(viewerChanged())return;
     if(imgB64)body.image={data:imgB64,media_type:imgType};
     creationWait=new AbortController();$('ow-stop-waiting').hidden=false;
     const r=await fetch(source==='idea'?'/api/chat/idea':'/api/chat',{method:'POST',headers,body:JSON.stringify(body),signal:creationWait.signal});
     const data=await r.json();
+    if(viewerChanged())return;
     if(!r.ok){
       if(included&&editViewer()===viewer){
         includedReason=data.detail||'Included creation could not complete.';
@@ -889,7 +925,7 @@ async function sendMessage(){
 
     thinkEl.remove();
     if(data.session_id)sessionId=data.session_id;
-    localStorage.setItem(SK.SESSION,sessionId);
+    if(sessionId&&(!previewOnly||data.version_id))localStorage.setItem(SK.SESSION,sessionId);
 
     mp('chat_message_sent');
     if(data.message&&!data.version_id){
@@ -900,6 +936,8 @@ async function sendMessage(){
       const desc=data.description||'Changes applied!';
       addAssistantMsg(desc,data.version_id,data.version_number);
       if(data.version_id){
+        if(previewChatKey)writeStore(sessionStorage,previewChatKey,null);
+        previewOnly=false;
         mp('version_created');
         currentVersionId=data.version_id;
         localStorage.setItem(SK.VERSION,currentVersionId);
@@ -911,6 +949,7 @@ async function sendMessage(){
     }
     setStatus('Done!','ow-success');setTimeout(()=>setStatus(''),2000);
   }catch(err){
+    if(viewerChanged())return;
     thinkEl.remove();
     if(!input.value.trim())input.value=message;
     if(imgB64&&!pendingImageB64){pendingImageB64=imgB64;pendingImageType=imgType;imgThumb.src='data:'+imgType+';base64,'+imgB64;showAttachedImage(true);}
@@ -922,7 +961,13 @@ async function sendMessage(){
     setStatus('Failed','ow-error');setTimeout(()=>setStatus(''),3000);
   }finally{
     creationWait=null;$('ow-stop-waiting').hidden=true;sendBtn.disabled=false;isProcessing=false;funding.disabled=false;$('ow-use-own-key').disabled=false;$('ow-btn-apikey').disabled=false;
-    saveChatHistory();if(included){renderFunding();refreshAllowance();}
+    thinkEl.remove();
+    if(viewerChanged()){
+      setStatus('');
+      clearInterval(ideasTimer);ideasTimer=null;
+      if(ideasMode==='working'){ideasMode=null;syncIdeas();}
+    }else saveChatHistory();
+    if(included){renderFunding();refreshAllowance();}
   }
 }
 
@@ -1079,18 +1124,40 @@ $('ow-share-native').onclick=()=>{$('ow-share-modal').classList.remove('ow-show'
 $('ow-btn-versions').onclick=showVersionsModal;
 $('ow-versions-close').onclick=()=>$('ow-versions-modal').classList.remove('ow-show');
 
+async function loadVersions(){
+  const savedVersion=localStorage.getItem(SK.VERSION);
+  // An older preview could remove the session pointer but leave its saved chat and game.
+  const cachedChatSnapshot=!sessionId&&savedVersion&&savedVersion===currentVersionId
+    ?localStorage.getItem(SK.CHAT):null;
+  const cachedChat=JSON.parse(cachedChatSnapshot);
+  const targetSession=sessionId||cachedChat?.sid;
+  if(typeof targetSession!=='string'||!targetSession)return [];
+  const headers=Auth.headers(),viewer=editViewer();
+  const response=await fetch('/api/versions/'+encodeURIComponent(targetSession),{headers,cache:'no-store'});
+  if(!response.ok)throw Error('Version history is unavailable');
+  const versions=await response.json();
+  if(!cachedChat)return versions;
+  if(sessionId||isProcessing||editViewer()!==viewer||currentVersionId!==savedVersion||
+     localStorage.getItem(SK.VERSION)!==savedVersion||localStorage.getItem(SK.SESSION)||
+     localStorage.getItem(SK.CHAT)!==cachedChatSnapshot||!versions.some(version=>version.id===savedVersion))return [];
+  sessionId=targetSession;
+  localStorage.setItem(SK.SESSION,sessionId);
+  if(!msgs.querySelector('.ow-msg'))restoreChatHistory();
+  return versions;
+}
+
 async function showVersionsModal(){
   const list=$('ow-versions-list');
   const modal=$('ow-versions-modal');
-  if(!sessionId){
+  $('ow-resume-saved').hidden=!(previewOnly&&localStorage.getItem(SK.SESSION)&&localStorage.getItem(SK.VERSION));
+  if(previewOnly){
     list.innerHTML='<p style="color:#6b7280;text-align:center;padding:20px">No versions yet. Start chatting to create game versions.</p>';
     modal.classList.add('ow-show');return;
   }
   list.innerHTML='<p style="color:#6b7280;text-align:center;padding:20px">Loading...</p>';
   modal.classList.add('ow-show');
   try{
-    const r=await fetch('/api/versions/'+sessionId,{headers:Auth.headers()});
-    const versions=await r.json();
+    const versions=await loadVersions();
     if(!versions.length){list.innerHTML='<p style="color:#6b7280;text-align:center;padding:20px">No versions yet.</p>';return}
     list.innerHTML=versions.map(v=>{
       const isActive=v.id===currentVersionId;
@@ -1218,8 +1285,7 @@ async function loadStore(clear){
         mp('store_play_clicked');
         setDropLabel(v.title||v.description);
         $('ow-store-modal').classList.remove('ow-show');
-        localStorage.removeItem(SK.SESSION);
-        window.location.href='/v/'+v.id;
+        window.location.href='/v/'+v.id+'?remix=1';
       };
       grid.appendChild(card);
     });
@@ -1233,9 +1299,7 @@ async function loadStore(clear){
       base.querySelector('.ow-store-play').onclick=()=>{
         setDropLabel('Open World');
         $('ow-store-modal').classList.remove('ow-show');
-        localStorage.removeItem(SK.SESSION);
-        localStorage.removeItem(SK.VERSION);
-        window.location.href='/';
+        window.location.href='/?preview=base';
       };
       grid.appendChild(base);
     }
@@ -1254,18 +1318,20 @@ function saveChatHistory(){
     const bubble=el.querySelector('.ow-bubble');
     if(bubble)items.push({role,content:bubble.textContent});
   });
-  localStorage.setItem(SK.CHAT,JSON.stringify({sid:sessionId,items}));
+  const history=JSON.stringify({sid:sessionId,items});
+  if(previewOnly){
+    if(previewChatKey)writeStore(sessionStorage,previewChatKey,history);
+  }else localStorage.setItem(SK.CHAT,history);
 }
 
 function restoreChatHistory(){
-  const raw=localStorage.getItem(SK.CHAT);
-  if(!raw)return;
   try{
-    const data=JSON.parse(raw);
-    if(data.sid!==sessionId||!data.items||!data.items.length)return;
+    const data=previewOnly?previewChat:JSON.parse(localStorage.getItem(SK.CHAT));
+    if(!data||data.sid!==sessionId||!data.items||!data.items.length)return;
     const w=$('ow-welcome');if(w)w.remove();
     data.items.forEach(m=>addMsg(m.role,m.content));
   }catch{}
+  if(previewOnly)return;
   const sr=localStorage.getItem(SK.SUGG);
   if(sr){try{showSuggestions(JSON.parse(sr))}catch{}}
 }

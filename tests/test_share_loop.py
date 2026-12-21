@@ -153,11 +153,15 @@ class ShareLoop(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get('/api/versions/'+self.session.id,headers=guest)).status_code,404)
         self.assertEqual((await self.client.post('/api/versions/share',json={'version_id':self.version.id},headers=guest)).status_code,404)
 
-    async def test_studio_clears_the_old_chat_for_a_remix_and_shares_in_one_tap(self):
+    async def test_studio_starts_a_separate_remix_chat_and_shares_in_one_tap(self):
         html=(await self.client.get('/v/'+self.version.id)).text
-        remix=html.split('const remixing=',1)[1].split('let sessionId=',1)[0]
-        self.assertIn("get('remix')==='1'",remix);self.assertIn('localStorage.removeItem(SK.SESSION)',remix)
-        self.assertIn("history.replaceState(history.state,'',location.pathname)",remix)
+        remix=html.split('const remixRequested=',1)[1].split('let currentVersionId=',1)[0]
+        self.assertIn("get('remix')==='1'",remix)
+        self.assertNotIn('localStorage.removeItem(SK.SESSION)',remix)
+        self.assertIn('history.replaceState(',remix)
+        self.assertIn('openWorldRemix',remix)
+        self.assertIn('let sessionId=previewOnly?(previewChat?.sid||null):localStorage.getItem(SK.SESSION);',remix)
+        self.assertIn('id="ow-resume-saved" href="/"',html)
         self.assertIn('<script src="/static/js/share-link.js" defer></script>',html)
         share=html.split('async function handleShare(',1)[1].split('async function handleSuggest(',1)[0]
         self.assertIn('await shareOut();',share);self.assertIn('window.OWShare',share)
