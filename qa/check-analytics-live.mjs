@@ -32,7 +32,7 @@ function validate(request){
   assert.deepEqual(Object.keys(item.properties).sort(),['token','distinct_id','product','path','$insert_id','time'].sort());
   events=[item.event];
  }else if(kind==='Betterloop'){
-  const item=JSON.parse(body);assert.equal(item.key,config.Betterloop.betterloopKey);assert.equal(item.url,origin);assert.equal(item.text,false);
+  const item=JSON.parse(body);assert.ok(item.key===expected.betterloopKey,'Betterloop event must use the OpenWorld project identifier');assert.equal(item.url,origin);assert.equal(item.text,false);
   assert.ok(item.events.length>0);
   for(const event of item.events){assert.ok(paths.has(event.path));if(event.attrs)assert.ok(!JSON.stringify(event.attrs).includes(sentinel));}
   events=item.events.map(event=>event.t==='custom'?event.attrs?.name:event.t);
@@ -40,8 +40,9 @@ function validate(request){
  return {kind,events};
 }
 async function openChoices(page){
- const button=page.locator('[data-analytics-open]').last();
- if(!await button.isVisible())await page.locator('#ow-fab').click();
+ const editor=page.locator('#ow-fab');
+ if(await editor.isVisible())await editor.click();
+ const button=page.locator('#ow-panel [data-analytics-open]');
  await button.click();await page.getByRole('dialog',{name:'Optional website analytics',exact:true}).waitFor();
 }
 const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
