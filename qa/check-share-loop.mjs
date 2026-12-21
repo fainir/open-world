@@ -70,18 +70,42 @@ try{for(const [width,options] of widths){
  console.log(`${width}: bar, 44px targets, game below bar, opaque frame, start/HUD and share sheet (${sent.url}) pass`);
  // 2. Made with OpenWorld goes to the home page.
  await p.getByRole('link',{name:'Made with OpenWorld - make your own'}).click();await p.waitForURL(base+'/');
- assert.equal(await p.locator('#ow-game').getAttribute('src'),'/game/base');
+ assert.equal(await p.locator('#ow-game').getAttribute('src'),'/game/base?autoplay=1');
  // 3. Remix this opens the editor on that version, with a fresh chat.
- await bar(p,width);await p.getByRole('link',{name:'Remix this'}).click();
+ await bar(p,width);
+ const allowance=base+'/api/creation-allowance';
+ let releaseAllowance,remaining=1;
+ const allowanceReady=new Promise(resolve=>{releaseAllowance=resolve;});
+ await p.route(allowance,async route=>{
+   if(route.request().method()!=='GET')return route.fallback();
+   await allowanceReady;
+   await route.fulfill({json:{enabled:true,remaining}});
+ });
+ const allowanceRequested=p.waitForRequest(r=>r.url()===allowance&&r.method()==='GET');
+ await p.getByRole('link',{name:'Remix this'}).click();
+ await allowanceRequested;
  await p.waitForURL(u=>u.pathname==='/v/'+game.id);assert.equal(new URL(p.url()).search,'','remix flag is removed after use');
  assert.equal(await p.evaluate(()=>localStorage.getItem('ow_session_id')),null,'old chat cleared for the remix');
- await p.locator('#ow-toast.ow-show',{hasText:'Remix: describe a change and it becomes your own copy.'}).waitFor();
+ const toast=p.locator('#ow-toast.ow-show',{hasText:'Remix: describe a change and it becomes your own copy.'});
+ try{assert.equal(await toast.count(),0,'no remix toast while the allowance is still loading');}finally{releaseAllowance();}
+ const ideas=p.locator('#ow-ideas-card');
+ await ideas.getByText('Pick an idea to make your own copy. No signup.',{exact:true}).waitFor();
+ assert.equal(await toast.count(),0,'the ideas card supplies the remix guidance');
  await p.frameLocator('#ow-game').locator('canvas').waitFor({state:'attached'});
  await p.locator('#ow-vdrop-btn',{hasText:game.title||game.description}).waitFor();
  await p.screenshot({path:`${out}/remix-${width}.jpg`,type:'jpeg',quality:75});
+ const writeOwn=ideas.getByRole('button',{name:/Write your own/});
+ if(width===375)await writeOwn.tap();else await writeOwn.click();
+ const editor=p.getByRole('textbox',{name:'Describe a game change'});
+ assert.equal(await editor.evaluate(input=>document.activeElement===input),true,'custom remix focuses the editor');
+
+ remaining=0;
+ await bar(p,width);await p.getByRole('link',{name:'Remix this'}).click();
+ await toast.waitFor();
+ assert.equal(await ideas.isVisible(),false,'the fallback appears only when the ideas are hidden');
  assert.deepEqual(a.writes,[],'no writes');assert.deepEqual([...a.external],[]);
  assert.deepEqual(a.errors,[],'no page or console errors');await a.c.close();
- console.log(`${width}: Made with link to home, Remix to /v/${game.id} with old chat cleared and game loaded pass`);
+ console.log(`${width}: home, fresh Remix, easy editor entry and guidance without ideas pass`);
  // 4. No share sheet: the link is copied (real clipboard).
  const b=await open(options,'copy');await bar(b.p,width);await b.p.getByRole('button',{name:'Share',exact:true}).click();
  await b.p.locator('#ow-status',{hasText:'Link copied'}).waitFor();assert.equal(await b.p.evaluate(()=>navigator.clipboard.readText()),shareUrl);
