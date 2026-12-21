@@ -1127,8 +1127,9 @@ $('ow-versions-close').onclick=()=>$('ow-versions-modal').classList.remove('ow-s
 async function loadVersions(){
   const savedVersion=localStorage.getItem(SK.VERSION);
   // An older preview could remove the session pointer but leave its saved chat and game.
-  const cachedChat=!sessionId&&savedVersion&&savedVersion===currentVersionId
-    ?JSON.parse(localStorage.getItem(SK.CHAT)||'null'):null;
+  const cachedChatSnapshot=!sessionId&&savedVersion&&savedVersion===currentVersionId
+    ?localStorage.getItem(SK.CHAT):null;
+  const cachedChat=JSON.parse(cachedChatSnapshot);
   const targetSession=sessionId||cachedChat?.sid;
   if(typeof targetSession!=='string'||!targetSession)return [];
   const headers=Auth.headers(),viewer=editViewer();
@@ -1137,7 +1138,8 @@ async function loadVersions(){
   const versions=await response.json();
   if(!cachedChat)return versions;
   if(sessionId||isProcessing||editViewer()!==viewer||currentVersionId!==savedVersion||
-     localStorage.getItem(SK.VERSION)!==savedVersion||!versions.some(version=>version.id===savedVersion))return [];
+     localStorage.getItem(SK.VERSION)!==savedVersion||localStorage.getItem(SK.SESSION)||
+     localStorage.getItem(SK.CHAT)!==cachedChatSnapshot||!versions.some(version=>version.id===savedVersion))return [];
   sessionId=targetSession;
   localStorage.setItem(SK.SESSION,sessionId);
   if(!msgs.querySelector('.ow-msg'))restoreChatHistory();

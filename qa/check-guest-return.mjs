@@ -73,6 +73,7 @@ try{
   for(const width of [375,1440]){
     const context=await browser.newContext({viewport:{width,height:width===375?812:900},isMobile:width===375,hasTouch:width===375});
     const errors=[],writes=[],edits=[];
+    let nextHistoryRead;
     let finishHeldEdit;
     const heldEdit=new Promise(resolve=>{finishHeldEdit=resolve;});
     const page=await context.newPage();
@@ -99,7 +100,15 @@ try{
         return route.abort();
       }
       if(pathname==='/api/creation-allowance')return route.fulfill({json:{enabled:true,remaining:2}});
-      if(pathname===`/api/versions/${saved.session}`)return route.fulfill({json:[{id:saved.version,version_number:1,description:'Saved island version'}]});
+      if(pathname===`/api/versions/${saved.session}`){
+        if(nextHistoryRead){
+          const held=nextHistoryRead;
+          nextHistoryRead=null;
+          held.started();
+          await held.release;
+        }
+        return route.fulfill({json:[{id:saved.version,version_number:1,description:'Saved island version'}]});
+      }
       if(pathname.startsWith('/api/versions/info/'))return route.fulfill({json:{description:'Previewed game'}});
       if(pathname.startsWith('/game/')){
         const title=pathname.endsWith(saved.version)?saved.game:pathname.endsWith(created.version)?created.game:'Public forest';
@@ -115,8 +124,35 @@ try{
     assert.deepEqual(await readSaved(page),original);
     await returnToSaved(page,width);
 
-    // Older builds could clear the session pointer while retaining the game and chat.
+    // Leave a newer tab's chat intact if it wins the race with an older recovery read.
+    let releaseRecovery,noticeRecovery;
+    const recoveryHeld=new Promise(resolve=>{releaseRecovery=resolve;});
+    const recoveryStarted=new Promise(resolve=>{noticeRecovery=resolve;});
+    nextHistoryRead={started:noticeRecovery,release:recoveryHeld};
     await page.evaluate(()=>localStorage.removeItem('ow_session_id'));
+    await page.reload({waitUntil:'domcontentloaded'});
+    const duringRecovery=await openVersions(page);
+    const competingTab=await context.newPage();
+    try{
+      await recoveryStarted;
+      await competingTab.goto(`${origin}/shared/${shared.share_slug}`,{waitUntil:'domcontentloaded'});
+      await competingTab.evaluate(()=>{
+        localStorage.setItem('ow_session_id','qa-newer-tab');
+        localStorage.setItem('ow_chat_msgs',JSON.stringify({sid:'qa-newer-tab',items:[{role:'assistant',content:'Newer tab reply'}]}));
+      });
+      releaseRecovery();
+      await duringRecovery.getByText('No versions yet.',{exact:false}).waitFor();
+      assert.deepEqual(await readSaved(page),{session:'qa-newer-tab',version:saved.version,chatSession:'qa-newer-tab'});
+    }finally{
+      releaseRecovery();
+      await competingTab.close();
+    }
+
+    // Older builds could clear the session pointer while retaining the game and chat.
+    await page.evaluate(state=>{
+      localStorage.removeItem('ow_session_id');
+      localStorage.setItem('ow_chat_msgs',JSON.stringify({sid:state.session,items:[{role:'assistant',content:state.game}]}));
+    },saved);
     await page.reload({waitUntil:'domcontentloaded'});
     const repaired=await openVersions(page);
     await repaired.getByText('Saved island version',{exact:true}).waitFor();
