@@ -1,0 +1,7 @@
+# Account page search indexing
+
+Search Console reported **107 OpenWorld Web search clicks** and **2.9K impressions** from November 22 to December 19. The homepage earned **102 clicks** from 2,734 impressions. The account-management page earned two clicks from 92 impressions. Six completed December 14–19 dates yielded **54 clicks and 1,346 impressions** across the property, including 24 clicks on December 19. The prior rolling report covered different dates. GA4 and Mixpanel are consented website reports. A search click does not establish a completed game session. [Search Console days](https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Fopen-world.gg%2F&num_of_days=28&breakdown=date) · [Search Console pages](https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Fopen-world.gg%2F&num_of_days=28&breakdown=page).
+
+The public `/account`, `/account.html` and `/static/account.html` each returned the account-management template and no robots directive. The account template now carries one `noindex` meta tag. Each alias remains reachable. The playable homepage and comparison page keep their canonical discovery behavior, and robots.txt still allows Google to read the account tag. [Google indexing guidance](https://developers.google.com/search/docs/crawling-indexing/block-indexing).
+
+The targeted ASGI regression failed at all three aliases before the change and passed afterward. It also checks both public discovery pages. No account is created, edited or removed in this test.

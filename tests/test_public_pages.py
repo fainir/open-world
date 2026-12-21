@@ -98,6 +98,22 @@ class RosebudAlternative(unittest.IsolatedAsyncioTestCase):
         home = _Document((await self.client.get('/')).text)
         self.assertIn('/rosebud-alternative', [a.get('href') for t, a in home.tags if t == 'a'])
 
+    async def test_account_aliases_are_excluded_from_search(self):
+        for path in ('/account', '/account.html', '/static/account.html'):
+            with self.subTest(path=path):
+                response = await self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(_Document(response.text).meta('robots'), ['noindex'])
+                self.assertIn('Your account and data', response.text)
+
+        for path in ('/', '/rosebud-alternative'):
+            with self.subTest(path=path):
+                response = await self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn('noindex', response.headers.get('x-robots-tag', '').lower())
+                directives = _Document(response.text).meta('robots')
+                self.assertFalse(any('noindex' in value.lower() for value in directives))
+
     async def test_default_railway_host_moves_the_page_to_the_real_domain(self):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
                                      base_url='https://open-world-studio-production.up.railway.app') as client:
