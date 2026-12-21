@@ -1379,7 +1379,8 @@ def play_from_campaign():
 
 @app.get("/play/from-portfolio", include_in_schema=False)
 @app.get("/play/from-agent-guide", include_in_schema=False)
-def play_shared_demo(db: Session = Depends(get_db)):
+@app.get("/play/remix-from-agent-guide", include_in_schema=False)
+def play_shared_demo(request: Request, db: Session = Depends(get_db)):
     demo = (
         db.query(GameVersion)
         .join(GameVersion.user)
@@ -1394,7 +1395,8 @@ def play_shared_demo(db: Session = Depends(get_db)):
         .order_by(GameVersion.published_at.desc())
         .first()
     )
-    target = "/shared/" + demo.share_slug if demo else "/"
+    destination = "/remix/" if request.url.path == "/play/remix-from-agent-guide" else "/shared/"
+    target = destination + demo.share_slug if demo else "/"
     return RedirectResponse(url=target, status_code=302, headers={"Cache-Control": "no-store"})
 
 
