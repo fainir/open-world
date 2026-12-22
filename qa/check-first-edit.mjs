@@ -32,8 +32,12 @@ async function noOverflow(p,label){
 try{for(const [width,options] of [[375,phone],[1440,desktop]]){
  const t=await fresh(options),p=t.p;const shot=name=>p.screenshot({path:`qa/first-edit/${name}-${width}.png`});
  await p.goto(base+'/');
+ await pill(p).waitFor();
+ assert.equal(await pill(p).textContent(),'Try an edit · 2 free AI edits left');
  if(width===1440)await p.locator('#ow-fab').click();
  await openHomeIdeas(p);
+ assert.equal(await card(p).evaluate(el=>el===document.activeElement),true);
+ assert.equal(t.posts.some(post=>post.path.startsWith('/api/chat')),false);
  assert.equal(await p.locator('#ow-ideas-title').textContent(),'Change this game with words');
  assert.equal(await p.locator('#ow-ideas-left').textContent(),'2 free AI edits left');
  const chips=await p.locator('#ow-ideas-list button').allTextContents();
@@ -44,7 +48,7 @@ try{for(const [width,options] of [[375,phone],[1440,desktop]]){
  await noOverflow(p,width+' ideas');await shot('ideas');
  // Hide folds it into a small button that keeps the count; the choice survives a reload.
  await p.locator('#ow-ideas-hide').click();await pill(p).waitFor();assert.equal(await card(p).isVisible(),false);
- assert.equal((await pill(p).textContent()).trim().split(' ').slice(1).join(' '),'2 free AI edits left');await shot('collapsed');
+ assert.equal(await pill(p).textContent(),'Try an edit · 2 free AI edits left');await shot('collapsed');
  await p.reload();await pill(p).waitFor();assert.equal(await card(p).isVisible(),false);await pill(p).click();await card(p).waitFor();
  if(width===1440){// Clicking into the game to play folds the card away.
   await p.mouse.click(300,700);await pill(p).waitFor();await pill(p).click();await card(p).waitFor();}

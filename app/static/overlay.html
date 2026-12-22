@@ -795,6 +795,7 @@ function renderIdeas(){
   $('ow-ideas-keep-playing').hidden=!paused;
   if(ideasMode==='working')tickIdeas();
   else if(ideasMode==='done'){$('ow-ideas-bar').style.width='100%';$('ow-ideas-stage').textContent='Done. Opening your version';ideasPill.textContent='Opening your version'}
+  else if(ideasMode==='ideas'&&canTry)ideasPill.textContent='Try an edit \u00b7 '+freeEditsText();
   else ideasPill.textContent=ready?'Share your version':left&&includedRemaining>0&&!paused?'\u2728 '+freeEditsText():'\u2728 Edit this game';
 }
 function syncIdeas(){
@@ -817,7 +818,10 @@ function ideasEnded(failure,budgetPaused=false){
 function collapseIdeas(){ideasCollapsed=true;if(ideasMode==='ideas')writeStore(localStorage,IDEAS_PREF,'collapsed');renderIdeas();ideasPill.focus()}
 $('ow-ideas-hide').onclick=collapseIdeas;
 $('ow-ideas-keep-playing').onclick=()=>{if(panelOpen)closePanel();collapseIdeas()};
-ideasPill.onclick=()=>{ideasCollapsed=false;renderIdeas();ideasCard.focus({preventScroll:true})};
+ideasPill.onclick=()=>{
+  if(ideasMode==='ideas'&&includedRemaining>0)mp('edit_ideas_opened');
+  ideasCollapsed=false;renderIdeas();ideasCard.focus({preventScroll:true});
+};
 $('ow-ideas-more').onclick=()=>{writeStore(sessionStorage,SHARE_PROMPT,null);ideasMode='ideas';renderIdeas();$('ow-ideas-list').querySelector('button')?.focus()};
 $('ow-ideas-share').onclick=async()=>{const button=$('ow-ideas-share');if(await handleShare(currentVersionId,button))writeStore(sessionStorage,SHARE_PROMPT,null)};
 // Starting to play (focus moves into the game frame) folds the card into a small button.
