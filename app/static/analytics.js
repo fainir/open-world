@@ -2,7 +2,7 @@
 (() => {
     const PRODUCT = 'OpenWorld', KEY = 'openworld.analytics.v1';
     const PATHS = new Set(['/', '/privacy']);
-    const EVENTS = new Set(["chat_message_sent", "chat_response", "version_created", "example_prompt_clicked", "version_shared", "version_suggested", "version_published", "user_login", "user_signup", "store_random_clicked", "store_opened", "version_starred", "version_unstarred", "store_play_clicked"]);
+    const EVENTS = new Set(["chat_message_sent", "chat_response", "version_created", "edit_ideas_opened", "example_prompt_clicked", "version_shared", "version_suggested", "version_published", "user_login", "user_signup", "store_random_clicked", "store_opened", "version_starred", "version_unstarred", "store_play_clicked"]);
     const config = window.SiteAnalyticsConfig || {};
     const ga = /^G-[A-Z0-9]+$/.test(config.gaId || '') ? config.gaId : '';
     const token = /^[a-f0-9]{32}$/i.test(config.mixpanelToken || '') ? config.mixpanelToken : '';
