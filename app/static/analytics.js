@@ -8,6 +8,12 @@
     const token = /^[a-f0-9]{32}$/i.test(config.mixpanelToken || '') ? config.mixpanelToken : '';
     const betterloop = /^bl_[a-z0-9_-]{8,200}$/i.test(config.betterloopKey || '') ? config.betterloopKey : '';
     const ID_KEY = KEY + '.device';
+    const README_CAMPAIGN = { campaign_source: 'github', campaign_medium: 'readme', campaign_name: 'openworld-readme-first-edit' };
+    const README_QUERY = '?' + new URLSearchParams({
+        utm_source: README_CAMPAIGN.campaign_source,
+        utm_medium: README_CAMPAIGN.campaign_medium,
+        utm_campaign: README_CAMPAIGN.campaign_name,
+    });
     let allowed = false, active = false, choiceFailed = false, pageSent = '', device = '', trigger = null;
     let googleStarted = false, betterloopReady = false, betterloopLoading = false, dialog;
     const privacySignal = () => navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true;
@@ -15,6 +21,8 @@
     const read = () => { try { return localStorage.getItem(KEY) === 'allowed'; } catch { return false; } };
     const permitted = () => !choiceFailed && allowed && read() && !privacySignal() && PATHS.has(path());
     const safePage = () => ({ page_location: location.origin + path(), page_referrer: '', page_title: PRODUCT });
+    const campaignFields = () => location.pathname === '/' && location.search === README_QUERY ? README_CAMPAIGN : {};
+    const googleEventFields = () => ({ ...safePage(), ...campaignFields() });
     const status = message => { if (dialog) dialog.querySelector('[data-analytics-status]').textContent = message; };
     function clearIdentifiers() {
         device = '';
@@ -36,7 +44,7 @@
     }
     function mixpanel(event) {
         if (!token || !device || !permitted()) return;
-        const data = { event, properties: { token, distinct_id: device, product: PRODUCT, path: path(), $insert_id: crypto.randomUUID(), time: Math.floor(Date.now() / 1000) } };
+        const data = { event, properties: { token, distinct_id: device, product: PRODUCT, path: path(), ...campaignFields(), $insert_id: crypto.randomUUID(), time: Math.floor(Date.now() / 1000) } };
         void fetch('https://api.mixpanel.com/track?ip=0', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ data: JSON.stringify(data), ip: '0' }).toString(),
         }).catch(() => { /* Optional analytics cannot interrupt the product. */ });
@@ -86,11 +94,11 @@
             catch { stop(); status('This browser could not save the choice. Analytics remains off.'); return; }
         }
         active = true; startGoogle(); startBetterloop();
-        if (pageSent !== path()) { pageSent = path(); if (ga) window.gtag('event', 'page_view', safePage()); mixpanel('page_view'); }
+        if (pageSent !== path()) { pageSent = path(); if (ga) window.gtag('event', 'page_view', googleEventFields()); mixpanel('page_view'); }
     }
     const analytics = { track(event) {
         if (!active || !permitted() || !EVENTS.has(event)) return;
-        if (ga && window.gtag) window.gtag('event', event, safePage());
+        if (ga && window.gtag) window.gtag('event', event, googleEventFields());
         mixpanel(event); if (betterloopReady) window.Betterloop?.track?.(event);
     } };
     window.SiteAnalytics = analytics;

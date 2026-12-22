@@ -2,12 +2,12 @@
 
 **A 3D open world in your browser that you change by describing it.** Drive, glide and explore a city, a beach and mountains, then type a change ("add a day and night cycle", "put ramps on the beach") and AI edits the game. Every change is a new private version you can try, keep or throw away; share only the one you like.
 
-**Play it now: [open-world.gg](https://open-world.gg)** (no install, runs in the browser)
+**[Play OpenWorld on desktop or mobile](https://open-world.gg/?utm_source=github&utm_medium=readme&utm_campaign=openworld-readme-first-edit)**. Play in your browser without an account. If an included text edit is available, choose **Try an edit** to open the starter ideas.
 
 Use the **Open World** menu during play to visit [Hangar Lake Resort](https://open-world.gg/island/resort) or [create a place](https://open-world.gg/island#studio). Both open in a new tab so you can return to your city session.
 
 <p align="center">
-  <a href="https://open-world.gg"><img src="app/static/og-card.png" width="800" alt="OpenWorld: a 3D browser game you can change with AI"></a>
+  <a href="https://open-world.gg/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openworld-readme-first-edit"><img src="app/static/og-card.png" width="800" alt="OpenWorld: a 3D browser game you can change with AI"></a>
 </p>
 
 - **Play first.** The game runs without an account.
