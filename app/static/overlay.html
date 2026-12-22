@@ -261,6 +261,10 @@
 .ow-ideas-note{margin:2px 0 0;font-size:12px;line-height:1.45;color:#a4afc1}
 #ow-ideas .ow-ideas-pill{background:linear-gradient(135deg,#6d28d9,#9333ea);border:1px solid rgba(216,204,255,.55);color:#fff;border-radius:999px;
   padding:8px 16px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+@media (max-width:600px) and (orientation:portrait){
+  /* The rotated game's steering label is also near the top of the screen. */
+  #ow-ideas .ow-ideas-pill{max-width:140px;padding-inline:10px;white-space:normal;text-wrap:balance}
+}
 #ow-ideas button:focus-visible{outline:3px solid #a9c6ff;outline-offset:2px}
 @media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}}
 @media(max-height:500px){

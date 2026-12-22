@@ -68,6 +68,14 @@ async function verifyReady(game, width, label) {
   if (width === 375) {
     await frame.locator('body.playing').waitFor({ state: 'attached' });
     await frame.locator('#btn-shoot').waitFor({ state: 'visible' });
+    const editButton = page.locator('#ow-ideas-pill');
+    if (await editButton.isVisible()) {
+      const steeringLabel = frame.locator('#ow-guide-stick');
+      await steeringLabel.waitFor();
+      const [edit, steer] = await Promise.all([editButton.boundingBox(), steeringLabel.boundingBox()]);
+      assert.ok(edit && steer && edit.x >= steer.x + steer.width, 'the edit button stays clear of the steering label');
+      assert.ok(edit.height >= 44 && edit.width >= 44, 'the edit button remains easy to tap');
+    }
     const dimensions = await frame.locator('#game').evaluate(canvas => ({
       width: canvas.clientWidth, height: canvas.clientHeight, windowWidth: innerWidth, windowHeight: innerHeight,
     }));
