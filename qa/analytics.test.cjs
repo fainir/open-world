@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto');
-function fixture({path='/',choice=null,blocked=false,dnt=false,gpc=false,configured=true}={}) {
+function fixture({path='/',search='?private=sentinel-DO-NOT-SEND',choice=null,blocked=false,dnt=false,gpc=false,configured=true}={}) {
  let writesBlocked=false;
  const store=new Map(choice?[['openworld.analytics.v1',choice]]:[]),session=new Map([['_fp_sid','synthetic-session']]),callbacks={},scripts=[],requests=[],sdk=[];
  const buttons={},dialog={querySelector:s=>buttons[s]||=( {textContent:'',addEventListener:(e,f)=>callbacks[s]=f,focus(){}}),addEventListener(){},close(){},showModal(){}};
@@ -8,7 +8,7 @@ function fixture({path='/',choice=null,blocked=false,dnt=false,gpc=false,configu
  const localStorage={getItem:k=>{if(blocked)throw Error('blocked');return store.get(k)},setItem:(k,v)=>{if(blocked||writesBlocked)throw Error('blocked');store.set(k,v)},removeItem:k=>store.delete(k)};
  const window={SiteAnalyticsConfig:configured?{gaId:'G-SYNTHETIC',mixpanelToken:'a'.repeat(32),betterloopKey:'bl_synthetic_public_key'}:{},addEventListener:(e,f)=>callbacks[e]=f,
  Betterloop:{init:o=>sdk.push(['init',o]),shutdown:o=>sdk.push(['shutdown',o]),track:e=>sdk.push(['track',e])}};
- const location={origin:'https://open-world.gg',hostname:'open-world.gg',pathname:path,search:'?private=sentinel-DO-NOT-SEND',hash:'#secret-sentinel'};
+ const location={origin:'https://open-world.gg',hostname:'open-world.gg',pathname:path,search,hash:'#secret-sentinel'};
  vm.runInNewContext(fs.readFileSync('app/static/analytics.js','utf8'),{window,document,localStorage,sessionStorage:{removeItem:k=>session.delete(k)},navigator:{doNotTrack:dnt?'1':'0',globalPrivacyControl:gpc},location,crypto,URLSearchParams,Date,fetch:(url,o)=>{requests.push([url,o]);return Promise.resolve({ok:true})}});
  callbacks.DOMContentLoaded(); return {store,session,callbacks,scripts,requests,sdk,window,location,buttons,blockWrites(){writesBlocked=true},restoreWrites(){writesBlocked=false}};
 }
@@ -40,4 +40,45 @@ test('a failed withdrawal stays off through late SDK, focus and pageshow until a
  a.callbacks.pageshow();a.callbacks.focus();a.window.SiteAnalytics.track('store_opened');
  assert.equal(a.requests.length,count);assert.equal(a.sdk.filter(c=>c[0]==='init').length,0);assert.equal(a.window['ga-disable-G-SYNTHETIC'],true);
  a.restoreWrites();a.callbacks['[data-analytics-allow]']();assert.equal(a.sdk.filter(c=>c[0]==='init').length,1);assert.ok(a.requests.length>count);
+});
+
+const readmeQuery='?utm_source=github&utm_medium=readme&utm_campaign=openworld-readme-first-edit';
+const expectedReadmeCampaign={campaign_source:'github',campaign_medium:'readme',campaign_name:'openworld-readme-first-edit'};
+const eventFields=a=>a.window.dataLayer.filter(x=>x[0]==='event').map(x=>x[2]);
+const mixpanelFields=a=>a.requests.map(([,o])=>JSON.parse(new URLSearchParams(o.body).get('data')).properties);
+
+test('the exact public README arrival labels views and edit intent only after consent',()=>{
+ const a=fixture({search:readmeQuery});
+ const event='edit_ideas_opened';
+ a.window.SiteAnalytics.track(event);
+ assert.equal(a.scripts.length,0);
+ assert.equal(a.requests.length,0);
+ a.callbacks['[data-analytics-allow]']();
+ a.window.SiteAnalytics.track(event);
+ assert.deepEqual(Array.from(a.window.dataLayer.filter(x=>x[0]==='event'),x=>x[1]),['page_view',event]);
+ assert.deepEqual(a.requests.map(([,o])=>JSON.parse(new URLSearchParams(o.body).get('data')).event),['page_view',event]);
+ for(const fields of [...eventFields(a),...mixpanelFields(a)]){
+  for(const [key,value] of Object.entries(expectedReadmeCampaign)) assert.equal(fields[key],value);
+  assert.ok(!Object.keys(fields).some(key=>key.startsWith('utm_')));
+ }
+ assert.ok(eventFields(a).every(fields=>fields.page_location==='https://open-world.gg/'&&fields.page_referrer===''));
+ a.callbacks['[data-analytics-off]']();
+ a.window.SiteAnalytics.track(event);
+ assert.equal(a.requests.length,2);
+});
+
+test('unmatched query strings and the privacy page cannot set the README campaign',()=>{
+ for(const options of [
+  {search:readmeQuery+'&email=sentinel-DO-NOT-SEND'},
+  {search:readmeQuery+'&utm_source=github'},
+  {search:readmeQuery.replace('github','external')},
+  {search:readmeQuery.replace('-edit','-other')},
+  {path:'/privacy',search:readmeQuery},
+  {path:'/index.html',search:readmeQuery},
+ ]){
+  const a=fixture({choice:'allowed',...options});
+  a.window.SiteAnalytics.track('edit_ideas_opened');
+  assert.ok([...eventFields(a),...mixpanelFields(a)].every(fields=>!('campaign_source' in fields)));
+  assert.ok(!JSON.stringify([a.requests,a.window.dataLayer]).includes('sentinel-DO-NOT-SEND'));
+ }
 });
