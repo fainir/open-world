@@ -1,5 +1,6 @@
 // First AI edit over the game, against `python qa/local.py --lightweight-game --included-beta`.
-// Synthetic provider only: no model call, no real allowance. Fresh anonymous contexts at 375 and 1440.
+// Synthetic provider only: no model call or real allowance. Check portrait layout at 320 and 375,
+// then exercise the edit flow in fresh anonymous contexts at 375 and 1440.
 // Usage: PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs node qa/check-first-edit.mjs http://127.0.0.1:PORT
 import assert from 'node:assert/strict';import {mkdir} from 'node:fs/promises';import {pathToFileURL} from 'node:url';
 const base=process.argv[2];assert.equal(new URL(base).hostname,'127.0.0.1');
@@ -29,7 +30,21 @@ async function noOverflow(p,label){
  assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=vw&&box.y+box.height<=vh,label+' card inside viewport '+JSON.stringify(box));
  for(const b of await card(p).locator('button:visible').all()){const r=await b.boundingBox();assert.ok(r.height>=44&&r.width>=44,label+' 44px target '+(await b.textContent()));}
 }
-try{for(const [width,options] of [[375,phone],[1440,desktop]]){
+async function verifyPortraitEditButton(width) {
+ const t=await fresh({...phone,viewport:{width,height:phone.viewport.height}});
+ try{
+  await t.p.goto(base+'/');
+  const button=pill(t.p);
+  await button.waitFor();
+  assert.equal(await button.textContent(),'Try an edit · 2 free AI edits left');
+  const box=await button.boundingBox();
+  assert.ok(box.x>=width/2&&box.x+box.width<=width,`${width}px edit button stays on the right of the game controls`);
+  assert.ok(box.height>=44&&box.width>=44,`${width}px edit button tap target`);
+ }finally{await t.c.close();}
+}
+try{
+for(const width of [320,375])await verifyPortraitEditButton(width);
+for(const [width,options] of [[375,phone],[1440,desktop]]){
  const t=await fresh(options),p=t.p;const shot=name=>p.screenshot({path:`qa/first-edit/${name}-${width}.png`});
  await p.goto(base+'/');
  await pill(p).waitFor();
@@ -138,5 +153,6 @@ try{for(const [width,options] of [[375,phone],[1440,desktop]]){
  for(const setup of [{ow_session_id:'00000000-0000-4000-8000-000000000000'},{ow_ai_funding:'byok'}]){
   const t=await fresh(desktop,setup),p=t.p;await p.goto(base+'/');await p.locator('#ow-included-status').filter({hasText:/attempts|Anthropic/}).waitFor();await p.waitForTimeout(300);
   assert.equal(await p.locator('#ow-ideas').isVisible(),false,JSON.stringify(setup));await t.c.close();}
+ console.log('320/375: the portrait edit button stays clear of the game controls and keeps a 44px tap target.');
  console.log('375/1440: ideas over the game with the plain free-edit count, hide/restore, one-click included edit on /api/chat/idea with live progress, private version, share prompt and link, failure detail with ideas kept, typed edits on /api/chat, none-left copy, image-edit key disclosed before sending, no card for returning or own-key editors; no overflow, 44px targets, no page errors or external requests.');
 }finally{await browser.close();}
