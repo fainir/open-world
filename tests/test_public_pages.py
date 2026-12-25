@@ -123,4 +123,80 @@ class RosebudAlternative(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.headers['location'], PAGE)
 
 
+
+GAMES_PAGE = 'https://open-world.gg/open-world-browser-games'
+
+
+class OpenWorldBrowserGames(unittest.IsolatedAsyncioTestCase):
+    """The page for people who search for an open world game to play in the browser."""
+
+    async def asyncSetUp(self):
+        init_db()
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://open-world.gg')
+        self.response = await self.client.get('/open-world-browser-games')
+        self.doc = _Document(self.response.text)
+
+    async def asyncTearDown(self):
+        await self.client.aclose()
+
+    async def test_page_can_be_indexed_under_its_own_address(self):
+        self.assertEqual(self.response.status_code, 200)
+        self.assertTrue(self.response.headers['content-type'].startswith('text/html'))
+        self.assertNotIn('noindex', self.response.headers.get('x-robots-tag', '').lower())
+        self.assertEqual(self.doc.meta('robots'), [])
+        self.assertEqual([a.get('href') for t, a in self.doc.tags if t == 'link' and a.get('rel') == 'canonical'], [GAMES_PAGE])
+        self.assertEqual([t for t, _ in self.doc.tags].count('h1'), 1)
+        title = self.response.text.split('<title>', 1)[1].split('</title>', 1)[0]
+        self.assertTrue(title.startswith('Open world browser games'), title)
+        self.assertLessEqual(len(title), 60)
+        self.assertEqual(self.doc.meta('og:title'), [title])
+        self.assertEqual(self.doc.meta('twitter:title'), [title])
+        self.assertEqual(self.doc.meta('og:url'), [GAMES_PAGE])
+        description = self.doc.meta('description')[0]
+        self.assertLessEqual(len(description), 155)
+        self.assertEqual(self.doc.meta('og:description'), [description])
+        self.assertEqual(self.doc.meta('twitter:description'), [description])
+
+    async def test_the_number_of_games_matches_the_table_and_every_row_is_complete(self):
+        text = self.response.text
+        rows = text.split('<tbody>', 1)[1].split('</tbody>', 1)[0].split('<tr>')[1:]
+        title = text.split('<title>', 1)[1].split('</title>', 1)[0]
+        self.assertIn(f'{len(rows)} free', title)
+        self.assertIn(f'These are {len(rows)} open world games', text)
+        for row in rows:
+            self.assertEqual(row.count('<td data-label='), 4, row[:80])
+            for label in ('What you do', 'Before you play', 'On a phone screen', 'Loaded'):
+                self.assertIn(f'data-label="{label}"', row)
+            href = row.split('href="', 1)[1].split('"', 1)[0]
+            self.assertTrue(href == '/' or href.startswith('https://'), href)
+
+    async def test_page_says_who_made_it_and_how_it_was_tested(self):
+        for text in ('The first one, OpenWorld, is ours.', 'made by us', 'nobody paid to be listed',
+                     'Tested on 26 December 2026', 'not affiliated with them'):
+            self.assertIn(text, self.response.text)
+        for dash in DASHES:
+            self.assertNotIn(dash, self.response.text)
+
+    async def test_visitors_and_search_engines_can_reach_it_and_go_on_to_the_game(self):
+        sitemap = await self.client.get('/sitemap.xml')
+        self.assertIn(f'<loc>{GAMES_PAGE}</loc>', sitemap.text)
+        for path in ('/', '/rosebud-alternative'):
+            links = [a.get('href') for t, a in _Document((await self.client.get(path)).text).tags if t == 'a']
+            self.assertIn('/open-world-browser-games', links, path)
+        buttons = [a.get('href') for t, a in self.doc.tags if t == 'a' and a.get('class') == 'button']
+        self.assertEqual(buttons, ['/', '/'])
+        ids = {a.get('id') for _, a in self.doc.tags if a.get('id')}
+        for tag, a in self.doc.tags:
+            if tag == 'a' and a.get('href', '').startswith('#'):
+                self.assertIn(a['href'][1:], ids)
+
+    async def test_default_railway_host_moves_the_page_to_the_real_domain(self):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url='https://open-world-studio-production.up.railway.app') as client:
+            with patch.dict(os.environ, {'RAILWAY_ENVIRONMENT_NAME': 'production'}):
+                r = await client.get('/open-world-browser-games')
+        self.assertEqual(r.status_code, 301)
+        self.assertEqual(r.headers['location'], GAMES_PAGE)
+
+
 if __name__ == '__main__': unittest.main(verbosity=2)
