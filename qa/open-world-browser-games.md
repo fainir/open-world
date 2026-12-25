@@ -24,6 +24,8 @@ Each game was opened in Chrome on a Mac, and again in a touch screen of 812 x 37
 
 None of the eleven made us create an account.
 
+Seen on screen: Slow Roads' start page says "endless driving zen" and the road runs through countryside. fly.pieter.com shows other players, messages about who shot down whom, and advert billboards in the world. Messenger is a tiny planet drawn like a comic, with parcels to deliver. Summer Afternoon is a small sunny town. Bruno Simon's world has a toy truck. Minecraft Classic shows nine block slots. Vectaria.io shows other players and a chat. CrazyGames shows adverts around Madalin Stunt Cars 2. OpenWorld's city, beach, mountains and editing by typing are our own product facts; no edit was made in this test.
+
 Taken from the game's own page on the same day, not from playing: GeoFS "a global environment generated from satellite images"; Bruno Simon "creative portfolio"; Vectaria.io "building, crafting, digging"; Flyff Universe "web MMORPG in 3D", "Fly for Fun"; Madalin Stunt Cars 2 "three expansive maps" and an "online multiplayer server".
 
 That OpenWorld looks plainer than Slow Roads and Messenger is our own judgment after looking at all three.
