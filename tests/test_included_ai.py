@@ -55,6 +55,42 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
             result=await self.post();self.assertEqual(result.status_code,200,result.text);self.assertEqual(provider.call_count,1)
         changed=self.db.get(GameVersion,result.json()['version_id']);self.assertEqual(Path(os.environ['VERSIONS_DIR'],changed.file_path).read_text(),source.replace('OLD_BETA_MARKER','NEW_BETA_MARKER'))
         self.assertEqual(original.read_text(),source)
+    async def edit(self, source, text):
+        previous = self.db.get(GameVersion, self.payload['current_version_id'])
+        Path(os.environ['VERSIONS_DIR'], previous.file_path).write_text(source)
+        answer = SimpleNamespace(stop_reason='end_turn', content=[SimpleNamespace(type='text', text=text)])
+        with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate', return_value=answer) as provider:
+            result = await self.post()
+        version_id = result.json().get('version_id')
+        saved = Path(os.environ['VERSIONS_DIR'], self.db.get(GameVersion, version_id).file_path).read_text() if version_id else None
+        return result, saved, provider
+
+    async def test_included_patch_lands_when_only_the_anchor_spacing_changed(self):
+        source = '<script>\n    function sky(){\n        paint(0x88bbdd);\n\n        fog( 1 );\n    }\n</script>'
+        result, saved, _ = await self.edit(source,
+            '<<<SEARCH\n  paint(0x88bbdd);  \n  fog( 1 );\n===\n        paint(0x6633aa);\n        fog( 2 );\n>>>SEARCH')
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertIn('paint(0x6633aa);\n        fog( 2 );\n    }', saved)
+        self.assertNotIn('0x88bbdd', saved)
+
+    async def test_included_patch_accepts_the_replace_ending_and_a_deletion(self):
+        result, saved, _ = await self.edit('<body><p>KEEP</p><p>GONE</p><p>OLD</p></body>',
+            '<<<SEARCH\n<p>GONE</p>\n===\n>>>REPLACE\n<<<SEARCH\n<p>OLD</p>\n===\n<p>NEW</p>\n>>>REPLACE')
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(saved, '<body><p>KEEP</p><p>NEW</p></body>')
+
+    async def test_loose_spacing_never_guesses_between_two_places(self):
+        result, saved, _ = await self.edit('<script>\n    jump( 1 );\n    walk();\n        jump( 1 );\n    walk();\n</script>',
+            '<<<SEARCH\n jump( 1 );\n walk();\n===\nfly();\n>>>SEARCH')
+        self.assertEqual(result.status_code, 400)
+        self.assertIsNone(saved)
+
+    async def test_large_wishes_are_told_to_build_one_visible_part(self):
+        _, _, provider = await self.edit('<body>OLD</body>', '<<<SEARCH\nOLD\n===\nNEW\n>>>SEARCH')
+        prompt = provider.call_args.args[1][-1]['content']
+        self.assertIn('build its most visible part now', prompt)
+        self.assertIn('Always return at least one SEARCH/REPLACE block', prompt)
+
     async def test_ambiguous_included_patch_still_preserves_all_previous_versions(self):
         previous=self.db.get(GameVersion,self.payload['current_version_id']);original=Path(os.environ['VERSIONS_DIR'],previous.file_path)
         source='<!doctype html><html><body><p>REPEATED_MARKER</p><p>REPEATED_MARKER</p></body></html>';original.write_text(source)
