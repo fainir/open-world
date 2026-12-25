@@ -77,6 +77,7 @@ Production https://open-world.gg. FastAPI/SQLite/static studio; exact run/test/d
 
 | X16 | Return to a saved guest game after trying another public game | verified | [PR #37](https://github.com/fainir/open-world/pull/37) passed 103 local CI tests. Production held the reviewed overlay. Both live widths recovered the saved Versions list and kept newer work safe. The real game, Remix, share and clipboard controls passed. [Production evidence](qa/guest-return.md#production). |
 | X17 | Play OpenWorld on itch.io and go from there to changing it | verified | Public since 2026-12-25: [game page](https://fainir.itch.io/openworld) and [launch post](https://fainir.itch.io/openworld/devlog/1910500/openworld-a-3d-city-in-your-browser-that-you-can-change-by-typing), both read back signed out. `release/itch/build.py` writes the zip; it ran in a sandboxed frame with storage blocked at 960 x 600, 780 x 360 and 375 x 667 without errors, and started and paused inside the itch.io page on a computer. Not tried there on a real phone. [Build, settings and link tags](release/itch/README.md). Read on 2027-01-08: views, plays and first edits with `utm_source=itch`; start 0. |
+| X18 | Someone who searches for an open world game to play in the browser finds a tested list and goes on to play OpenWorld | building | `/open-world-browser-games` compares 11 free games on what stands between you and playing. [What was tested](qa/open-world-browser-games.md). Judge on 2027-01-20: 20 visits a week to the page and some of them open the game. |
 
 ## Remaining buildable work
 

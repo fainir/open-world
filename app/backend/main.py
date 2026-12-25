@@ -1458,6 +1458,11 @@ def rosebud_alternative_page():
     return FileResponse(os.path.join(STATIC_DIR, 'rosebud-alternative.html'), media_type='text/html')
 
 
+@app.get('/open-world-browser-games')
+def open_world_browser_games_page():
+    return FileResponse(os.path.join(STATIC_DIR, 'open-world-browser-games.html'), media_type='text/html')
+
+
 def _shared_version(db, share_slug):
     version = (
         db.query(GameVersion)
