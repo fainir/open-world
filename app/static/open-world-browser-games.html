@@ -34,10 +34,12 @@ p a{display:inline;min-height:0;min-width:0}
 .compare td[data-label="Loaded"]{white-space:nowrap}
 .compare thead th{color:#e8edf6;background:#141c2a;font-size:14px;letter-spacing:.02em}
 .compare tbody th{color:#e8edf6;font-weight:650;width:19%}
-.compare tbody th a{align-items:flex-start}
-.compare tbody th small{display:block;margin-top:-14px;color:#b9c4d7;font-size:13px;font-weight:400}
+.compare tbody th a{display:inline;min-height:0}
+.compare tbody th small{display:block;margin-top:2px;color:#b9c4d7;font-size:13px;font-weight:400}
 ul.points{padding-left:22px}
-ul.points li{margin:8px 0}
+ul.points li{margin:12px 0}
+ul.points a{display:inline;min-height:0;min-width:0}
+nav{gap:0 24px}
 .fine{font-size:14px;color:#8f9bb0}
 .fine p{color:#8f9bb0}
 @media(max-width:640px){
@@ -46,7 +48,7 @@ ul.points li{margin:8px 0}
 .compare tr{background:#141c2a;border:1px solid #35445f;border-radius:12px;margin:0 0 14px;padding:6px 0}
 .compare th,.compare td{border:0;padding:6px 16px}
 .compare tbody th{width:auto;font-size:17px;padding-top:12px}
-.compare tbody th a{align-items:center}
+.compare tbody th a{display:inline-flex;min-height:44px}
 .compare tbody th small{margin-top:0}
 .compare td::before{content:attr(data-label);display:block;font-weight:650;color:#e8edf6;font-size:13px;letter-spacing:.02em}
 .compare td:last-child{padding-bottom:14px}
@@ -60,40 +62,41 @@ ul.points li{margin:8px 0}
 <figure class="shot"><a href="/"><img src="/static/open-world-flight.webp" width="1440" height="604" alt="OpenWorld: gliding over a 3D city toward a snowy mountain"></a><figcaption>OpenWorld, a few seconds after opening it.</figcaption></figure>
 
 <h2 id="games">The games, side by side</h2>
+<p class="table-note">"Loaded" is how much the browser had downloaded when the game, or its start screen, was ready. The phone results come from a phone-sized touch screen in Chrome, not from a phone in our hands.</p>
 <table class="compare">
 <thead><tr><th scope="col">Game</th><th scope="col">What you do</th><th scope="col">Before you play</th><th scope="col">On a phone screen</th><th scope="col">Loaded</th></tr></thead>
 <tbody>
 <tr><th scope="row"><a href="/">OpenWorld</a><small>made by us</small></th><td data-label="What you do">Fly, drive, ski, surf or walk through a city, a beach and mountains, with 25 vehicles from a horse to a submarine and 29 mini games and rides. You can also type a change, and AI edits the world for you.</td><td data-label="Before you play">Nothing. You start in the air over the city.</td><td data-label="On a phone screen">Plays, with an on-screen stick and buttons.</td><td data-label="Loaded">0.5 MB</td></tr>
-<tr><th scope="row"><a href="https://slowroads.io/">Slow Roads</a></th><td data-label="What you do">Drive an endless country road at your own pace, or turn on autodrive and watch. No goals and no traffic.</td><td data-label="Before you play">Press begin.</td><td data-label="On a phone screen">Start page opens. We could not confirm the driving.</td><td data-label="Loaded">12 MB</td></tr>
-<tr><th scope="row"><a href="https://www.geo-fs.com/geofs.php">GeoFS</a></th><td data-label="What you do">Flight simulator over satellite images of the whole Earth. More than 500 pilots were online with us.</td><td data-label="Before you play">Nothing. Signing in is optional.</td><td data-label="On a phone screen">Opens on the runway. Close the sign-in box first.</td><td data-label="Loaded">19 MB</td></tr>
-<tr><th scope="row"><a href="https://fly.pieter.com/">fly.pieter.com</a></th><td data-label="What you do">Pick one of 8 aircraft and share the sky, and the dogfights, with other players. There are adverts inside the world.</td><td data-label="Before you play">Type any name.</td><td data-label="On a phone screen">Plays, with an on-screen stick.</td><td data-label="Loaded">18 MB</td></tr>
+<tr><th scope="row"><a href="https://slowroads.io/">Slow Roads</a></th><td data-label="What you do">Drive an endless country road at your own pace.</td><td data-label="Before you play">Press begin.</td><td data-label="On a phone screen">Not known. The site stopped our test browser before the car loaded.</td><td data-label="Loaded">12 MB</td></tr>
+<tr><th scope="row"><a href="https://www.geo-fs.com/geofs.php">GeoFS</a></th><td data-label="What you do">Flight simulator that builds the whole Earth from satellite images. More than 500 pilots were online with us.</td><td data-label="Before you play">Nothing. Signing in is optional.</td><td data-label="On a phone screen">Opens on the runway once you close a sign-in box. We did not take off.</td><td data-label="Loaded">19 MB</td></tr>
+<tr><th scope="row"><a href="https://fly.pieter.com/">fly.pieter.com</a></th><td data-label="What you do">Pick a plane, a helicopter or even a tank, 8 in all, and share the sky, and the dogfights, with other players. There are adverts inside the world.</td><td data-label="Before you play">Type any name and pick what to fly.</td><td data-label="On a phone screen">Plays, with an on-screen stick.</td><td data-label="Loaded">18 MB</td></tr>
 <tr><th scope="row"><a href="https://messenger.abeto.co/">Messenger</a></th><td data-label="What you do">Walk around a tiny planet, drawn like a comic, and make its deliveries.</td><td data-label="Before you play">Press begin.</td><td data-label="On a phone screen">Plays.</td><td data-label="Loaded">18 MB</td></tr>
 <tr><th scope="row"><a href="https://summer-afternoon.vlucendo.com/">Summer Afternoon</a></th><td data-label="What you do">Wander through a small sunny town and look for the 5 secrets hidden in it.</td><td data-label="Before you play">Nothing.</td><td data-label="On a phone screen">Plays.</td><td data-label="Loaded">14 MB</td></tr>
-<tr><th scope="row"><a href="https://bruno-simon.com/">Bruno Simon's world</a></th><td data-label="What you do">Drive a toy truck around a small world that is also a web developer's portfolio.</td><td data-label="Before you play">Click to start.</td><td data-label="On a phone screen">Start screen opens and its help lists touch controls. We could not confirm the driving.</td><td data-label="Loaded">8 MB</td></tr>
+<tr><th scope="row"><a href="https://bruno-simon.com/">Bruno Simon's world</a></th><td data-label="What you do">Drive a toy truck around a small world that is also its maker's portfolio.</td><td data-label="Before you play">Click to start.</td><td data-label="On a phone screen">Not known. The start screen opens and lists touch controls, but we did not get to drive.</td><td data-label="Loaded">8 MB</td></tr>
 <tr><th scope="row"><a href="https://classic.minecraft.net/">Minecraft Classic</a></th><td data-label="What you do">Dig and build in a very early version of Minecraft, with nine blocks in your hand.</td><td data-label="Before you play">Nothing.</td><td data-label="On a phone screen">No. It asks for a keyboard.</td><td data-label="Loaded">14 MB</td></tr>
 <tr><th scope="row"><a href="https://vectaria.io/">Vectaria.io</a></th><td data-label="What you do">Dig, build and craft in shared block worlds with other players and a chat.</td><td data-label="Before you play">Answer a consent box. You can disagree and still play.</td><td data-label="On a phone screen">Plays, with on-screen buttons.</td><td data-label="Loaded">13 MB</td></tr>
-<tr><th scope="row"><a href="https://universe.flyff.com/play">Flyff Universe</a></th><td data-label="What you do">An online role-playing world: make a character, level up and fly.</td><td data-label="Before you play">A guest character needs a name and a yes to its terms, no e-mail. We stopped there.</td><td data-label="On a phone screen">Opens to the same guest screen.</td><td data-label="Loaded">28 MB</td></tr>
-<tr><th scope="row"><a href="https://www.crazygames.com/game/madalin-stunt-cars-2">Madalin Stunt Cars 2</a><small>on CrazyGames</small></th><td data-label="What you do">Drive sports cars over the ramps of 3 large maps, alone or online. There are adverts around the game.</td><td data-label="Before you play">Press Continue as guest.</td><td data-label="On a phone screen">No. The page says computers only.</td><td data-label="Loaded">152 MB</td></tr>
+<tr><th scope="row"><a href="https://universe.flyff.com/play">Flyff Universe</a></th><td data-label="What you do">A 3D online role-playing game in which you also fly, says its own page. We stopped before playing.</td><td data-label="Before you play">Make a guest character. It needs a name and a yes to the terms, no email.</td><td data-label="On a phone screen">Opens to the same guest screen.</td><td data-label="Loaded">28 MB</td></tr>
+<tr><th scope="row"><a href="https://www.crazygames.com/game/madalin-stunt-cars-2">Madalin Stunt Cars 2</a><small>on CrazyGames</small></th><td data-label="What you do">Stunt driving on 3 large maps, alone or online, says its own page. We saw the car and map menu but did not drive. There are adverts around the game.</td><td data-label="Before you play">Press Continue as guest.</td><td data-label="On a phone screen">No. The page says computers only.</td><td data-label="Loaded">152 MB</td></tr>
 </tbody>
 </table>
-<p class="table-note">"Loaded" is what the browser had downloaded by the time the game, or its start screen, was ready. The phone column comes from a phone-sized touch screen in Chrome, not from a phone in our hands.</p>
 
 <h2 id="pick">Which one to pick</h2>
 <ul class="points">
-<li><strong>Just drive and relax:</strong> <a href="https://slowroads.io/">Slow Roads</a>.</li>
+<li><strong>Just drive and relax:</strong> <a href="https://slowroads.io/">Slow Roads</a>, on a computer.</li>
 <li><strong>Fly over real places:</strong> <a href="https://www.geo-fs.com/geofs.php">GeoFS</a>. For dogfights, <a href="https://fly.pieter.com/">fly.pieter.com</a>.</li>
-<li><strong>A beautiful short walk:</strong> <a href="https://messenger.abeto.co/">Messenger</a> or <a href="https://summer-afternoon.vlucendo.com/">Summer Afternoon</a>.</li>
+<li><strong>A calm walk:</strong> <a href="https://messenger.abeto.co/">Messenger</a> or <a href="https://summer-afternoon.vlucendo.com/">Summer Afternoon</a>.</li>
 <li><strong>Build with blocks:</strong> <a href="https://classic.minecraft.net/">Minecraft Classic</a> on a computer, <a href="https://vectaria.io/">Vectaria.io</a> on a phone.</li>
 <li><strong>Do a bit of everything:</strong> <a href="/">OpenWorld</a>. Take a wingsuit off a mountain, a boat along the beach or a car through the city.</li>
-<li><strong>Change the world itself:</strong> <a href="/">OpenWorld</a>. It is the only one here that you edit by describing what you want.</li>
+<li><strong>Change the game by typing:</strong> <a href="/">OpenWorld</a>. It is the only one here that you edit by describing what you want.</li>
 </ul>
 
 <h2 id="no-account">Which ones start without an account?</h2>
-<p>Nine of the eleven: OpenWorld, Slow Roads, GeoFS, fly.pieter.com, Messenger, Summer Afternoon, Bruno Simon's world, Minecraft Classic and Vectaria.io. fly.pieter.com only asks what to call you. Flyff Universe and Madalin Stunt Cars 2 let you in as a guest.</p>
+<p>All eleven. None of them made us create an account. fly.pieter.com asks what to call you, and Madalin Stunt Cars 2 has a guest button. Flyff Universe offers a guest character, and there we stopped before saying yes to its terms.</p>
 <p>Two we left out of the table want an account first: <a href="https://hordes.io/">Hordes.io</a> showed us only a sign-up button, and <a href="https://duskmere-game.com/">Duskmere</a>, a browser online role-playing game, asks you to create a free account.</p>
 
 <h2 id="phone">Which ones work on a phone?</h2>
-<p>On a phone-sized touch screen we were playing within a minute in OpenWorld, fly.pieter.com, Messenger, Summer Afternoon and Vectaria.io. GeoFS opens on the runway once you close its sign-in box. Minecraft Classic asks for a keyboard, and Madalin Stunt Cars 2 for a computer.</p>
+<p>On a phone-sized touch screen we got into the game in OpenWorld, fly.pieter.com, Messenger, Summer Afternoon and Vectaria.io. GeoFS opens on the runway once you close its sign-in box. Minecraft Classic asks for a keyboard, and Madalin Stunt Cars 2 for a computer.</p>
+<p>We do not know yet about Slow Roads, Bruno Simon's world and Flyff Universe, because we did not get as far as playing them on that screen.</p>
 
 <h2 id="slow-connection">Which one suits a slow connection?</h2>
 <p>OpenWorld was by far the smallest: about half a megabyte before we were flying, against 8 to 152 MB for the others. The reason is also its limit. Its buildings are simple shapes that the code draws, so it looks plainer than Slow Roads or Messenger.</p>
@@ -101,7 +104,7 @@ ul.points li{margin:8px 0}
 <h2 id="change-it">Change the world by describing it</h2>
 <article>
 <p>In OpenWorld you press <strong>Edit Game</strong> and type a change, such as "add a day and night cycle" or "put ramps on the beach". Claude, an AI, edits the game and you get your own private version to keep, throw away or share with a link.</p>
-<p>Playing is free and needs no account. When the shared budget allows it, you also get up to two free edits per rolling 24 hours, without signing up. See <a href="/terms#costs">Terms &amp; costs</a> for the details.</p>
+<p>Playing is free and needs no account. You can also try up to two edits in 24 hours for free, without signing up. All players share one budget for this, so it can run out, and a try that fails may count. See <a href="/terms#costs">Terms &amp; costs</a> for the details.</p>
 <div class="actions"><a class="button" href="/">Play OpenWorld now</a><a href="https://github.com/fainir/open-world">Read the source on GitHub</a></div>
 </article>
 

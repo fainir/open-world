@@ -9,22 +9,28 @@ Each game was opened in Chrome on a Mac, and again in a touch screen of 812 x 37
 | Game | Computer | Phone-sized screen | MB |
 |---|---|---|---|
 | OpenWorld | flying at once | plays, stick and buttons | 0.4 measured, 0.47 added up file by file |
-| Slow Roads | driving after "begin" (owner's Chrome) | start page, then stopped at "Loading vehicle" with 403 answers to the headless browser, so not judged | 11.9 |
-| GeoFS | on the runway, 516 to 556 pilots online | on the runway behind a Google sign-in box | 18.7 |
-| fly.pieter.com | cockpit after a name and a choice of 8 aircraft | same, with a stick | 18.2 |
+| Slow Roads | driving a country road after "begin" (owner's Chrome) | start page, then stopped at "Loading vehicle" with 403 answers and a bot check for the headless browser, so not judged | 11.9 |
+| GeoFS | on the runway, 508 to 556 pilots online | on the runway behind a Google sign-in box; closing it leaves the runway, the gauges and the menus. No take-off tried | 18.7 |
+| fly.pieter.com | cockpit after a name and a choice of 8: Cessna 172, F-16, Cyberpink (a car), A-10, Alien Triangle, Apache, AA Tank, Airbus A320 | same, with a stick | 18.2 |
 | Messenger | walking after "begin" and a short talk | same | 18.0 |
 | Summer Afternoon | walking at once, its info panel says 5 secrets are hidden | same | 14.2 |
 | Bruno Simon | driving (owner's Chrome) | start screen; help lists one finger to move the car | 7.5 |
 | Minecraft Classic | block world at once, version 0.0.23a_01 | "requires a keyboard" | 14.2 |
 | Vectaria.io | shared block world after "Disagree" | same, with on-screen buttons | 13.4 |
-| Flyff Universe | guest character asks for a name and its terms; stopped there | same screen | 27.6 (phone-sized) |
-| Madalin Stunt Cars 2 | car and map menu after "Continue as guest" | "only available on computers" | 152 |
+| Flyff Universe | guest character (owner's Chrome): name, looks and a box to accept the terms, no email field; stopped there | same screen | 27.6 (phone-sized) |
+| Madalin Stunt Cars 2 | car and map menu after "Continue as guest"; no driving | "only available on computers" | 152 |
 | Hordes.io | only "Sign up" | | not listed |
 | Duskmere | "Create a free account" | | not listed |
 
+None of the eleven made us create an account.
+
+Taken from the game's own page on the same day, not from playing: GeoFS "a global environment generated from satellite images"; Bruno Simon "creative portfolio"; Vectaria.io "building, crafting, digging"; Flyff Universe "web MMORPG in 3D", "Fly for Fun"; Madalin Stunt Cars 2 "three expansive maps" and an "online multiplayer server".
+
+That OpenWorld looks plainer than Slow Roads and Messenger is our own judgment after looking at all three.
+
 Left out: Townscaper (a building toy, no world to move through), Bloxd.io (asks to accept its privacy policy first, not accepted), coastalworld.com (now a bank's site).
 
-OpenWorld's own numbers: the live vehicle menu holds 25 items; 29 mini games and rides were counted for [itch.io](../release/itch/README.md).
+OpenWorld's own numbers: the live vehicle menu holds 25 items (car, motorcycle, bike, pogo, horse, ATV, scooter, go-kart, skateboard, rollerblades, hoverboard, airplane, helicopter, wingsuit, paraglider, boat, jet ski, yacht, surfboard, water ski, canoe, submarine, ski, snowboard, snowmobile); 29 mini games and rides were counted for [itch.io](../release/itch/README.md).
 
 ## Keep it true
 
