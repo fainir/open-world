@@ -3,6 +3,7 @@ import re
 import uuid
 import shutil
 from contextlib import nullcontext
+from itertools import islice
 from typing import Optional
 
 import anthropic
@@ -285,6 +286,31 @@ def _minify_game_code(code: str) -> str:
     return "\n".join(out)
 
 
+# Models close a block with either word, and leave it empty when they delete.
+PATCH_BLOCK = re.compile(
+    r"<<<SEARCH[ \t]*\n(.*?)\n===[ \t]*\n(.*?)\n?>>>(?:SEARCH|REPLACE)\b", re.DOTALL
+)
+
+
+def _locate_anchor(code: str, search_text: str) -> Optional[tuple[int, int]]:
+    """Return the span of the one place an anchor names, or None.
+
+    A copied anchor often differs from the source only in indentation, trailing
+    spaces or blank lines. That still names one place, so accept it when exactly
+    one place matches. Anything ambiguous or missing is refused.
+    """
+    words = search_text.split()
+    if not words:
+        return None
+    if code.count(search_text) == 1:
+        start = code.index(search_text)
+        return start, start + len(search_text)
+    if search_text in code:
+        return None
+    matches = list(islice(re.finditer(r"\s+".join(map(re.escape, words)), code), 2))
+    return matches[0].span() if len(matches) == 1 else None
+
+
 def run_agent(
     api_key: str,
     user_message: str,
@@ -346,6 +372,11 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
             "Do not normalize whitespace or replace an abbreviated/imagined CSS section. "
             "For game changes, use the shortest exact unique SEARCH anchors and keep each REPLACE block compact. "
             "Reuse existing helpers and assets. When editing, return only complete patches and the required tags."
+            "\nKeep the whole answer under 5,000 tokens, about 350 lines. When the request is larger, such as a full "
+            "game design, build its most visible part now as one complete, working change and offer the next parts in "
+            "<suggestions>. Always return at least one SEARCH/REPLACE block the player can see in the game; never answer "
+            "with only text, a question or a plan. When a request names a character, game or brand that belongs to "
+            "someone else, make an original one with its own name and look."
         )
         unique_anchors = [anchor for anchor in ('</head>', '</body>', '</html>') if game_code.count(anchor) == 1]
         if unique_anchors:
@@ -398,17 +429,16 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
 
     # Apply SEARCH/REPLACE patches
     new_code = game_code
-    patches = re.findall(
-        r"<<<SEARCH\n(.*?)\n===\n(.*?)\n>>>SEARCH", response_text, re.DOTALL
-    )
+    patches = PATCH_BLOCK.findall(response_text)
 
     if patches:
         if len(patches) > 100:
             return {"error": "Too many edits were returned. No game changes were saved."}
         for search_text, replace_text in patches:
-            if not search_text or new_code.count(search_text) != 1:
+            place = _locate_anchor(new_code, search_text)
+            if not place:
                 return {"error": "The proposed edit did not match uniquely. No game changes were saved."}
-            new_code = new_code.replace(search_text, replace_text, 1)
+            new_code = new_code[: place[0]] + replace_text + new_code[place[1] :]
         if new_code == game_code:
             # None of the patches matched - try the fallback
             return {
