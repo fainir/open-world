@@ -52,3 +52,7 @@ What changed:
 - With the editor open, the title bar with the version's description sits over the game only. Measured at 1440, 1270, 700 and 375 px: it no longer covers the "Edit Game" heading, and long titles end with dots.
 
 Checks: the three new tests fail with the old reader and pass with the new one. `qa/check-first-edit.mjs` passes at 320, 375 and 1440 px.
+
+After the release (`9cf358e`), one real click on "Add a dragon" on the live site as a new visitor, 19:41 UTC: the new version opened 15 seconds later without edit marks and without errors. The dragon can be seen from the first second, still small against the slope, and from second 2 it flies ahead of the player on the left ([picture at second 4](first-edit-dragon.jpg)).
+
+Leave our own four edits of that day (19:05, 19:13, 19:21 and 19:41 UTC) out of the weekly read. The one of 19:13 is the dragon in the README's film.

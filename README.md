@@ -7,8 +7,10 @@
 Use the **Open World** menu during play to visit [Hangar Lake Resort](https://open-world.gg/island/resort) or [create a place](https://open-world.gg/island#studio). Both open in a new tab so you can return to your city session.
 
 <p align="center">
-  <a href="https://open-world.gg/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openworld-readme-first-edit"><img src="app/static/og-card.png" width="800" alt="OpenWorld: a 3D browser game you can change with AI"></a>
+  <a href="https://open-world.gg/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openworld-readme-first-edit"><img src="media/first-edit.webp" width="800" alt="Someone types &quot;Add a big friendly dragon ... Make it huge&quot; into OpenWorld, and the next picture shows a giant green dragon flying over the city"></a>
 </p>
+
+A real edit made on the live site. The whole request was: "Add a big friendly dragon built from simple shapes, 120 units long, that slowly circles over the city centre at a height of 200, with flapping wings. Make it huge, so that players see it right from the start." The new version opened 15 seconds after sending it. For the film, the same words were typed again and sped up, and most of the wait is cut.
 
 - **Play first.** The game runs without an account.
 - **Change it in plain words.** Try an included text edit when the shared allowance is available. Saved changes stay private until you share them.
