@@ -35,3 +35,20 @@ PR #15 squash-merged as 625a53d after hosted CI passed. Before deploying, live 8
 ## Weekly read
 
 Count AI edit attempts as `POST /api/chat` (typed in the editor) plus `POST /api/chat/idea` (one-click idea); status 200 is a completed edit, and a saved version is followed by `GET /v/<id>`. Shares are `POST /api/versions/share`; shared plays are `GET /shared/<slug>`.
+
+## December 26, 2026: a first edit could open a black screen
+
+Seen with three real edits as a fresh visitor on the live site at 1270 px:
+
+1. "Add a dragon" worked in 16 seconds, but the dragon was 18 units long and circled 230 units above the city centre. The game starts at the city's edge and looks along it, so the dragon was out of view.
+2. A typed wish for a dragon that flies with the player was saved, the card said "Your version is ready", and the world stayed black with `Uncaught SyntaxError: Unexpected token '<<'`. The answer held two edit blocks and the first one had no closing line. The reader ran on to the end of the second block and saved its marks as game code.
+
+What changed:
+
+- A block that is not closed ends where the next block, the description or the suggestions start. The answer that broke the world now reads as two blocks.
+- An answer with a block that still cannot be read, or with marks left inside a replacement, is refused with "The proposed edit was not complete. No game changes were saved."
+- The instructions to Claude say to close every block before the next one starts.
+- "Add a dragon" now asks for a dragon that flies beside the player from the first second.
+- With the editor open, the title bar with the version's description sits over the game only. Measured at 1440, 1270, 700 and 375 px: it no longer covers the "Edit Game" heading, and long titles end with dots.
+
+Checks: the three new tests fail with the old reader and pass with the new one. `qa/check-first-edit.mjs` passes at 320, 375 and 1440 px.

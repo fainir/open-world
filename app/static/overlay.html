@@ -223,7 +223,9 @@
 #ow-overlay-root button,#ow-overlay-root input:not([type=file]),#ow-overlay-root textarea,#ow-overlay-root select,#ow-overlay-root a{min-height:44px;min-width:44px;box-sizing:border-box}
 #ow-overlay-root a{display:inline-flex;align-items:center}#ow-overlay-root [hidden]{display:none!important}
 #ow-fab,#ow-fs-btn{width:44px;height:44px}
-#ow-vdrop-btn{min-height:44px;max-width:calc(100vw - 130px);overflow:hidden;text-overflow:ellipsis}
+#ow-vdrop-btn{min-height:44px;max-width:calc(100vw - 130px);overflow:hidden}#ow-vdrop-btn span{overflow:hidden;text-overflow:ellipsis}
+/* Beside the open editor, not over its heading. */
+@media(min-width:601px){#ow-overlay-root:has(#ow-panel.ow-open) #ow-vdrop-btn{left:calc(50% - 150px);max-width:calc(100vw - 430px)}}
 .ow-header{flex-direction:column;align-items:flex-start;gap:10px}.ow-hdr-btns{flex-wrap:wrap}.ow-hdr-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .ow-footer-links{display:flex;flex-wrap:wrap;gap:12px;padding:0 16px 10px;flex-shrink:0;font-size:12px}.ow-footer-links a{display:inline-flex;align-items:center;color:#a9c6ff;text-underline-offset:3px}
 .ow-store-header{padding-right:50px;flex-wrap:wrap;gap:12px}.ow-store-header h3{padding-right:0}.ow-tabs{padding-right:44px}
@@ -565,7 +567,7 @@ $('ow-panel-close').onclick=closePanel;
 // ── Store button (centered) ──
 const vdropBtn=$('ow-vdrop-btn');
 const chevronSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-function setDropLabel(t){vdropBtn.innerHTML=escHtml(t)+' '+chevronSvg}
+function setDropLabel(t){vdropBtn.innerHTML='<span>'+escHtml(t)+'</span>'+chevronSvg}
 vdropBtn.addEventListener('touchstart',(e)=>{e.stopPropagation()},{passive:false});
 vdropBtn.onclick=(e)=>{e.stopPropagation();openStore();};
 // Set label from current version
@@ -742,7 +744,7 @@ async function includedRequestId({message,session_id,current_version_id},viewer)
 const IDEAS=[
   {label:'❄️ Make it snow',prompt:'Make it snow: add gently falling white snowflakes all around the player, wherever they go.'},
   {label:'🌆 Turn the sky purple',prompt:'Turn the sky a purple sunset color and make the fog match it.'},
-  {label:'🐉 Add a dragon',prompt:'Add a big friendly dragon built from simple shapes that slowly circles high above the city.'}
+  {label:'🐉 Add a dragon',prompt:'Add a big friendly dragon built from simple shapes, with flapping wings. It always flies with me: a little ahead, to the left and just above me, facing the same way, so I see it from the first second.'}
 ];
 const IDEAS_PREF='ow_ideas_card',SHARE_PROMPT='ow_share_prompt';
 const ideasBox=$('ow-ideas'),ideasCard=$('ow-ideas-card'),ideasPill=$('ow-ideas-pill');
