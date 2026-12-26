@@ -1,6 +1,7 @@
 """Public marketing pages over ASGI. No account, provider or network request."""
 import os
 import unittest
+from html.parser import HTMLParser
 from unittest.mock import patch
 from xml.etree import ElementTree
 import test_security  # installs the existing disposable SQLite environment first
@@ -197,6 +198,79 @@ class OpenWorldBrowserGames(unittest.IsolatedAsyncioTestCase):
                 r = await client.get('/open-world-browser-games')
         self.assertEqual(r.status_code, 301)
         self.assertEqual(r.headers['location'], GAMES_PAGE)
+
+
+class _Names(HTMLParser):
+    """Text of every link and button, which field has a label, and the words for readers without scripts."""
+    def __init__(self, text):
+        super().__init__(); self.open = []; self.controls = []; self.labels = set(); self.fields = []; self.noscript = ''; self.inside = False
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == 'noscript': self.inside = True
+        if tag == 'label' and a.get('for'): self.labels.add(a['for'])
+        if tag in ('input', 'select', 'textarea') and a.get('type') != 'hidden': self.fields.append(a)
+        if tag in ('a', 'button'): self.open.append([a, ''])
+
+    def handle_endtag(self, tag):
+        if tag == 'noscript': self.inside = False
+        if tag in ('a', 'button') and self.open: self.controls.append(self.open.pop())
+
+    def handle_data(self, data):
+        if self.inside: self.noscript += data
+        for item in self.open: item[1] += data
+
+
+class HomePage(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        init_db()
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://open-world.gg')
+
+    async def asyncTearDown(self):
+        await self.client.aclose()
+
+    async def test_the_tab_icon_is_square_and_served(self):
+        doc = _Document((await self.client.get('/')).text)
+        icons = [a['href'] for tag, a in doc.tags if tag == 'link' and 'icon' in a.get('rel', '')]
+        self.assertEqual(icons, ['/static/icon-192.png', '/static/icon.svg', '/static/icon-192.png'])
+        for href in icons:
+            r = await self.client.get(href)
+            self.assertEqual(r.status_code, 200, href); self.assertTrue(r.headers['content-type'].startswith('image/'), href)
+        png = (await self.client.get('/static/icon-192.png')).content
+        self.assertEqual(png[:8], b'\x89PNG\r\n\x1a\n')
+        self.assertEqual((int.from_bytes(png[16:20], 'big'), int.from_bytes(png[20:24], 'big')), (192, 192))
+        # Pages that name no icon, such as a shared game, are covered by the address browsers try on their own.
+        r = await self.client.get('/favicon.ico', follow_redirects=False)
+        self.assertEqual((r.status_code, r.content[:4]), (200, b'\0\0\1\0'))
+
+    async def test_readers_get_one_heading_and_a_name_for_every_control(self):
+        text = (await self.client.get('/')).text
+        self.assertEqual(text.count('<h1'), 1)
+        self.assertIn('<h1 class="ow-for-readers">OpenWorld, a free 3D open world game in your browser</h1>', text)
+        page = _Names(text[:text.index('<script id="ow-overlay-script">')])
+        self.assertGreater(len(page.controls), 40); self.assertGreater(len(page.fields), 8)
+        for a, words in page.controls:
+            self.assertTrue((a.get('aria-label') or a.get('title') or words).strip(' \n\u00d7'), a)
+        for a in page.fields:
+            self.assertTrue(a.get('aria-label') or a.get('id') in page.labels, a)
+
+    async def test_without_a_script_the_page_still_says_what_the_game_is(self):
+        text = (await self.client.get('/')).text
+        words = _Names(text).noscript
+        for fact in ('free 3D open world game', 'without an account', '25 vehicles', '29 mini games and rides', 'private version', 'Playing is free'):
+            self.assertIn(fact, words)
+        for dash in DASHES: self.assertNotIn(dash, words)
+        block = text[text.index('<noscript>'):text.index('</noscript>')]
+        for tag, a in _Document(block).tags:
+            if tag == 'a' and a['href'].startswith('/'):
+                self.assertEqual((await self.client.get(a['href'], follow_redirects=False)).status_code, 200, a['href'])
+
+    async def test_pages_ask_for_https_and_load_no_plugins(self):
+        for path in ('/', '/contact', '/terms', '/privacy', '/account', '/rosebud-alternative', '/open-world-browser-games', '/api/store'):
+            headers = (await self.client.get(path)).headers
+            self.assertEqual(headers['strict-transport-security'], 'max-age=31536000', path)
+            self.assertIn("object-src 'none'; base-uri 'self'", headers['content-security-policy'], path)
 
 
 if __name__ == '__main__': unittest.main(verbosity=2)
