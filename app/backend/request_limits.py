@@ -58,4 +58,7 @@ async def boundaries(request, call_next):
     response = await call_next(request)
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['Strict-Transport-Security'] = 'max-age=31536000'
+    # Game pages bring their own, stricter policy. Everything else may not load plugins or move its base address.
+    response.headers.setdefault('Content-Security-Policy', "object-src 'none'; base-uri 'self'")
     return response

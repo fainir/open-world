@@ -138,6 +138,20 @@ def game_error_response():
     return HTMLResponse('''<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Game temporarily unavailable</title><style>body{background:#111827;color:#e8edf6;font:16px/1.6 system-ui;padding:24px;max-width:620px}button{font:inherit;min-height:44px;padding:10px 18px;background:#dbe7ff;color:#14203a;border:0;border-radius:8px}button:focus-visible{outline:3px solid #9ebcff;outline-offset:3px}</style><main><h1>Game temporarily unavailable</h1><p role="alert">The game file could not load. Your saved account data has not changed.</p><button onclick="location.reload()">Try loading the game again</button></main></html>''',status_code=404,headers={'Content-Security-Policy':GAME_CSP,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'})
 
 
+# The game is drawn by a script. Readers without one, such as AI assistants, get the same facts in words.
+WITHOUT_SCRIPT = '''<noscript><style>.ow-words{position:fixed;inset:0;z-index:100000;overflow:auto;background:#0b0e14;color:#e8ecf0;font:16px/1.6 system-ui}.ow-words>div{max-width:640px;margin:0 auto;padding:32px 20px 64px}.ow-words h2{font-size:20px;line-height:1.3;margin:28px 0 8px}.ow-words h2:first-child{font-size:28px;margin-top:0}.ow-words a{color:#a9c6ff}.ow-words li{margin:6px 0}</style>
+<div class="ow-words"><div><h2>OpenWorld is a free 3D open world game that runs in your browser</h2>
+<p>This page needs JavaScript. Switch it on and you start in the air over the city, without an account and with nothing to install.</p>
+<h2>What you can do</h2>
+<ul><li>Fly, drive, ski, surf or walk through a city, a beach and mountains.</li>
+<li>Take one of 25 vehicles, from a horse to a submarine, and try 29 mini games and rides.</li>
+<li>Type a change, such as "add a day and night cycle" or "put ramps on the beach". Claude, an AI, edits the game, and you get your own private version to keep or share with a link.</li>
+<li>Play on a computer with keyboard and mouse, or on a phone with an on-screen stick and buttons.</li></ul>
+<h2>What it costs</h2>
+<p>Playing is free. A limited number of AI edits is included while the beta runs. For more you can use your own Anthropic key, and Anthropic bills you. OpenWorld sells no paid plan. <a href="/terms">Terms and costs</a></p>
+<p><a href="/open-world-browser-games">11 free open world browser games, tested</a><br><a href="/rosebud-alternative">OpenWorld compared with Rosebud AI</a><br><a href="https://github.com/fainir/open-world">Source code on GitHub</a><br><a href="/privacy">Privacy</a><br><a href="/contact">Contact</a></p></div></div></noscript>'''
+
+
 def studio_shell(overlay):
     # No game-controlled bytes are ever interpolated into the credential-bearing parent.
     return '''<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -145,6 +159,10 @@ def studio_shell(overlay):
 <title>Open World - a 3D browser game you can change with AI</title>
 <meta name="description" content="Play a 3D open world in your browser: drive, glide and explore a city, beach and mountains. Describe a change, AI edits the game, and share your version.">
 <link rel="canonical" href="https://open-world.gg/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"OpenWorld","alternateName":"Open World","url":"https://open-world.gg/"}</script>
+<link rel="icon" href="/static/icon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
 <meta name="google-site-verification" content="2_cyzqDDncUndfZBOwHOEn7slsNsTk2tu-ZAgeeGxd0">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Open World">
@@ -161,5 +179,5 @@ def studio_shell(overlay):
 <meta name="twitter:description" content="Play a 3D open world in your browser: drive, glide and explore a city, beach and mountains. Describe a change, AI edits the game, and share your version.">
 <meta name="twitter:image" content="https://open-world.gg/static/og-card.png">
 <meta name="twitter:image:alt" content="Open World gameplay: gliding over a 3D city toward snowy mountains">
-<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;color:#eee;font-family:system-ui}#ow-game-view{width:100%;height:100%}#ow-game{width:100%;height:100%;border:0}#ow-game-error{position:fixed;left:20px;bottom:20px;z-index:99999;padding:15px;background:#222}</style></head>
-<body><main id="ow-game-view" aria-label="Game preview"><iframe id="ow-game" title="Game preview" allowfullscreen sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer"></iframe></main>''' + overlay + '''</body></html>'''
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;color:#eee;font-family:system-ui}#ow-game-view{width:100%;height:100%}#ow-game{width:100%;height:100%;border:0}#ow-game-error{position:fixed;left:20px;bottom:20px;z-index:99999;padding:15px;background:#222}.ow-for-readers{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style></head>
+<body>''' + WITHOUT_SCRIPT + '''<main id="ow-game-view"><h1 class="ow-for-readers">OpenWorld, a free 3D open world game in your browser</h1><iframe id="ow-game" title="The game" allowfullscreen sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer"></iframe></main>''' + overlay + '''</body></html>'''
