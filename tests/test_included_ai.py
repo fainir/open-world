@@ -79,6 +79,33 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(saved, '<body><p>KEEP</p><p>NEW</p></body>')
 
+    async def test_a_block_without_its_closing_line_ends_where_the_next_one_starts(self):
+        source = '<script>\nconst charG=new Group();\nfunction animate(){\n  // WALKING\n  walk();\n}\n</script>'
+        result, saved, _ = await self.edit(source,
+            '<<<SEARCH\nconst charG=new Group();\n===\nfunction updateDragon(){}\nconst charG=new Group();\n'
+            '<<<SEARCH\n  // WALKING\n===\n  updateDragon();\n  // WALKING\n>>>SEARCH\n<description>A dragon.</description>')
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(saved, '<script>\nfunction updateDragon(){}\nconst charG=new Group();\nfunction animate(){\n  updateDragon();\n  // WALKING\n  walk();\n}\n</script>')
+
+    async def test_the_last_block_without_its_closing_line_ends_at_the_description(self):
+        result, saved, _ = await self.edit('<body><p>GONE</p><p>OLD</p></body>',
+            '<<<SEARCH\n<p>GONE</p>\n===\n<<<SEARCH\n<p>OLD</p>\n===\n<p>NEW</p>\n<description>New words.</description>')
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(saved, '<body><p>NEW</p></body>')
+
+    async def test_an_answer_that_cannot_be_read_completely_is_never_saved(self):
+        for text in [
+            '<<<SEARCH\nOLD\n===\nNEW\n>>>SEARCH\n<<<SEARCH\n</body>\n===\n<p>Never closed</p></body>\nI added a line.',
+            '<<<SEARCH\nOLD\n===\nNEW\n<<<END\n>>>SEARCH',
+            '<<<SEARCH\nOLD\n===\nNEW\n===\nNEWER\n>>>SEARCH',
+            '```\n<<<SEARCH\nOLD\n===\nNEW\n```\n<description>New words.</description>',
+        ]:
+            self.payload['request_id'] = str(uuid.uuid4());self.db.query(IncludedCreation).delete();self.db.commit()
+            result, saved, _ = await self.edit('<body>OLD</body>', text)
+            self.assertEqual(result.status_code, 400, text)
+            self.assertIn('not complete', result.json()['detail'])
+            self.assertIsNone(saved)
+
     async def test_loose_spacing_never_guesses_between_two_places(self):
         result, saved, _ = await self.edit('<script>\n    jump( 1 );\n    walk();\n        jump( 1 );\n    walk();\n</script>',
             '<<<SEARCH\n jump( 1 );\n walk();\n===\nfly();\n>>>SEARCH')

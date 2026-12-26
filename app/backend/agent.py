@@ -235,6 +235,7 @@ replacement text
 You can use multiple SEARCH/REPLACE blocks for multiple changes.
 The SEARCH text must match EXACTLY (including whitespace) a section of the file.
 Include enough surrounding lines to make each search unique.
+Close every block with its own >>>SEARCH line before you start the next one.
 
 After all SEARCH/REPLACE blocks, add:
 - A brief description in <description> tags
@@ -287,9 +288,16 @@ def _minify_game_code(code: str) -> str:
 
 
 # Models close a block with either word, and leave it empty when they delete.
+# Now and then they forget to close one. The next block or the closing tags then
+# end it; before, the next block's own lines were saved as game code.
+PATCH_START = re.compile(r"<<<SEARCH[ \t]*\n")
 PATCH_BLOCK = re.compile(
-    r"<<<SEARCH[ \t]*\n(.*?)\n===[ \t]*\n(.*?)\n?>>>(?:SEARCH|REPLACE)\b", re.DOTALL
+    r"<<<SEARCH[ \t]*\n(.*?)\n===[ \t]*\n(.*?)"
+    r"(?:\n?>>>(?:SEARCH|REPLACE)\b|(?=\n?(?:<<<SEARCH[ \t]*\n|<(?:description|suggestions)>)))",
+    re.DOTALL,
 )
+# Lines that belong to the answer's format and never to a game.
+PATCH_MARK = re.compile(r"^[ \t]*(?:(?:<<<|>>>)[ \t]*[A-Z]{3,}.*|={3,}[ \t]*|`{3,}\w*[ \t]*)$", re.MULTILINE)
 
 
 def _locate_anchor(code: str, search_text: str) -> Optional[tuple[int, int]]:
@@ -430,11 +438,15 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
     # Apply SEARCH/REPLACE patches
     new_code = game_code
     patches = PATCH_BLOCK.findall(response_text)
+    if len(patches) != len(PATCH_START.findall(response_text)):
+        return {"error": "The proposed edit was not complete. No game changes were saved."}
 
     if patches:
         if len(patches) > 100:
             return {"error": "Too many edits were returned. No game changes were saved."}
         for search_text, replace_text in patches:
+            if PATCH_MARK.search(replace_text):
+                return {"error": "The proposed edit was not complete. No game changes were saved."}
             place = _locate_anchor(new_code, search_text)
             if not place:
                 return {"error": "The proposed edit did not match uniquely. No game changes were saved."}
