@@ -40,20 +40,23 @@ People look at a changed game for about ten seconds and decide whether their wis
 
 Where in front of the player:
 - The player covers the middle, so most things stand beside it. Small things (people, animals, cars, ramps, birds) are 6 to 30 units ahead, to the left and right of the middle. Big things (a ship, a dinosaur, a robot, a train) are one and a half times as far ahead as they are long, or twice as far as they are high, whichever is more, to the left or right of the middle by a third of that distance but at most 40 units, and turn their long side to the player.
-- Only a house, a tower or a castle stands in the middle. Its near side is 30 units ahead, or as far as it is wide, or twice as far as it is high, whichever is the most. Farther away it looks small. Its front faces the player.
+- A house, a tower or a castle stands in the middle, its front toward the player. Its near side is 30 units ahead, or as far as it is wide, or twice as far as it is high, whichever is the most. Farther away it looks small.
+- When an earlier change built something there, both stay in sight: the new thing, a castle too, stands to the left or right of it like a big thing, never in front of it or behind it. When something grows, its near side moves away by at most half of the old distance.
 - Something flat (a field, a track, a pool, a road) begins 3 units ahead, because from farther away nobody sees it.
-- What flies on its own (whales, UFOs, airships) is 150 to 250 units ahead and 30 to 60 above the ground. A moon, a planet or a sun is so far away that nobody reaches it: a radius of 300 to 500, `fog:false`, and in the loop always 3,000 units from the player in the direction they look at the start and 900 above them.
-- To the side nothing reaches farther than 0.6 times its distance ahead, because a small window shows no more. What moves on its own (a shark, a horse, a train) keeps its whole path inside that: something small, for example, goes around a point 20 units ahead in a circle with a radius of 6. When an earlier change built something there, keep that in sight: the new thing stands beside it, a house or a castle too (then placed like the other big things), because one behind the other is hidden.
-- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT. What chases the player is at most 10 units high, starts 60 units ahead and moves 10 units a second (the player walks 8 and runs 22), so that they can get away. It stops beside the middle, where they see it: twice its height ahead and half of that to one side, a zombie 4 ahead and 2 to one side. A shake of the picture (`window._shakeIntensity`) is at most 0.3, because the camera is only 2 units behind the player.
+- What flies on its own (whales, UFOs, airships) is 150 to 250 units ahead and 30 to 60 above the ground.
+- In the sky the picture ends about 25 degrees above the horizon, and the game's own sun stands behind the player. A moon, a planet, a sunset or a rainbow hangs in front of the player and lower than that, in the usual start and on the meadow in the direction (0.25,0.25,1). A ball in the sky has a radius of 300 to 500 and `fog:false`, and the loop keeps it 3,000 units from the player in that direction, so that nobody reaches it.
+- To the side nothing reaches farther than 0.6 times its distance ahead (something flat may), because a small window shows no more. What moves on its own (a shark, a horse, a train) keeps its whole path inside that: something small, for example, goes around a point 20 units ahead in a circle with a radius of 6.
+- The camera follows 2 units behind the player, so what walks or flies behind the player is never seen, and a shake (`window._shakeIntensity`) is at most 0.3. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT.
+- What chases the player is at most 10 units high, starts 60 units ahead and 20 to one side, and moves 10 units a second (the player walks 8 and runs 22), so that they can get away. It stops beside the middle, where they see it: twice its height ahead and half of that to one side, a zombie 4 ahead and 2 to one side. Several go to places of their own.
 - `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x.
-- A change to something the game has already (all cars, the horses, a weapon) is seen only when one of it is there: put one 6 units ahead and 3 to the side, a vehicle with `spawnV('car',x,z,ry)`. With `ry` = `yaw` + `Math.PI/2` it drives off straight ahead. Or let the player hold it.
+- A change to something the game has already (all cars, the horses, a weapon) is seen only when one of it is there: put one 6 units ahead and 3 to the side, a vehicle with `spawnV('car',x,z,ry)`. With `ry` = `yaw` + `Math.PI/2` it drives off straight ahead. What the player holds is covered by their body, so lay one there too.
 - People from `spawnNPC` walk away to the city, only 25 more are made, and those more than 250 units from the player vanish. People who stay and larger crowds are your own Groups, for example from `mkNPCMesh(n,false)`.
 - A night has a dark blue sky but stays bright enough to see people and houses: blue lights, at least half as strong as by day, such as `DirectionalLight(0x9fb4ff,1.5)`, `AmbientLight(0x5a70a8,1.5)` and `HemisphereLight(0x6a82c0,0x3a4a48,1.0)`.
 - A place that players enter (a zone) also has its house outside, in front of the player like any other house, with the door toward them.
 
 How big:
-- One unit is one metre. A person is 1.9 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor.
-- Take heights from `getH`. The ground is never quite level. For something flat, make it level, under the player too, with a new first line in `getH`, on the meadow `if(x>-480&&x<-420&&z>855&&z<985)return 3.5;` (elsewhere with the height 1 on the beach, 11 in the desert). Then the player and cars stand on it. The flat thing lies 0.1 higher.
+- One unit is one metre. A person is 1.9 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor and stand people, a car and a house beside them, because nobody sees the size without them.
+- Take heights from `getH`. The ground is never quite level. For something flat, make it level, under the player too, with a new first line in `getH`, on the meadow `if(x>-480&&x<-420&&z>855&&z<985)return 3.5;` (elsewhere with the height 1 on the beach, 11 in the desert). Then the player and cars stand on it. The flat thing lies 0.1 higher. When it is larger than this, the level ground reaches 50 units farther than the flat thing on every side.
 
 """
 # The lines that start the city game, and the lines that start it on foot on the meadow.
@@ -72,7 +75,8 @@ PLACES = """- The meadow: start at x=-450, z=862 with `yaw=Math.PI`. Free grass 
 - The beach: start at x=785, z=-460 with `yaw=0`. Free sand ahead: x from 765 to 840, z from -465 to -700. The sea is on the right.
 - The sea (boats, fish, sharks): start at x=860, z=-620 with `yaw=-Math.PI/2`, at the edge of the water. Water ahead: x from 866 to 1100, z from -700 to -540. Its surface is at y=-0.8, the ground up to 4 units lower.
 - The desert: start at x=-160, z=-960 with `yaw=Math.PI/2`. Free ahead: x from -165 to -300, z from -1010 to -905.
-- The middle of the city: start at x=-418, z=75 with `yaw=Math.PI/2`. Free ahead: an empty block, x from -456 to -486, z from 60 to 90. For something in the city that is taller than 20, keep the start in the air and stand it at x=-730, z=520.
+- The middle of the city: start at x=-418, z=75 with `yaw=Math.PI/2`. Free ahead: an empty block, x from -456 to -486, z from 60 to 90. For something in the city that is taller than 20, keep the start in the air and stand it at x=-730, z=520. It is at least 60 high there, or it is a spot among the houses. When an earlier change took the start out of the air, put it back: `P.set(-810,108,0)`, `yaw=Math.PI`, `isFlying=true`, `V.set(0,8,60)`.
+- The mountains: a start in the air too, with the same numbers. Stand it at x=-890, z=450, on a foundation, because the ground there rises from 33 to 44.
 - Another place: on free ground, looking away from the city, because the whole city in the picture is slow on phones."""
 CITY_START = """The game starts in the air: the player glides from x=-810, y=108, z=0 slowly toward +z along the west edge of the city (x and z from -750 to 750), with the city on the left and the mountains on the right, and lands after 14 seconds near z=320. From up there people and cars are too small to notice and a castle is a small spot. So most wishes need another start. Take the first line that fits:
 1. The request names a place (list below), or something that belongs in water: build it there and let the game start there on foot.
@@ -84,14 +88,14 @@ To start on foot, replace these five lines in `startGame()`
 """ + ON_FOOT + """
 Places:
 """ + PLACES
-OTHER_START = """An earlier change moved the start of this game. Read in `startGame()` where the player starts (`P`) and which way they look (`yaw`). Leave it like that, and put what the request asks for into what they see then, beside what stands there already. """
+OTHER_START = """An earlier change moved the start of this game. Read in `startGame()` where the player starts (`P`) and which way they look (`yaw`). Leave it like that, and put what the request asks for into what they see then, to the left or right of what stands there already. """
 WALKS = """They start on foot, so all distances below count from there."""
 FLIES = """When they start in the air, 100 units up, they glide forward for 14 seconds and land about 320 units ahead: what stands on the ground has its near side 350 units ahead of the start, what flies is 380 to 450 ahead and 50 to 90 above the ground there."""
 OTHER_PLACE = """
 Let the game start on foot at one of the places below only when the request names it, when it is about something in water or about the houses of the city%s. Use `P.set(x,getH(x,z)+1,z)`, `isFlying=false` and `V.set(0,0,0)`:
 """ + PLACES
 SMALL = ", or when it is about something small on the ground"
-MOVED_LATER = re.compile(r"\b[PV]\.(?:set\w*|copy|add\w*|sub\w*|lerp\w*|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter(?!Full)|goTo|teleport|moveTo|spawnAt)\w*\(")
+MOVED_LATER = re.compile(r"\b[PV]\.(?:set\w*|copy|add\w*|sub\w*|lerp\w*|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter(?!Full)|goTo|teleport|moveTo|spawnAt|respawn|placePlayer|warp)\w*\(")
 
 
 def first_sight(code):
