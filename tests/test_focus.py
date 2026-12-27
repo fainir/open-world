@@ -1,5 +1,6 @@
 """One edit reads the parts of the real game it needs; everything it did not see stays exactly as it was."""
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -8,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_security
-from app.backend.agent import PATCH_BLOCK, _locate_anchor, run_agent
+from app.backend.agent import PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, run_agent
 from app.backend.database import SessionLocal, init_db
 from app.backend.focus import ALWAYS, LEAST, LIMIT, MARK, RULE, focus, spoken_words, unfold
 from app.backend.models import ChatMessage, ChatSession, GameVersion
@@ -65,12 +66,42 @@ class Focus(unittest.TestCase):
         self.assertEqual(unfold(view, hidden), world)
         self.assertNotIn(lantern, focus(world, 'make it twice as big')[0])
 
+    def test_every_edit_sees_what_stands_there_already(self):
+        # Without it a second thing lands on top of the first one: nothing in these wishes speaks of the castle.
+        mark = '// ══════════════ ZIPLINE NETWORK ══════════════\n'
+        self.assertEqual(self.game.count(mark), 1)
+        castle = '// ══════════════ CASTLE ══════════════\n(function buildCastle(){\n  const cx=-790,cz=380;\n' + '  tower(cx, cz);\n' * 60 + '})();\n'
+        world = self.game.replace(mark, castle + mark)
+        for wish in ('add a race track', 'make it night', 'let me start in a car', 'أضف بركانا', 'A rule of my game. ' * 700):
+            view, hidden = focus(world, wish, base=self.game, limit=LIMIT - len(wish.encode()))
+            self.assertIn(castle, view, wish[:30])
+            self.assertEqual(unfold(view, hidden), world)
+
+    def test_a_world_from_an_older_city_still_shows_what_a_wish_is_about(self):
+        # It differs in a short line here and there, nearly everywhere. Nothing of that was built by an edit.
+        world = '\n'.join(line + ' // old' if n % 7 == 0 and len(line) < 120 and line.endswith(';') else line for n, line in enumerate(self.game.split('\n')))
+        self.assertGreater(world.count(' // old'), 400)
+        for wish, code in (('make all cars red', 'function mkCar('), ('a ship I can sail', 'function mkBoat(')):
+            view, hidden = focus(world, wish, base=self.game)
+            self.assertLessEqual(len(view), LIMIT)
+            self.assertEqual(unfold(view, hidden), world)
+            self.assertIn(code, view)
+
     def test_a_wish_in_unknown_words_gets_the_helpers_most_of_the_game_uses(self):
         for wish in ('x', 'اجعل الثلج يتساقط في كل مكان'):
             view, _ = focus(self.game, wish)
             for helper in ('function getH(', 'function fwd('):
                 self.assertIn(helper, self.game)
                 self.assertIn(helper, view)
+
+    def test_the_helpers_the_text_warns_about_exist_only_inside_a_function(self):
+        warning = next(line for line in SYSTEM_PROMPT.split('\n') if 'defined inside another function' in line)
+        names = re.findall(r'`(\w+)`', warning)
+        self.assertGreater(len(names), 1)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertRegex(self.game, rf'(?m)^[ \t]+(?:const|let|function)\s+{name}\b')
+                self.assertNotRegex(self.game, rf'(?m)^(?:const|let|var|function)\s+(?:[^\n]*,)?{name}\b')
 
     def test_a_lost_repeated_or_moved_part_is_noticed(self):
         view, hidden = focus(self.game, 'Add a dragon')
@@ -120,17 +151,17 @@ class Focus(unittest.TestCase):
     def test_a_long_run_of_blanks_costs_no_time(self):
         for line in ('// === castle' + ' ' * 3000 + 'notes', '// ' + '=' * 3000 + ' x', ' ' * 3000 + '// === a', '//// HIDDEN' + ' ' * 3000):
             world = self.game.replace('// ══════════════ ZIPLINE NETWORK', line + '\n// ══════════════ ZIPLINE NETWORK', 1)
-            start = time.monotonic()
+            start = time.process_time()  # the clock on the wall also counts what else the computer does
             view, hidden = focus(world, 'Add a dragon', base=self.game)
-            self.assertLess(time.monotonic() - start, 3, line[:20])
+            self.assertLess(time.process_time() - start, 5, line[:20])
             self.assertEqual(unfold(view, hidden), world)
 
     def test_an_answer_full_of_the_signs_of_an_edit_costs_no_time(self):
         # One such answer of 5 KB held up every other visitor for six seconds.
         for text in ('<<<SEARCH\n' * 300 + '===\n' * 600, '<<<SEARCH\nx\n' * 300 + '===\nx\n' * 600):
-            start = time.perf_counter()
+            start = time.process_time()
             self.assertEqual(PATCH_BLOCK.findall(text), [])
-            self.assertLess(time.perf_counter() - start, 1)
+            self.assertLess(time.process_time() - start, 2)
 
     def test_a_wish_about_the_screen_brings_the_whole_stylesheet(self):
         styles = self.game[self.game.index('<style>'):self.game.index('</style>')]

@@ -143,11 +143,6 @@ def with_base_startup(html: str, *, autoplay: bool = False, guide: bool = False)
     html = html.replace("function _isPortrait(){const w=_origIW.get.call(window),h=_origIH.get.call(window);return h>w}",
                         "function _isPortrait(){const w=_origIW.get.call(window),h=_origIH.get.call(window);return h>w&&(w<750||matchMedia('(pointer: coarse)').matches)}", 1)
     html = html.replace(ROTATION_EVENTS, "  }\n  _applyRotation();\n  window.addEventListener('resize',_applyRotation);", 1)
-    rotated = "document.body.style.transform==='rotate(90deg)'"
-    html = html.replace("let dx=tx-joyCX,dy=ty-joyCY;",
-                        "let dx=tx-joyCX,dy=ty-joyCY;\n    if(" + rotated + ")[dx,dy]=[dy,-dx];", 1)
-    html = html.replace("const dx=t.clientX-camLastX,dy=t.clientY-camLastY;",
-                        "let dx=t.clientX-camLastX,dy=t.clientY-camLastY;\n        if(" + rotated + ")[dx,dy]=[dy,-dx];", 1)
     if TOUCH_FULLSCREEN in html:
         html = html.replace(TOUCH_FULLSCREEN, '', 1)
         html = html.replace('<div id="btn-fs">&#x26F6;</div>',

@@ -60,10 +60,16 @@ canvas{display:block}
 .ctrl-key kbd{background:rgba(255,255,255,0.2);border:1px solid rgba(255,255,255,0.4);border-radius:4px;padding:2px 7px;font-family:'Courier New',monospace;font-size:0.95em;min-width:18px;text-align:center;color:#fff;text-shadow:0 0 4px rgba(255,255,255,0.3)}
 .ctrl-key .cl{color:rgba(255,255,255,0.7);font-size:0.9em}
 .ctrl-key .ci{font-size:1.1em;margin-right:1px}
-#vehicle-prompt{position:fixed;bottom:55px;left:50%;transform:translateX(-50%);font-size:1.3em;font-weight:bold;color:#fff;font-family:'Courier New',monospace;opacity:0;transition:opacity 0.3s;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 0 12px rgba(0,0,0,0.8)}
-#tip{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);font-size:1.25em;font-weight:bold;color:#fff;opacity:0;font-family:'Courier New',monospace;transition:opacity 1s;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 0 12px rgba(0,0,0,0.8)}
-.mobile #vehicle-prompt,.mobile #tip{bottom:280px!important}
-.mobile #zone-prompt{bottom:280px!important}
+#vehicle-prompt{position:fixed;bottom:calc(var(--key-help,140px) + 12px);width:max-content;left:50%;transform:translateX(-50%);font-size:1.3em;font-weight:bold;color:#fff;font-family:'Courier New',monospace;opacity:0;transition:opacity 0.3s;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 0 12px rgba(0,0,0,0.8)}
+#tip{position:fixed;bottom:calc(var(--key-help,140px) + 46px);left:50%;width:max-content;max-width:calc(100% - 48px);text-align:center;transform:translateX(-50%);font-size:1.25em;font-weight:bold;color:#fff;opacity:0;font-family:'Courier New',monospace;transition:opacity 1s;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 0 12px rgba(0,0,0,0.8)}
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+.mobile #vehicle-prompt,.mobile #zone-prompt{max-width:calc(100% - 330px);text-align:center}
+.mobile #vehicle-prompt{bottom:max(76px,calc(var(--key-help,0px) + 12px))}
+.mobile.playing #score{top:64px;right:16px}
+.mobile.playing #combo{top:92px;right:16px}
+#zone-prompt{bottom:calc(var(--key-help,140px) + 12px)!important;width:max-content}
+@media(max-width:1080px){body #weapon-hud{bottom:calc(var(--key-help,140px) + 4px)}}
+.mobile #zone-prompt{bottom:max(76px,calc(var(--key-help,0px) + 12px))!important}
 #veh-menu{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:auto;max-width:90vw;max-height:80vh;z-index:20;display:none;background:rgba(0,8,20,0.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);flex-direction:column;align-items:center;padding:24px 32px;border-radius:16px;border:1px solid rgba(100,180,255,0.2);box-shadow:0 8px 40px rgba(0,0,0,0.6);color:#fff;font-family:'Courier New',monospace;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 #veh-menu.open{display:flex}
 #veh-menu h2{font-size:1.8em;letter-spacing:0.3em;margin-bottom:0.3em;background:linear-gradient(90deg,#88ccff,#44ff88);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
@@ -193,6 +199,7 @@ canvas{display:block}
 <span class="ctrl-key"><kbd>C</kbd><span class="ci">👤</span><span class="cl">Style</span></span>
 </div>
 </div>
+<script>addEventListener('DOMContentLoaded',()=>{const help=['bottom-bar','ow-play-guide'].map(id=>document.getElementById(id)).filter(Boolean),watch=new ResizeObserver(()=>document.documentElement.style.setProperty('--key-help',Math.max(0,...help.map(e=>e.offsetHeight&&e.offsetHeight+parseFloat(getComputedStyle(e).bottom)))+'px'));help.forEach(e=>watch.observe(e))})</script>
 <div id="wpn-menu">
 <div id="wpn-close">&#10005;</div>
 <h2>ARSENAL</h2>
@@ -7363,7 +7370,7 @@ class ObstacleCourse{
     if(this.playerZ>=18&&!this.finished){this.finished=true;this.state='done';
       const medal=this.raceTime<15?'GOLD':this.raceTime<25?'SILVER':this.raceTime<35?'BRONZE':'No medal';
       const medalEmoji=this.raceTime<15?'':this.raceTime<25?'':this.raceTime<35?'':'';
-      this.api.showTip(`Finished! Time: ${this.raceTime.toFixed(1)}s — ${medal}!`)}
+      this.api.showTip(`Finished! Time: ${this.raceTime.toFixed(1)}s - ${medal}!`)}
     this._updateHUD();
     const cam=this.api.cam;cam.position.set(gp.x+this.playerX*.3,gp.y+5+this.playerY,gp.z+this.playerZ-8);
     cam.lookAt(gp.x+this.playerX,gp.y+1+this.playerY,gp.z+this.playerZ+5);
@@ -9448,7 +9455,7 @@ function mountVehicle(v){
   yaw=v.mesh.rotation.y-Math.PI/2;
   const riderInfo=rideOnVeh[v.type];
   charG.visible=!!riderInfo;
-  showTip(`${v.type.toUpperCase()} — F to exit`);
+  showTip(`${v.type.toUpperCase()} - ${isMobile?'tap ENTER':'press E'} to get out`);
 }
 
 function dismountVehicle(){
@@ -11065,7 +11072,7 @@ function animate(){requestAnimationFrame(animate);const dt=clock.getDelta();
 animate();
 
 window.addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 
 // ══════════════ MOBILE TOUCH CONTROLS ══════════════
 if(isMobile){
@@ -11092,7 +11099,8 @@ if(isMobile){
   },{passive:false});
 
   function joyUpdate(tx,ty){
-    let dx=tx-joyCX,dy=ty-joyCY;
+    // Held upright, the page is turned by 90 degrees and the finger is not: read its path the way the picture shows it.
+    let [dx,dy]=document.body.style.transform==='rotate(90deg)'?[ty-joyCY,joyCX-tx]:[tx-joyCX,ty-joyCY];
     const dist=Math.sqrt(dx*dx+dy*dy);
     if(dist>JOY_R){dx=dx/dist*JOY_R;dy=dy/dist*JOY_R}
     joyThumb.style.left=(joyBase.offsetWidth/2+dx)+'px';
@@ -11127,7 +11135,7 @@ if(isMobile){
       if(t.identifier===joyTouchId){e.preventDefault();joyUpdate(t.clientX,t.clientY)}
       if(t.identifier===camTouchId&&locked){
         e.preventDefault();
-        const dx=t.clientX-camLastX,dy=t.clientY-camLastY;
+        const [dx,dy]=document.body.style.transform==='rotate(90deg)'?[t.clientY-camLastY,camLastX-t.clientX]:[t.clientX-camLastX,t.clientY-camLastY];
         yaw-=dx*0.004;pitch=clamp(pitch-dy*0.004,-Math.PI/2.5,Math.PI/2.5);
         camLastX=t.clientX;camLastY=t.clientY;
       }
