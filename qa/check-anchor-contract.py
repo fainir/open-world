@@ -16,11 +16,14 @@ with tempfile.TemporaryDirectory(prefix='openworld-anchor-contract-') as scratch
             'JWT_SECRET': 'synthetic-anchor-check-secret-at-least-32-characters', 'SEED_DEMO_STORE': '0'}
     os.environ.clear();os.environ.update(safe);sys.path.insert(0, str(ROOT))
     from app.backend.agent import run_agent, _minify_game_code
+    from app.backend.focus import LIMIT, focus, unfold
     original = (ROOT/'index.html').read_text()
     class Captured(Exception):pass
     def inspect(system, messages):
         shown = messages[-1]['content']
-        assert '<current_game_code>\n' + original + '\n</current_game_code>' in shown
+        view, hidden = focus(original, message, base=original, limit=LIMIT - len(message.encode()))
+        assert '<current_game_code>\n' + view + '\n</current_game_code>' in shown
+        assert unfold(view, hidden) == original
         payload = {'version': 1, 'app': 'openworld', 'feature': 'generate',
                    'request_id': '00000000-0000-4000-8000-000000000001', 'actor': 'a'*64, 'actor_ip': 'b'*64,
                    'input': {'system': system, 'messages': messages}}
@@ -31,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix='openworld-anchor-contract-') as scratch
         assert mismatch is not None
         print(json.dumps({'fixture': 'tracked full original game', 'source_utf8': len(original.encode()),
                           'full_signed_envelope_utf8': len(body), 'wire_limit': 768*1024,
-                          'exact_source_shown': True, 'legacy_prompt_anchor_original_matches': 0,
+                          'shown_characters': len(view), 'parts_left_out': len(hidden), 'original_restored_exactly': True, 'legacy_prompt_anchor_original_matches': 0,
                           'provider_requests': 0, 'game_writes': 0}))
         raise Captured()
     try:

@@ -446,7 +446,7 @@ class ImageData(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=16000)  # MAX_WISH in overlay.html says the same to visitors
+    message: str = Field(min_length=1, max_length=40000)  # MAX_WISH in overlay.html says the same to visitors
     session_id: Optional[str] = Field(default=None, max_length=36)
     current_version_id: Optional[str] = Field(default=None, max_length=36)
     api_key: Optional[str] = Field(default=None, min_length=10, max_length=256)
@@ -747,13 +747,6 @@ async def _api_chat_impl(
         elif error.code == 'invalid_result' and error.dispatched is True:
             status = 'failed'
         included_ai.finish(db, record, status, saved_session_id)
-        if error.excess:
-            # Too large by some bytes. Say how much to cut when a shorter wish is all it takes.
-            size = len(json.dumps(req.message, ensure_ascii=False).encode())
-            cut = (error.excess * len(req.message) // size // 100 + 1) * 100
-            if len(req.message) - cut >= 200:
-                raise included_ai.IncludedError(error.code, f'Your text is about {cut:,} characters too long for this world. '
-                    'Shorten it and send it again. This did not use up a try.', dispatched=False, status=error.status) from None
         raise
     except Exception:
         if not included:raise
