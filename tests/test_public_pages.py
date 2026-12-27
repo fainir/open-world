@@ -346,6 +346,14 @@ class HomePage(unittest.IsolatedAsyncioTestCase):
         r = await self.client.get('/favicon.ico', follow_redirects=False)
         self.assertEqual((r.status_code, r.content[:4]), (200, b'\0\0\1\0'))
 
+    async def test_the_search_result_says_what_players_look_for(self):
+        text = (await self.client.get('/')).text
+        doc, title = _Document(text), text.split('<title>', 1)[1].split('</title>', 1)[0]
+        self.assertEqual(title, 'Open World - free 3D game in your browser, no download')
+        description = doc.meta('description')[0]
+        self.assertLessEqual(len(description), 155)
+        self.assertTrue(description.startswith('Play a free 3D open world in your browser'), description)
+
     async def test_readers_get_one_heading_and_a_name_for_every_control(self):
         text = (await self.client.get('/')).text
         self.assertEqual(text.count('<h1'), 1)
