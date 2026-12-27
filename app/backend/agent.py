@@ -58,6 +58,13 @@ How big:
 - One unit is one metre. A person is 1.9 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor and stand people, a car and a house beside them, because nobody sees the size without them.
 - Take heights from `getH`. The ground is never quite level. For something flat, make it level, under the player too, with a new first line in `getH`, on the meadow `if(x>-480&&x<-420&&z>855&&z<985)return 3.5;` (elsewhere with the height 1 on the beach, 11 in the desert). Then the player and cars stand on it. The flat thing lies 0.1 higher. When it is larger than this, the level ground reaches 50 units farther than the flat thing on every side.
 
+Does it work when they try it:
+- What attacks the player can be shot, also when nobody asks for that: in the shooting code, beside the hit test for `npcs`, it gets a hit test of its own size, loses health and falls. The minigun in the player's hand reaches only 180 units, so the hit test of a giant that stands farther away leaves out `w.range`.
+- What the player throws starts in front of their chest and flies the way the camera looks, `cam.getWorldDirection(new THREE.Vector3())`, with 60 units a second and a gravity of 4. Then it hits what is in the middle of the picture. `flyFwd()` misses it: a walking player does not see their `pitch`.
+- Fire and beams reach three times as far as the body that makes them is long, and grow as wide as it, because the player sees them from behind. `emit()` makes only small sparks.
+- What players collect, throw or kick is at least 0.6 wide.
+- A race or a game that is over starts again by itself after 5 seconds.
+
 """
 # The lines that start the city game, and the lines that start it on foot on the meadow.
 START = """  P.set(-CH-60,getH(-CH-60,0)+100,0);
