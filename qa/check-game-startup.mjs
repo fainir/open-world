@@ -18,7 +18,7 @@ if (fixtureFile !== '--live') {
 await mkdir(evidenceDir, { recursive: true });
 const { chromium } = await import(pathToFileURL(entry).href);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader'] });
-const three = 'https://cdn.jsdelivr.net/npm/three@*/build/three.module.js';
+const three = 'https://cdn.jsdelivr.net/npm/three@*/build/three.module*.js';
 
 async function freshGame(width, height = 812) {
   const mobile = width <= 375;
@@ -263,8 +263,22 @@ try {
       await delayed.context.close();
     }
 
+    // The head asks for Three.js first and the game asks again, so one lost request needs no help.
+    const once = await freshGame(width);
+    await once.page.route(three, route => route.abort('failed'), { times: 1 });
+    try {
+      await once.page.goto(origin, { waitUntil: 'commit' });
+      await once.frame.locator('#overlay').waitFor({ state: 'hidden' });
+      assert.equal(await once.frame.locator('#ow-base-retry').isVisible(), false);
+      assert.deepEqual(once.errors, []);
+      console.log(width + 'px: One lost request for Three.js is repeated by itself.');
+    } finally {
+      await once.context.close();
+    }
+
     const failed = await freshGame(width);
-    await failed.page.route(three, route => route.abort('failed'), { times: 1 });
+    let down = true;
+    await failed.page.route(three, route => down ? route.abort('failed') : route.continue());
     try {
       await failed.page.goto(origin, { waitUntil: 'commit' });
       const retry = failed.frame.getByRole('button', { name: 'Retry', exact: true });
@@ -274,6 +288,7 @@ try {
       assert.equal(await errorMessage.evaluate(element => getComputedStyle(element).color), 'rgb(255, 255, 255)');
       assert.equal(await failed.frame.locator('#ow-base-play').isVisible(), false);
       if (width === 375) await failed.page.screenshot({ path: join(evidenceDir, 'game-retry-375.jpg'), type: 'jpeg', quality: 80 });
+      down = false;
       if (width === 375) await retry.tap();
       else await retry.press('Enter');
       await verifyReady(failed, width, 'recovered');
