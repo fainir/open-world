@@ -17,7 +17,7 @@ PIECES = (
     ('#tip{position:fixed;bottom:80px;left:50%;',
      '#tip{position:fixed;bottom:calc(var(--key-help,140px) + 46px);left:50%;width:max-content;max-width:calc(100% - 48px);text-align:center;'),
     ('.mobile #vehicle-prompt,.mobile #tip{bottom:280px!important}\n',
-     '.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}\n.mobile #vehicle-prompt,.mobile #zone-prompt{max-width:calc(100% - 330px);text-align:center}\n.mobile #vehicle-prompt{bottom:max(76px,calc(var(--key-help,0px) + 12px))}\n.mobile.playing #score{top:64px;right:16px}\n.mobile.playing #combo{top:92px;right:16px}\n'),
+     '.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}\n.mobile #vehicle-prompt,.mobile #zone-prompt{max-width:calc(100% - 330px);text-align:center}\n.mobile #vehicle-prompt{bottom:max(76px,calc(var(--key-help,0px) + 12px))}\n.mobile.playing #score{top:64px;right:16px}\n.mobile.playing #combo{top:92px;right:16px}\n'),
     ('.mobile #zone-prompt{bottom:280px!important}\n',
      '#zone-prompt{bottom:calc(var(--key-help,140px) + 12px)!important;width:max-content}\n@media(max-width:1080px){body #weapon-hud{bottom:calc(var(--key-help,140px) + 4px)}}\n.mobile #zone-prompt{bottom:max(76px,calc(var(--key-help,0px) + 12px))!important}\n'),
     ('<div id="wpn-menu">\n',
