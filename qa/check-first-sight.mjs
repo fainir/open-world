@@ -34,9 +34,14 @@ const [aside] = numbers(told.FIRST_SIGHT, /nothing reaches farther than ([\d.]+)
 const parts = { 'a third': 1 / 3, 'a quarter': 1 / 4, half: 1 / 2 };
 const [, part, bigAside] = told.FIRST_SIGHT.match(/Big things .*? are one and a half times as far ahead as they are long, or twice as far as they are high, .*? by (a third|a quarter|half) of that distance but at most (\d+) units, and turn their long side/);
 const [bigLong, giantLong] = numbers(told.FIRST_SIGHT, /at least (\d+) units when it is "big" and at least (\d+) when it is "giant"/);
-const [chaserHigh, chaserStarts, chaserSpeed, walks, runs, zombieAhead, zombieAside] = numbers(told.FIRST_SIGHT, /What chases the player is at most (\d+) units high, starts (\d+) units ahead and moves (\d+) units a second \(the player walks (\d+) and runs (\d+)\).*? twice its height ahead and half of that to one side, a zombie (\d+) ahead and (\d+) to one side/);
+const [chaserHigh, chaserStarts, chaserAside, chaserSpeed, walks, runs, zombieAhead, zombieAside] = numbers(told.FIRST_SIGHT, /What chases the player is at most (\d+) units high, starts (\d+) units ahead and (\d+) to one side, and moves (\d+) units a second \(the player walks (\d+) and runs (\d+)\).*? twice its height ahead and half of that to one side, a zombie (\d+) ahead and (\d+) to one side/);
 assert.ok(walks < chaserSpeed && chaserSpeed < runs / 2, 'what chases the player is faster than they walk and much slower than they run');
-const [planetSmall, planetBig, planetFar, planetUp] = numbers(told.FIRST_SIGHT.replace(/(\d),(\d{3})/g, '$1$2'), /a radius of (\d+) to (\d+), `fog:false`, and in the loop always (\d+) units from the player in the direction they look at the start and (\d+) above them/);
+const [skyEnds, skyLeft, skyUp, skyAhead, planetBig, planetFar] = numbers(told.FIRST_SIGHT.replace(/(\d),(\d{3})\b/g, '$1$2'), /the picture ends about (\d+) degrees above the horizon.*? in the direction \(([\d.]+),([\d.]+),(\d)\)\. A ball in the sky has a radius of \d+ to (\d+) and `fog:false`, and the loop keeps it (\d+) units from the player/);
+const planet = [skyAhead, skyUp, skyLeft].map(part => planetFar * part / Math.hypot(skyLeft, skyUp, skyAhead)); // ahead, up and to the left, for a player who looks toward +z
+const [behind, shake] = numbers(told.FIRST_SIGHT, /The camera follows (\d+) units behind the player.*? is at most ([\d.]+)\./);
+const [margin] = numbers(told.FIRST_SIGHT, /the level ground reaches (\d+) units farther than the flat thing/);
+const [mountainX, mountainZ, mountainLow, mountainHigh] = numbers(told.PLACES, /The mountains: .*? Stand it at x=(-?\d+), z=(-?\d+), on a foundation, because the ground there rises from (\d+) to (\d+)/);
+const [least60] = numbers(told.PLACES, /It is at least (\d+) high there/);
 const [houseNear] = numbers(told.FIRST_SIGHT, /is (\d+) units ahead, or as far as it is wide, or twice as far as it is high, whichever is the most/);
 const [flat] = numbers(told.FIRST_SIGHT, /Something flat .*? begins (\d+) units ahead/);
 const [least] = numbers(told.FIRST_SIGHT, /one and a half times its length but at least (\d+) units/);
@@ -65,7 +70,7 @@ assert.equal(places[0].yaw, Math.PI);
 const html = await readFile(game, 'utf8');
 assert.equal(html.split(told.START).length, 2, 'the lines to replace stand in the game once');
 const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
-window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,sharks,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')};if(typeof hVel!=='undefined')hVel.set(0,0)},get yaw(){return yaw},set yaw(v){yaw=v}};R.render=()=>{};
+window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,sharks,sunDir,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')};if(typeof hVel!=='undefined')hVel.set(0,0)},get yaw(){return yaw},set yaw(v){yaw=v}};R.render=()=>{};
 ${html.slice(end)}`; };
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
@@ -94,7 +99,9 @@ try {
       return free / 100;
     };
     // A ball in the sky: is all of it in the picture?
-    window.ball = (far, up, radius) => { const { P, fwd } = game, at = P.clone().addScaledVector(fwd(), far); return seen(at.x, P.y + up - radius, at.z, 2 * radius, 2 * radius).inside; };
+    window.ball = (far, up, left, radius) => { const { P, fwd, rgt } = game, at = P.clone().addScaledVector(fwd(), far).addScaledVector(rgt(), left); return seen(at.x, P.y + up - radius, at.z, 2 * radius, 2 * radius).inside; };
+    // Where the picture ends above the horizon, in degrees, and how far the camera is behind the player.
+    window.frame = () => { const { cam, P, THREE } = game; cam.updateMatrixWorld(); const up = new THREE.Vector3(0, 1, .5).unproject(cam).sub(cam.position).normalize(); return [Math.asin(up.y) * 180 / Math.PI, Math.hypot(cam.position.x - P.x, cam.position.z - P.z)]; };
     // How many things the graphics chip has to draw for this picture. A phone feels it above 2,000.
     window.drawn = () => {
       const { cam, scene, THREE } = game; cam.updateMatrixWorld(); scene.updateMatrixWorld();
@@ -137,6 +144,9 @@ try {
     assert.deepEqual(ground[i].on, [], `${name}: the ground is as free, and as dry or wet, as the text says`);
   });
 
+  const rock = await tab.evaluate(([x, z]) => { const h = []; for (let i = -15; i <= 15; i += 5) for (let j = -15; j <= 15; j += 5) h.push(game.getH(x + i, z + j)); return [Math.min(...h), Math.max(...h)]; }, [mountainX, mountainZ]);
+  assert.ok(Math.abs(rock[0] - mountainLow) < 2 && Math.abs(rock[1] - mountainHigh) < 2, `the ground on the mountain rises as the text says (${rock})`);
+  assert.ok(told.PLACES.includes(`\`P.set(${startX},${startY},${startZ})\`, \`yaw=Math.PI\`, \`isFlying=true\`, \`V.set(0,8,60)\``), 'the start to put back is the usual one');
   await tab.evaluate(() => { play(2); game.startGame(); });
   const where = () => tab.evaluate(() => ({ x: game.P.x, y: game.P.y, z: game.P.z, high: game.P.y - game.getH(game.P.x, game.P.z) }));
   // Companions of 2, 14 and 30 units, where the text puts them.
@@ -152,12 +162,12 @@ try {
   const views = [];
   let landed, usual;
   for (let second = 1; second <= 30 && !landed; second++) {
-    views.push({ second, ...await tab.evaluate(([flyX, flyUp, flyZ, tallX, tallZ, planetFar, planetUp, planetBig]) => {
+    views.push({ second, ...await tab.evaluate(([flyX, flyUp, flyZ, tallX, tallZ, planet, planetBig, mountainX, mountainZ, mountainHigh, least60]) => {
       play(60);
       const { P, getH } = game, x = P.x + 20, z = P.z + 60;
       return { high: P.y - getH(P.x, P.z), whale: seen(flyX, getH(flyX, flyZ) + flyUp - 15, flyZ, 30), giant: seen(tallX, getH(tallX, tallZ), tallZ, 100, 40), friends: friends([2, 14, 30]),
-        moon: ball(planetFar, planetUp, planetBig), person: seen(x, getH(x, z), z, 1.9), city: seen(P.x + 500, 0, P.z + 300, 30).left, mountains: seen(P.x - 500, 0, P.z + 300, 30).left };
-    }, [startX + 20, (flyLow + flyHigh) / 2, startZ + (flyFrom + flyTo) / 2, tallX, tallZ, planetFar, planetUp, planetBig]) });
+        moon: ball(...planet, planetBig), top: frame()[0], sun: game.sunDir.dot(game.fwd()), mountain: seen(mountainX, mountainHigh, mountainZ, 30, 30), smallTall: seen(tallX, getH(tallX, tallZ), tallZ, least60, least60 / 3), person: seen(x, getH(x, z), z, 1.9), city: seen(P.x + 500, 0, P.z + 300, 30).left, mountains: seen(P.x - 500, 0, P.z + 300, 30).left };
+    }, [startX + 20, (flyLow + flyHigh) / 2, startZ + (flyFrom + flyTo) / 2, tallX, tallZ, planet, planetBig, mountainX, mountainZ, mountainHigh, least60]) });
     if (second === 3) usual = await tab.evaluate(() => drawn());
     if (views.at(-1).high < 3) landed = { ...await where(), second };
   }
@@ -166,7 +176,9 @@ try {
   assert.ok(Math.abs(landed.second - seconds) <= 2 && Math.abs(landed.z - landZ) <= 20, 'the landing is when and where the text says');
   assert.ok(otherNear > landed.z - startZ && otherNear < landed.z - startZ + 60, 'what stands on the ground is just beyond the landing');
   assert.ok(views.filter(v => v.whale.inside).length >= views.length - 3, 'what flies at the recommended place is in view nearly all the time');
-  assert.ok(views.slice(1).every(v => v.moon), 'a planet hangs in the picture all the way');
+  console.log(`in the air: the picture ends ${views.map(v => v.top.toFixed(0)).join(' ')} degrees above the horizon; something on the mountain ${views.map(v => v.mountain.inside ? v.mountain.pixels : '-').join(' ')} px, ${least60} high in the city ${views.map(v => v.smallTall.inside ? v.smallTall.pixels : '-').join(' ')} px`);
+  assert.ok(views.slice(1).every(v => v.moon && v.top > skyEnds && v.top < skyEnds + 6 && v.sun < 0), 'a planet hangs in the picture all the way, the picture ends where the text says, and the sun is behind the player');
+  assert.ok(views.slice(2, 9).every(v => v.mountain.inside && v.mountain.pixels > 25) && views.slice(2).every(v => v.smallTall.inside && v.smallTall.pixels > 25), 'what stands on the mountain or in the city is seen from the air');
   assert.ok(views.slice(2).every(v => v.giant.inside), 'something tall in the city is in view from the third second to the landing');
   const lost = views.slice(1).filter(v => v.friends.length); // in the first second the camera still flies here from the title picture
   assert.deepEqual(lost.map(v => [v.second, v.friends]), [], 'a companion of any size is in view from the second second on, on the side the text names');
@@ -174,7 +186,7 @@ try {
   assert.ok(views.every(v => !v.person.inside || v.person.pixels < 15) && views.slice(0, 6).every(v => !v.person.inside || v.person.pixels < 10), 'a person is too small to notice from up there');
 
   for (const { name, x, z, yaw, free } of places) {
-    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, sky, one, around, radius, aside, bigs, planet, chaser]) => {
+    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, sky, one, around, radius, aside, bigs, planet, planetBig, chaser]) => {
       const { P, getH, fwd, rgt } = game; game.stand(x, z, yaw);
       const ahead = (far, aside = 0) => { const at = new game.THREE.Vector3(x, 0, z).addScaledVector(fwd(), far).addScaledVector(rgt(), aside); return [at.x, getH(at.x, at.z), at.z]; };
       const inside = ([x, , z]) => x >= free[0] && x <= free[1] && z >= free[2] && z <= free[3];
@@ -186,7 +198,7 @@ try {
         out.house += seen(...ahead(house), 15, 15).inside; out.castle += seen(...ahead(70), 35, 70).inside; out.friends += !friends([2, 14]).length;
         out.beside += edge(ahead(small[0], small[0] / 2 - .3)) > edge(ahead(0, .45)); // half a player wide; nearer than that, the player covers it
         out.circle += [0, 1, 2, 3, 4, 5, 6, 7].every(i => { const [a, b, c] = ahead(around + radius * Math.cos(i * Math.PI / 4), radius * Math.sin(i * Math.PI / 4)); return seen(a, b, c, 1.7, 4).inside; });
-        out.big.push(...bigs.map(([long, far, right]) => partSeen(long, far, right))); out.planet += ball(...planet);
+        out.big.push(...bigs.map(([long, far, right]) => partSeen(long, far, right))); out.planet += ball(...planet, planetBig); out.frame = frame();
         out.chasers = chaser.map(([wide, high, far, right]) => partSeen(wide, far, right, high));
         out.chaser += chaser.every(([wide, high, far, right]) => partSeen(wide, far, right, high) > .7);
         out.sky += sky.every(([far, up]) => { const [a, b, c] = ahead(far); return seen(a, b + up - 15, c, 30, 60).inside; });
@@ -197,10 +209,10 @@ try {
       const thing = game.nearestVehicle(), shown = seen(a, thing?.mesh.position.y ?? 0, c, 1); out.one = [thing?.type, shown.inside];
       if (thing) { game.mountVehicle(thing); play(30); out.turned = Math.abs(game.yaw - yaw); game.keys.KeyW = true; play(120); game.keys.KeyW = false; out.drove = (P.x - a) * fwd().x + (P.z - c) * fwd().z; game.dismountVehicle(); }
       game.stand(x, z, yaw); play(30); game.keys.KeyW = true; play(300); game.keys.KeyW = false; out.walked = Math.hypot(P.x - x, P.z - z); play(60);
-      game.stand(x, z, yaw); play(30); game.keys.KeyW = game.keys.ShiftLeft = true; play(60); game.keys.KeyW = game.keys.ShiftLeft = false; out.ran = Math.hypot(P.x - x, P.z - z); play(60);
+      game.stand(x, z, yaw); play(30); game.keys.KeyW = game.keys.ShiftLeft = true; play(60); const [ranX, ranZ] = [P.x, P.z]; play(60); game.keys.KeyW = game.keys.ShiftLeft = false; out.ran = Math.hypot(P.x - ranX, P.z - ranZ); play(60); // the first second is for getting up to speed
       return out;
     }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, [[skyNear, skyLow], [skyNear, skyHigh], [skyFar, skyLow], [skyFar, skyHigh]], { type: name === 'the sea' ? 'boat' : vehicle, at: [oneAhead, oneAside] }, around, radius, aside,
-      [bigLong, giantLong].map(long => [long, 1.5 * long, Math.min(1.5 * long * parts[part], +bigAside)]), [planetFar, planetUp, planetBig], [[.8, person, zombieAhead, zombieAside], [chaserHigh / 2, chaserHigh, 2 * chaserHigh, chaserHigh], [chaserHigh / 2, chaserHigh, chaserStarts, chaserStarts / 3]]]);
+      [bigLong, giantLong].map(long => [long, 1.5 * long, Math.min(1.5 * long * parts[part], +bigAside)]), planet, planetBig, [[.8, person, zombieAhead, zombieAside], [chaserHigh / 2, chaserHigh, 2 * chaserHigh, chaserHigh], [chaserHigh / 2, chaserHigh, chaserStarts, chaserAside]]]);
     console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, whales ${r.sky}, companions ${r.friends}, a small circle ${r.circle}, the nearest person not covered ${r.beside}, a planet ${r.planet}, all of what chases them ${r.chaser} (${r.chasers}), ${Math.round(100 * r.big)}% of a ship; ${r.one} beside the player drives ${r.drove?.toFixed(0)} in 2 s; walks ${r.walked.toFixed(0)} in 5 s, runs ${r.ran.toFixed(0)} in 1 s; ${r.drawn} things to draw`);
     assert.ok(!r.blocked && r.moved < 3 && r.high < 3, `${name}: the player stands on free ground (moved ${r.moved.toFixed(1)}, ${r.high.toFixed(1)} above the ground)`);
     assert.ok(name === 'the sea' ? Math.abs(r.ground - surface) < 1 : r.ground > surface && r.walked > 25, `${name}: the player stands at the edge of the water there, and on firm, dry ground everywhere else`);
@@ -208,6 +220,7 @@ try {
     assert.ok(r.small > 15, `${name}: people and animals are in view on both sides, as far to the side as the text allows`);
     assert.deepEqual([r.house, r.castle, r.sky, r.friends, r.circle], [12, 12, 12, 12, 12], `${name}: a house, a castle, whales, companions and something small that goes in a circle are in view`);
     assert.equal(r.beside, 12, `${name}: the player does not cover something small at the nearest distance`);
+    assert.ok(r.frame[0] > skyEnds && r.frame[0] < skyEnds + 10 && Math.abs(r.frame[1] - behind) < .6 && shake < behind / 4, `${name}: the picture ends, and the camera stands, where the text says (${r.frame})`);
     assert.deepEqual([r.planet, r.chaser], [12, 12], `${name}: a planet, and what chases the player, at the start and when it stops, are in view and not behind them`);
     assert.ok(r.big > .6, `${name}: most of a big thing is seen beside the player`);
     assert.ok(r.one[1] && r.turned < .1 && r.drove > 5, `${name}: a vehicle where the text puts it is in view, E works at once, and it drives straight ahead`);
@@ -246,12 +259,14 @@ try {
     const ahead = [-Math.sin(p.yaw), -Math.cos(p.yaw)].map(Math.round), ends = i => [p.x, p.z][i] + ahead[i] * -7, far = i => [p.x, p.z][i] + ahead[i] * 90, wide = i => ahead[i] ? 0 : 30;
     return [p, [0, 1].flatMap(i => [Math.min(ends(i), far(i)) - wide(i), Math.max(ends(i), far(i)) + wide(i)]), high];
   })];
+  const large = [-500, -400, 865, 1165]; // a track over all of the free meadow
+  levels.push([places[0], large.map((at, i) => at + (i % 2 ? margin : -margin)), meadowHigh, large]);
   assert.equal(html.split(first).length, 2, 'the line that the text asks to add has its place once');
-  body = page(html.replace(first, first + levels.map(([, [a, b, c, d], high]) => `  if(x>${a}&&x<${b}&&z>${c}&&z<${d})return ${high};\n`).join('')));
+  body = page(html.replace(first, first + levels.toReversed().map(([, [a, b, c, d], high]) => `  if(x>${a}&&x<${b}&&z>${c}&&z<${d})return ${high};\n`).join('')));
   await tab.reload();
   await tab.waitForFunction(() => Boolean(window.game));
   await tab.evaluate(() => { play(2); game.startGame(); play(60); });
-  for (const [{ name, x, z, yaw }, [a, b, c, d], high] of levels) {
+  for (const [{ name, x, z, yaw }, patch, high, [a, b, c, d] = patch] of levels) {
     const r = await tab.evaluate(([x, z, yaw, a, b, c, d, high, higher, flat]) => {
       const { THREE, P, terrain, fwd } = game, ray = new THREE.Raycaster(), top = high + higher; let grass = -1e9; terrain.updateMatrixWorld();
       for (let i = a + 1; i < b; i += 4) for (let j = c + 1; j < d; j += 4) { ray.set(new THREE.Vector3(i, 200, j), new THREE.Vector3(0, -1, 0)); grass = Math.max(grass, ray.intersectObject(terrain, false)[0].point.y); }

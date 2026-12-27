@@ -1,5 +1,6 @@
 """One edit reads the parts of the real game it needs; everything it did not see stays exactly as it was."""
 import os
+import re
 import tempfile
 import time
 import unittest
@@ -8,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_security
-from app.backend.agent import PATCH_BLOCK, _locate_anchor, run_agent
+from app.backend.agent import PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, run_agent
 from app.backend.database import SessionLocal, init_db
 from app.backend.focus import ALWAYS, LEAST, LIMIT, MARK, RULE, focus, spoken_words, unfold
 from app.backend.models import ChatMessage, ChatSession, GameVersion
@@ -92,6 +93,15 @@ class Focus(unittest.TestCase):
             for helper in ('function getH(', 'function fwd('):
                 self.assertIn(helper, self.game)
                 self.assertIn(helper, view)
+
+    def test_the_helpers_the_text_warns_about_exist_only_inside_a_function(self):
+        warning = next(line for line in SYSTEM_PROMPT.split('\n') if 'defined inside another function' in line)
+        names = re.findall(r'`(\w+)`', warning)
+        self.assertGreater(len(names), 1)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertRegex(self.game, rf'(?m)^[ \t]+(?:const|let|function)\s+{name}\b')
+                self.assertNotRegex(self.game, rf'(?m)^(?:const|let|var|function)\s+(?:[^\n]*,)?{name}\b')
 
     def test_a_lost_repeated_or_moved_part_is_noticed(self):
         view, hidden = focus(self.game, 'Add a dragon')
