@@ -88,7 +88,7 @@ nav{gap:0 24px}
 </div>
 <button type="submit" class="go">Make my world</button>
 <p id="wish-note" role="status"></p>
-<p id="wish-again" hidden>You already have a world in this browser. <a href="/">Open it</a> to add to it. A wish typed here starts a new one.</p>
+<p id="wish-again" hidden>You already have a world in this browser. <a href="/">Open it</a> to add to it. A wish typed here starts a new one, and the game then opens with that one. To keep the old one, open it and save its address first.</p>
 <p id="wish-facts">Usually ready in less than a minute. You get two free tries in 24 hours. All visitors share one budget. When it is used up, free tries stop for a while. A failed try may count. Your words go to Claude, an AI made by Anthropic, so leave out personal details. <a href="/privacy">Privacy</a></p>
 </form>
 
@@ -126,14 +126,14 @@ nav{gap:0 24px}
 </ul>
 
 <h2 id="compare">OpenWorld next to other AI game makers</h2>
-<p>On 27 December 2026 we opened each page in a fresh browser, without signing in. We pressed the create button on every page except Summer Engine, which is a program you download. Where there was a box for a wish, we typed "A small island with a village, a forest and a cave I can explore". This is what stood between us and the first world.</p>
+<p>On 27 December 2026 we opened each page in a fresh browser, without signing in. We pressed the create button on every page except Summer Engine, which is a program you download. Where there was a box for a wish, we typed "A small island with a village, a forest and a cave I can explore". The table shows what each maker asks for before you can start.</p>
 <table class="compare">
 <thead><tr><th scope="col">Maker</th><th scope="col">What you get</th><th scope="col">Before your first world</th><th scope="col">What is free</th></tr></thead>
 <tbody>
 <tr><th scope="row"><a href="#make">OpenWorld</a><small>made by us</small></th><td data-label="What you get">A finished 3D open world that you change by typing, played in the browser.</td><td data-label="Before your first world">Nothing. Type and press the button.</td><td data-label="What is free">Playing, and two AI changes in 24 hours while the shared budget lasts.</td></tr>
-<tr><th scope="row"><a href="https://www.playdrop.ai/create/open-world">PlayDrop</a></th><td data-label="What you get">A new game from your description, played in the browser.</td><td data-label="Before your first world">An account, with Apple, Google or X.</td><td data-label="What is free">Credits every day. Its page says a free account gets 10 changes per game.</td></tr>
-<tr><th scope="row"><a href="https://rosebud.ai/ai-game-creator">Rosebud AI</a></th><td data-label="What you get">A new 2D, 3D or voxel game from your description, played in the browser.</td><td data-label="Before your first world">An account, with Google, Microsoft or email.</td><td data-label="What is free">10,000 credits, refilled every week in eligible regions. Its price list counts about 2,000 for one edit with its standard AI.</td></tr>
-<tr><th scope="row"><a href="https://tesana.com/">Tesana</a></th><td data-label="What you get">A new game from your description, played in the browser.</td><td data-label="Before your first world">An account, with Google, Discord or email.</td><td data-label="What is free">Planning a game with the AI. Building it needs a paid plan or credits.</td></tr>
+<tr><th scope="row"><a href="https://www.playdrop.ai/create/open-world">PlayDrop</a></th><td data-label="What you get">A new game from your description, played in the browser.</td><td data-label="Before your first world">An account, with Apple, Google or X.</td><td data-label="What is free">Playing, and credits every day. Its page says a free account gets 10 changes per game.</td></tr>
+<tr><th scope="row"><a href="https://rosebud.ai/ai-game-creator">Rosebud AI</a></th><td data-label="What you get">A new 2D, 3D or voxel game from your description, played in the browser.</td><td data-label="Before your first world">An account, with Google, Microsoft or email.</td><td data-label="What is free">Playing, and 10,000 credits, refilled every week in eligible regions. Its price list counts about 2,000 for one edit with its standard AI.</td></tr>
+<tr><th scope="row"><a href="https://tesana.com/">Tesana</a></th><td data-label="What you get">A new game from your description, played in the browser.</td><td data-label="Before your first world">An account, with Google, Discord or email.</td><td data-label="What is free">Playing, and planning a game with the AI. Building it needs a paid plan or credits.</td></tr>
 <tr><th scope="row"><a href="https://www.gamable.dev/open-world-game-maker">Gamable</a></th><td data-label="What you get">A new 2D or 3D game from your description, played in the browser.</td><td data-label="Before your first world">An account, with email, password and date of birth.</td><td data-label="What is free">Playing. The AI works with credits, sold from $5 for 500. We did not see whether a new account gets some.</td></tr>
 <tr><th scope="row"><a href="https://www.summerengine.com/ai-open-world-game-maker">Summer Engine</a></th><td data-label="What you get">A new 3D game as a project on your own computer, with export to Windows and macOS.</td><td data-label="Before your first world">A download, for Windows 10 or newer or a Mac with Apple silicon. We did not install it.</td><td data-label="What is free">The program, and $6 in one-time credits for its AI with a new account.</td></tr>
 </tbody>
@@ -144,7 +144,7 @@ nav{gap:0 24px}
 <li><strong>A new game from your own idea:</strong> PlayDrop, Rosebud AI, Tesana or Gamable in the browser, or Summer Engine on your computer. They build one from your description. OpenWorld can't do that.</li>
 <li><strong>A game to sell on Steam:</strong> Summer Engine, or a paid plan of Rosebud AI or Tesana that exports for Windows.</li>
 <li><strong>A world to play in together:</strong> PlayDrop, Rosebud AI, Tesana and Summer Engine offer multiplayer. In OpenWorld everyone plays alone.</li>
-<li><strong>Code you can read and copy:</strong> OpenWorld is free and open source, <a href="https://github.com/fainir/open-world">here on GitHub</a>. Summer Engine keeps your whole project on your computer. Rosebud AI lets you download your code on its Pro plan and higher.</li>
+<li><strong>Code you can read and copy:</strong> OpenWorld is free and open source, <a href="https://github.com/fainir/open-world">here on GitHub</a>. Summer Engine keeps your whole project on your computer. Rosebud AI and Tesana let you download your code on their Pro plans and higher.</li>
 <li><strong>A big 3D world you change right now, without an account:</strong> OpenWorld.</li>
 </ul>
 
@@ -158,7 +158,7 @@ nav{gap:0 24px}
 <h3>Does it work on a phone?</h3>
 <p>Yes. The world has an on-screen stick and buttons, and you can type a change there too.</p>
 <h3>Is my world saved?</h3>
-<p>Yes, in this browser on this device. When you come back, the game opens with your last world. If you clear the browser's data, you can lose it.</p>
+<p>Yes, in this browser on this device. When you come back, the game opens with your last world. An older one opens only by its own address, so save that address if you want to keep it. If you clear the browser's data, you can lose your worlds.</p>
 <h3>Can my friends play my world?</h3>
 <p>Yes. Press Share and send them the link. They need no account. Everyone plays alone, so you can't meet in the same world.</p>
 <p><a class="button" href="#make">Make my world</a></p>
