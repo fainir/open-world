@@ -58,6 +58,14 @@ How big:
 - One unit is one metre. A person is 1.9 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor and stand people, a car and a house beside them, because nobody sees the size without them.
 - Take heights from `getH`. The ground is never quite level. For something flat, make it level, under the player too, with a new first line in `getH`, on the meadow `if(x>-480&&x<-420&&z>855&&z<985)return 3.5;` (elsewhere with the height 1 on the beach, 11 in the desert). Then the player and cars stand on it. The flat thing lies 0.1 higher. When it is larger than this, the level ground reaches 50 units farther than the flat thing on every side.
 
+Does it work when they try it:
+- What attacks the player can be shot, also when nobody asks for that: in the shooting code, beside the hit test for `npcs`, it gets a hit test of its own size, loses health and falls. The minigun in the player's hand reaches only 180 units, so the hit test of a giant that stands farther away leaves out `w.range`.
+- What a walking player throws starts in front of their chest and flies level, along `fwd()`, with 60 units a second and a gravity of 4. A person in the middle of the picture is then hit between their hips and their chest, so a hit counts on the whole body, not only on the head. Along `flyFwd()` it misses: somebody who walks does not see their `pitch`.
+- Fire or a beam out of something the player rides is seen from behind, and a thin one hides behind the body. Make it a cone twice as long as the body and at its end as wide as it is long, and show it without a pause while the button is held. `emit()` makes only small sparks.
+- What players collect, throw or kick is at least 0.6 wide.
+- A ramp from `mkRamp` throws a fast car 130 to 600 units far. Set `ramps[ramps.length-1].launch=8` right after it: then the car lands 60 to 110 units ahead, so put the ramp where the road goes straight on that far.
+- A race or a game that is over starts again by itself after 5 seconds.
+
 """
 # The lines that start the city game, and the lines that start it on foot on the meadow.
 START = """  P.set(-CH-60,getH(-CH-60,0)+100,0);
