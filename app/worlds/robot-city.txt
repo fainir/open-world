@@ -1,7 +1,7 @@
 title: The robot that wrecks the city
 about: A robot taller than the houses fires beams into the city. Shoot it until its health bar is empty and it falls. Then it gets up again.
 picture: A giant grey robot on a meadow fires an orange beam over the head of a small player
-place: 7
+place: 8
 typed: add a giant robot that destroys the city
 typed: give the robot a health bar and let me shoot it until it falls
 

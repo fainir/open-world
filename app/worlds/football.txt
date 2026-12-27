@@ -1,7 +1,7 @@
 title: Football on the meadow
 about: A football field with two teams. Walk into the ball to kick it, and every goal counts on the board.
 picture: A player kicks a white ball toward the goal on a green football field
-place: 9
+place: 11
 typed: add a football field with players
 typed: let me kick the ball into the goal and count my goals
 

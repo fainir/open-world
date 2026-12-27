@@ -1,7 +1,7 @@
 title: Race day
 about: Get into the race car and drive three laps against three rivals. Two big ramps stand on the track, and a clock takes your best lap.
 picture: A blue race car on a black track drives toward a checkpoint and a big yellow ramp, snowy mountains behind
-place: 5
+place: 6
 typed: add a race track on the grass with three rival cars, checkpoints and a lap timer
 typed: put big ramps on the track
 
