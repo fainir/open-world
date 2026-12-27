@@ -57,7 +57,7 @@ assert.equal(places[0].yaw, Math.PI);
 const html = await readFile(game, 'utf8');
 assert.equal(html.split(told.START).length, 2, 'the lines to replace stand in the game once');
 const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
-window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')}},get yaw(){return yaw},set yaw(v){yaw=v}};R.render=()=>{};
+window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,sharks,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')}},get yaw(){return yaw},set yaw(v){yaw=v}};R.render=()=>{};
 ${html.slice(end)}`; };
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
@@ -89,10 +89,11 @@ try {
 
   // Before the start, while everything still stands where it was built: is the ground free that the text calls free?
   const ground = await tab.evaluate(([areas, surface, deepest]) => {
-    const { scene, getH, colBldg, THREE } = game, ray = new THREE.Raycaster(), box = new THREE.Box3(), all = [];
+    const { scene, getH, colBldg, THREE, sharks } = game, ray = new THREE.Raycaster(), box = new THREE.Box3(), all = [], swims = new Set();
+    for (const shark of sharks) shark.mesh.traverse(o => swims.add(o)); // eight of them, somewhere else each time
     scene.updateMatrixWorld();
     scene.traverse(o => {
-      if (!o.isMesh || !o.geometry) return;
+      if (!o.isMesh || !o.geometry || swims.has(o)) return;
       if (o.isInstancedMesh) { o.computeBoundingBox(); box.copy(o.boundingBox); } else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox); }
       box.applyMatrix4(o.matrixWorld);
       if (box.max.x - box.min.x < 3000) all.push([o, box.clone()]); // the sea itself and the ground stand in nobody's way
@@ -119,10 +120,10 @@ try {
   const where = () => tab.evaluate(() => ({ x: game.P.x, y: game.P.y, z: game.P.z, high: game.P.y - game.getH(game.P.x, game.P.z) }));
   // Companions of 2, 14 and 30 units, where the text puts them.
   await tab.evaluate(([least, side]) => {
-    window.friends = sizes => sizes.map(long => {
+    window.friends = sizes => sizes.filter(long => {
       const ahead = Math.max(least, 1.5 * long), at = game.P.clone().addScaledVector(game.fwd(), ahead).addScaledVector(game.rgt(), ahead / 2), s = seen(at.x, at.y, at.z, long / 2);
-      return s.inside && s.left === (side === 'LEFT');
-    }).every(Boolean);
+      return !(s.inside && s.left === (side === 'LEFT'));
+    });
   }, [least, side]);
 
   const start = await where();
@@ -139,15 +140,16 @@ try {
     if (second === 3) usual = await tab.evaluate(() => drawn());
     if (views.at(-1).high < 3) landed = { ...await where(), second };
   }
-  console.log(`in the air: ${views.map(v => `${v.second} s ${v.whale.inside ? v.whale.pixels + ' px' : 'NOT in view'}`).join(', ')}; a giant of the city in view ${views.filter(v => v.giant.inside).length} of ${views.length} s; ${usual} things to draw`);
+  console.log(`in the air: ${views.map(v => `${v.second} s ${v.whale.inside ? v.whale.pixels + ' px' : 'NOT in view'}`).join(', ')}; a person on the ground ${views.map(v => v.person.inside ? v.person.pixels : '-').join(' ')} px; a giant of the city in view ${views.filter(v => v.giant.inside).length} of ${views.length} s; ${usual} things to draw`);
   assert.ok(landed, 'the player lands within half a minute');
   assert.ok(Math.abs(landed.second - seconds) <= 2 && Math.abs(landed.z - landZ) <= 20, 'the landing is when and where the text says');
   assert.ok(otherNear > landed.z - startZ && otherNear < landed.z - startZ + 60, 'what stands on the ground is just beyond the landing');
   assert.ok(views.filter(v => v.whale.inside).length >= views.length - 3, 'what flies at the recommended place is in view nearly all the time');
   assert.ok(views.slice(2).every(v => v.giant.inside), 'something tall in the city is in view from the third second to the landing');
-  assert.ok(views.every(v => v.friends), 'a companion of any size is in view all the time, on the side the text names');
+  const lost = views.slice(1).filter(v => v.friends.length); // in the first second the camera still flies here from the title picture
+  assert.deepEqual(lost.map(v => [v.second, v.friends]), [], 'a companion of any size is in view from the second second on, on the side the text names');
   assert.ok(views.slice(1, 4).every(v => v.city && !v.mountains), 'the city is on the left and the mountains are on the right');
-  assert.ok(views[1].person.pixels < 10, 'a person cannot be seen from up there');
+  assert.ok(views.every(v => !v.person.inside || v.person.pixels < 15) && views.slice(0, 6).every(v => !v.person.inside || v.person.pixels < 10), 'a person is too small to notice from up there');
 
   for (const { name, x, z, yaw, free } of places) {
     const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, sky, one]) => {
@@ -158,7 +160,7 @@ try {
       for (let s = 1; s <= 14; s++) {
         play(60); if (s < 3) continue; // the camera flies here from the title picture
         out.small.push(...small.flatMap(far => [-.5, .5].map(part => { const [a, b, c] = ahead(far, far * part), v = seen(a, b, c, 1.7); return v.inside ? v.pixels : 0; })));
-        out.house += seen(...ahead(house), 15, 15).inside; out.castle += seen(...ahead(70), 35, 70).inside; out.friends += friends([2, 14]);
+        out.house += seen(...ahead(house), 15, 15).inside; out.castle += seen(...ahead(70), 35, 70).inside; out.friends += !friends([2, 14]).length;
         out.sky += sky.every(([far, up]) => { const [a, b, c] = ahead(far); return seen(a, b + up - 15, c, 30, 60).inside; });
       }
       Object.assign(out, { small: Math.min(...out.small), gap, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), ground: getH(x, z), drawn: drawn() });
