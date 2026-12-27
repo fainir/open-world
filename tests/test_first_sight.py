@@ -89,6 +89,13 @@ class FirstSight(unittest.TestCase):
             self.assertIn(f"event.code==='Key{key}'", server)
         self.assertIn('<div id="mobile-center-btns">\n<div id="btn-veh-m" class="mc-btn">', GAME)
 
+    def test_the_line_with_the_first_words_is_shown_with_every_wish(self):
+        self.assertIn('stand in the only line with `showTip(isMobile?`', self.told(GAME))
+        for game in (GAME, MOVED):
+            self.assertEqual(game.count('showTip(isMobile?'), 1)
+            for wish in ('add a castle', 'make it night', 'A rule of my game. ' * 1500):
+                self.assertEqual(focus(game, wish, base=GAME)[0].count("showTip(isMobile?'"), 1, wish[:20])
+
     def test_the_direction_of_a_shot_is_as_long_as_the_text_says(self):
         self.assertIn('`dir` is as long as the gun reaches there, so take `dir.clone().normalize()` for it', self.told(GAME))
         self.assertLess(GAME.index('dir.multiplyScalar(w.range)'), GAME.index('for(const npc of npcs){\n            const toN='))
