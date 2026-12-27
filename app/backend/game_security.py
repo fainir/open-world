@@ -161,8 +161,8 @@ def studio_shell(overlay):
     # No game-controlled bytes are ever interpolated into the credential-bearing parent.
     return '''<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Open World - a 3D browser game you can change with AI</title>
-<meta name="description" content="Play a 3D open world in your browser: drive, glide and explore a city, beach and mountains. Describe a change, AI edits the game, and share your version.">
+<title>Open World - free 3D game in your browser, no download</title>
+<meta name="description" content="Play a free 3D open world in your browser: drive, glide and explore a city, beach and mountains. No account. Type a change and AI builds your own version.">
 <link rel="canonical" href="https://open-world.gg/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"OpenWorld","alternateName":"Open World","url":"https://open-world.gg/"}</script>
 <link rel="icon" href="/static/icon-192.png" type="image/png" sizes="192x192">
