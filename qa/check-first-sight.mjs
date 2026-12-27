@@ -56,6 +56,7 @@ assert.match(told.FIRST_SIGHT, /a cone twice as long as the body and at its end 
 const [flyBehind, flyAbove, rideBehind, rideAbove] = numbers(told.FIRST_SIGHT, /The camera stands (\d+) units behind a rider who flies and (\d+) above them, for other rides (\d+) and (\d+)\./);
 const cameraLine = told.FIRST_SIGHT.match(/place of its own in the line `(if\(cv\)\{camD=)`: its `camD` is as long as the ride, its `camH` a third of that/)[1];
 const [heartsTop, heartsLeft, heartsBig] = numbers(told.FIRST_SIGHT, /Five hearts stand in the top left corner \(`position:fixed;top:(\d+)px;left:(\d+)px;font-size:(\d+)px`\)/);
+const [counterTop] = numbers(told.FIRST_SIGHT, /stands at the top in the middle \(`position:fixed;top:(\d+)px;left:50%;transform:translateX\(-50%\)`\)/);
 const [ringsApart, ringsSpeed] = numbers(told.FIRST_SIGHT, /one second apart at its top speed \((\d+) units for `ms:(\d+)`\)/);
 const side = /`rgt\(\)` points to the player's (LEFT|RIGHT)/.exec(told.FIRST_SIGHT)[1];
 const ways = [...told.FIRST_SIGHT.matchAll(/`(yaw=0|-?Math\.PI(?:\/2)?)` (?:looks )?toward ([+-][xz])/g)].map(([, yaw, way]) => [turn(yaw.startsWith('yaw') ? yaw : `yaw=${yaw}`), way]);
@@ -344,16 +345,16 @@ try {
   await tab.reload();
   await tab.waitForFunction(() => Boolean(window.game));
   await tab.evaluate(() => { play(2); game.startGame(); play(60); });
-  const long = await tab.evaluate(([{ x, z, yaw }, long, [top, left, big]]) => {
+  const long = await tab.evaluate(([{ x, z, yaw }, long, [top, left, big], counterTop]) => {
     const { P, cam, fwd, THREE } = game; game.stand(x, z, yaw); game.spawnV('helicopter', x, z, yaw + Math.PI / 2); play(2); const ride = game.nearestVehicle(); game.mountVehicle(ride);
     for (let i = 0; i < 300; i++) { ride.speed = 0; play(1); }
     cam.updateMatrixWorld(); const ends = [-.5, 0, .5].map(part => { const at = P.clone().addScaledVector(fwd(), long * part).project(cam); return at.z < 1 && Math.abs(at.x) < 1 && Math.abs(at.y) < 1; });
     game.dismountVehicle(); ride.mesh.position.set(9000, -900, 9000);
-    const taken = [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return !e.children.length && e.textContent.trim() && r.width && s.visibility !== 'hidden' && +s.opacity > .05 && r.left < left + 7 * big && r.top < top + 1.5 * big; }).map(e => e.id || e.textContent.slice(0, 20));
+    const taken = [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return !e.children.length && e.textContent.trim() && r.width && s.visibility !== 'hidden' && +s.opacity > .05 && (r.left < left + 7 * big && r.top < top + 1.5 * big || r.right > innerWidth / 2 - 120 && r.left < innerWidth / 2 + 120 && r.top < counterTop + 1.5 * big); }).map(e => e.id || e.textContent.slice(0, 20));
     return { ends, taken };
-  }, [places[0], longRide, [heartsTop, heartsLeft, heartsBig]]);
-  console.log(`a ride ${longRide} long, with the camera as far behind as it is long: ${long.ends.every(Boolean) ? 'all of it' : 'NOT all of it'} is in the picture; in the corner of the hearts stands ${long.taken.join(', ') || 'nothing'}`);
-  assert.deepEqual(long, { ends: [true, true, true], taken: [] }, 'a long ride is seen from its tail to its head, and the corner of the hearts is free');
+  }, [places[0], longRide, [heartsTop, heartsLeft, heartsBig], counterTop]);
+  console.log(`a ride ${longRide} long, with the camera as far behind as it is long: ${long.ends.every(Boolean) ? 'all of it' : 'NOT all of it'} is in the picture; in the corner of the hearts and in the middle above stands ${long.taken.join(', ') || 'nothing'}`);
+  assert.deepEqual(long, { ends: [true, true, true], taken: [] }, 'a long ride is seen from its tail to its head, and the places of the hearts and of a counter are free');
   for (const [{ name, x, z, yaw }, patch, high, [a, b, c, d] = patch] of levels) {
     const r = await tab.evaluate(([x, z, yaw, a, b, c, d, high, higher, flat]) => {
       const { THREE, P, terrain, fwd } = game, ray = new THREE.Raycaster(), top = high + higher; let grass = -1e9; terrain.updateMatrixWorld();
