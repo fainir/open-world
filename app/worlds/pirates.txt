@@ -1,5 +1,5 @@
-title: Pirate bay
-about: A giant pirate ship lies off the beach and fires its cannons. Find the three treasure chests in the sand.
+title: Pirate ship
+about: A giant pirate ship lies off the beach and fires its cannons. Find the three treasure chests in the sand. Then they are hidden again.
 picture: A pirate ship with three tall masts towers over a small player on a white beach
 place: 7
 typed: put a giant pirate ship at the beach that shoots cannonballs
@@ -8,12 +8,12 @@ typed: hide three treasure chests in the sand and count how many i found
 <<<SEARCH
 <title>Open World</title>
 ===
-<title>Pirate bay</title>
+<title>Pirate ship</title>
 >>>SEARCH
 <<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
-<h1>PIRATE BAY</h1>
+<h1>PIRATE SHIP</h1>
 >>>SEARCH
 <<<SEARCH
 
@@ -61,29 +61,50 @@ function giantShipTick(dt){
     emit(mesh.position.clone(),new THREE.Vector3(0,1,0));
   }
 }
-// ══════════════ SKI RESORT (far west-northwest, -2800,1000) ══════════════
->>>SEARCH
-<<<SEARCH
-
-function startGame(){
-===
-
-// ══════════════ BEACH TREASURE CHESTS (walk into one to count it) ══════════════
-const _tcList=[],_tcTotal=3;let _tcFound=0;
-const _tcHud=document.createElement('div');
-_tcHud.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#ffd24a;font-family:"Courier New",monospace;font-size:1.2em;background:rgba(0,0,0,0.6);padding:6px 16px;border-radius:8px;z-index:7;display:none';
-_tcHud.textContent='TREASURE: 0/'+_tcTotal;
-document.body.appendChild(_tcHud);
-for(const[tx,tz,tr]of[[779,-474,.3],[789,-488,-.4],[774,-486,1.1]]){
-  const grp=new THREE.Group();
-  const wd=box(1.2,.6,.8,0x7a4a22);wd.position.y=.3;grp.add(wd);
-  const lid=box(1.24,.24,.84,0x8a5a2a);lid.position.y=.72;grp.add(lid);
-  const lk=box(.26,.26,.1,0xddaa33);lk.position.set(0,.5,.44);grp.add(lk);
-  grp.position.set(tx,getH(tx,tz)-.12,tz);grp.rotation.y=tr;
-  scene.add(grp);_tcList.push({x:tx,z:tz,grp});
+// ══════════════ TREASURE CHEST HUNT (beach sand) ══════════════
+const _chestBodyM=new THREE.MeshStandardMaterial({color:0x7a4a22,roughness:.8});
+const _chestGoldM=new THREE.MeshStandardMaterial({color:0xffc83a,roughness:.35,metalness:.5,emissive:0x553300,emissiveIntensity:.6});
+const _chests=[];
+for(let i=0;i<3;i++){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1.2,.8,.8),_chestBodyM);body.position.y=.4;g.add(body);
+  const lid=new THREE.Mesh(new THREE.BoxGeometry(1.2,.3,.8),_chestBodyM);lid.position.y=.95;g.add(lid);
+  const strap=new THREE.Mesh(new THREE.BoxGeometry(.2,1.1,.84),_chestGoldM);strap.position.y=.5;g.add(strap);
+  scene.add(g);_chests.push({g,x:0,z:0,found:false});
 }
-
-function startGame(){
+function _chestPlace(c,x,z){c.x=x;c.z=z;c.found=false;c.g.visible=true;c.g.position.set(x,getH(x,z)-.2,z);c.g.rotation.y=Math.random()*Math.PI*2}
+[[771,-476],[786,-490],[778,-506]].forEach((s,i)=>_chestPlace(_chests[i],s[0],s[1]));
+let _chestFound=0,_chestResetT=-1,_chestHudEl=null;
+function _chestHudSet(t){
+  if(!_chestHudEl){_chestHudEl=document.createElement('div');
+    _chestHudEl.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#ffd45a;font-family:"Courier New",monospace;font-size:20px;font-weight:bold;text-shadow:0 2px 4px #000;z-index:7;pointer-events:none';
+    document.body.appendChild(_chestHudEl)}
+  _chestHudEl.textContent=t;
+}
+function chestHuntTick(dt){
+  if(!_chestHudEl)_chestHudSet('CHESTS 0/3');
+  if(_chestResetT>=0){
+    _chestResetT-=dt;
+    if(_chestResetT<0){
+      _chestResetT=-1;_chestFound=0;
+      _chests.forEach(c=>_chestPlace(c,768+Math.random()*24,-470-Math.random()*110));
+      _chestHudSet('CHESTS 0/3');showTip('New hunt! Find the 3 treasure chests in the sand');
+    }
+    return;
+  }
+  for(const c of _chests){
+    if(c.found)continue;
+    const dx=P.x-c.x,dz=P.z-c.z;
+    if(dx*dx+dz*dz<4&&Math.abs(P.y-c.g.position.y)<3){
+      c.found=true;c.g.visible=false;_chestFound++;
+      emit(new THREE.Vector3(c.x,c.g.position.y+1,c.z),new THREE.Vector3(0,1,0));
+      _chestHudSet(`CHESTS ${_chestFound}/3`);
+      if(_chestFound<3)showTip(`Treasure chest found! ${_chestFound}/3`);
+      else{showTip('All 3 treasure chests found! New hunt in 5 seconds');_chestResetT=5}
+    }
+  }
+}
+// ══════════════ SKI RESORT (far west-northwest, -2800,1000) ══════════════
 >>>SEARCH
 <<<SEARCH
   P.set(-CH-60,getH(-CH-60,0)+100,0);
@@ -98,29 +119,14 @@ function startGame(){
   V.set(0,0,0);
 >>>SEARCH
 <<<SEARCH
-  const tH=getH(P.x,P.z),sH=getSurfaceH(P.x,P.z),gH=Math.max(tH,sH);
-===
-  // Treasure chest pickup: walk into a chest to open it and count it
-if(_tcList.length){
-  if(gameStarted&&_tcHud.style.display==='none')_tcHud.style.display='block';
-  for(let i=_tcList.length-1;i>=0;i--){const tc=_tcList[i];
-    if(Math.hypot(P.x-tc.x,P.z-tc.z)<2.5){
-      _tcList.splice(i,1);_tcFound++;
-      scene.remove(tc.grp);tc.grp.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});
-      _tcHud.textContent='TREASURE: '+_tcFound+'/'+_tcTotal;
-      showTip(_tcFound===_tcTotal?'All '+_tcTotal+' treasure chests found!':'Treasure chest found! '+_tcFound+' of '+_tcTotal);
-    }}
-}
-const tH=getH(P.x,P.z),sH=getSurfaceH(P.x,P.z),gH=Math.max(tH,sH);
->>>SEARCH
-<<<SEARCH
   updateNPCs(dt);
 ===
   updateNPCs(dt);
   giantShipTick(dt);
+  chestHuntTick(dt);
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Pirate ship on the beach! Tap FIRE to shoot':'Pirate ship on the beach! Click to shoot, B=weapons, V=vehicles')},1500);
 >>>SEARCH

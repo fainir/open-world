@@ -1,6 +1,6 @@
 title: Race day
 about: Get into the race car and drive three laps against three rivals. Two big ramps stand on the track, and a clock takes your best lap.
-picture: A blue race car on a black track drives toward a checkpoint and a big yellow ramp, snowy mountains behind
+picture: Four cars, red, green, blue and yellow, race up a big yellow ramp on a black track
 place: 6
 typed: add a race track on the grass with three rival cars, checkpoints and a lap timer
 typed: put big ramps on the track
@@ -144,7 +144,7 @@ const updateMeadowRace=(function buildMeadowRace(){
   updateMeadowRace(dt);
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Race the oval! Start at the yellow gate':'Race the oval! Start at the yellow gate, B=weapons, V=vehicles')},1500);
 >>>SEARCH

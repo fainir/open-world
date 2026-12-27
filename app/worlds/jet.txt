@@ -1,18 +1,19 @@
-title: Fighter jet battle
-about: A fighter jet stands beside you. Take off and shoot down the four red enemy planes. When all are down, the next four come.
+title: Fighter jets
+about: A fighter jet stands beside you. Take off and shoot down the red enemy planes. They shoot back, and you have five hearts.
 picture: A grey fighter jet flies toward four red enemy planes above a green meadow
 place: 4
 typed: let me fly a fighter jet and shoot down enemy planes
+typed: let the enemy planes shoot back at me
 
 <<<SEARCH
 <title>Open World</title>
 ===
-<title>Fighter jet battle</title>
+<title>Fighter jets</title>
 >>>SEARCH
 <<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
-<h1>FIGHTER JET BATTLE</h1>
+<h1>FIGHTER JETS</h1>
 >>>SEARCH
 <<<SEARCH
   submarine:{pt:'water',ms:35,ac:18,tn:1.8,sz:[4,1.5,1.5],tricks:[{n:'Dive',d:1,ax:'x',ag:.4},flipB,roll,spin]},
@@ -43,12 +44,12 @@ function mkJetFighterMesh(col,sc){
   return g;
 }
 VFACTORY.fighter=()=>mkJetFighterMesh(0x6d7f8f,1);
-const ENEMY_CX=-450,ENEMY_CZ=1062,enemyPlanes=[];let enemyWait=0;
+let ENEMY_CX=-450,ENEMY_CZ=1062;const enemyPlanes=[];let enemyWait=0;
 function spawnEnemyWave(){
   const cy=getH(ENEMY_CX,ENEMY_CZ)+42;
   for(let i=0;i<4;i++){
     const m=mkJetFighterMesh(0x9a2a2a,3.4);scene.add(m);
-    enemyPlanes.push({mesh:m,a:i*Math.PI/2,cy,hp:90,falling:false,fallV:0,done:false,r:14});
+    enemyPlanes.push({mesh:m,a:i*Math.PI/2,cy,hp:90,falling:false,fallV:0,done:false,r:14,shootT:1+i*.5});
   }
 }
 function downEnemyPlane(ep){
@@ -120,9 +121,73 @@ spawnEnemyWave();
 ===
   // ═══ NPCs & FESTIVAL ═══
   updateEnemyPlanes(dt);
+  efUpdate(dt);
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+// ══════════════ LOOP ══════════════
+===
+// ══════════════ LOOP ══════════════
+// ══════════════ ENEMY PLANE FIRE (their shots hurt the player) ══════════════
+const efShots=[];const efShotGeo=new THREE.SphereGeometry(.45,6,4),efShotMat=new THREE.MeshBasicMaterial({color:0xff3322});
+let efHp=5,efCool=0,efOverT=0;
+const efHeartsEl=document.createElement('div');
+efHeartsEl.style.cssText='position:fixed;top:14px;left:14px;font-size:24px;letter-spacing:3px;color:#ff3355;text-shadow:0 1px 3px #000;pointer-events:none;z-index:8';
+const efOverEl=document.createElement('div');
+efOverEl.style.cssText='position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font-size:40px;font-weight:bold;color:#fff;text-shadow:0 2px 8px #000;text-align:center;white-space:nowrap;pointer-events:none;display:none;z-index:8';
+hud.appendChild(efHeartsEl);hud.appendChild(efOverEl);
+function efDrawHearts(){efHeartsEl.textContent='\u2665'.repeat(efHp)+'\u2661'.repeat(5-efHp)}
+efDrawHearts();
+function efHit(){
+  if(efCool>0||efOverT>0)return;
+  efCool=2;efHp--;efDrawHearts();
+  fightShake=Math.max(fightShake,0.25);
+  const fl=document.getElementById('fight-flash');
+  if(fl){fl.style.background='rgba(255,30,30,0.55)';fl.style.opacity='1';setTimeout(()=>{fl.style.opacity='0'},200)}
+  if(efHp<=0){efHp=0;efDrawHearts();efOverT=3;efOverEl.textContent='SHOT DOWN! Starting again...';efOverEl.style.display='block'}
+}
+function efRestart(){
+  if(currentVeh)dismountVehicle();
+  for(const ep of enemyPlanes){scene.remove(ep.mesh);ep.mesh.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose()})}
+  enemyPlanes.length=0;enemyWait=0;
+  for(const s of efShots)scene.remove(s.mesh);
+  efShots.length=0;
+  P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;pitch=-0.1;
+  isFlying=false;mode='walk';V.set(0,0,0);hVel.set(0,0);
+  const fj=vehicles.find(v=>v.type==='fighter');
+  if(fj){fj.mesh.position.set(-455.5,getH(-455.5,878.5),878.5);fj.mesh.rotation.y=0;fj.x=-455.5;fj.y=fj.mesh.position.y;fj.z=878.5;fj.speed=0;fj.occupied=false}
+  ENEMY_CX=P.x;ENEMY_CZ=P.z+60;
+  spawnEnemyWave();
+  efHp=5;efCool=0;efOverT=0;efDrawHearts();efOverEl.style.display='none';
+}
+function efUpdate(dt){
+  if(efOverT>0){efOverT-=dt;if(efOverT<=0){efRestart();return}}
+  if(efCool>0)efCool-=dt;
+  if(efOverT<=0){
+    for(const ep of enemyPlanes){
+      if(ep.falling)continue;
+      ep.shootT-=dt;
+      const m=ep.mesh,dx=P.x-m.position.x,dy=P.y+1-m.position.y,dz=P.z-m.position.z;
+      if(ep.shootT<=0&&dx*dx+dy*dy+dz*dz<260*260){
+        ep.shootT=1.8+Math.random()*.8;
+        const dir=new THREE.Vector3(dx+(Math.random()-.5)*8,dy+(Math.random()-.5)*8,dz+(Math.random()-.5)*8).normalize();
+        const s=new THREE.Mesh(efShotGeo,efShotMat);
+        s.position.copy(m.position).addScaledVector(dir,6);
+        scene.add(s);efShots.push({mesh:s,vel:dir.multiplyScalar(60),life:5});
+      }
+    }
+  }
+  for(let i=efShots.length-1;i>=0;i--){
+    const s=efShots[i],p=s.mesh.position;s.life-=dt;
+    p.addScaledVector(s.vel,dt);
+    const dx=p.x-P.x,dy=p.y-(P.y+1),dz=p.z-P.z;
+    const hit=dx*dx+dy*dy+dz*dz<4.8;
+    if(hit){efHit();emit(p.clone(),new THREE.Vector3(0,3,0))}
+    if(hit||s.life<=0||p.y<getH(p.x,p.z)){scene.remove(s.mesh);efShots.splice(i,1)}
+  }
+}
+>>>SEARCH
+<<<SEARCH
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Walk to the jet and tap ENTER to fly it, then tap SHOOT on the enemy planes!':'Walk to the jet and press E to fly it, then click to shoot the enemy planes!')},1500);
 >>>SEARCH

@@ -1,6 +1,6 @@
-title: Whales in the sky
-about: Two giant whales swim slowly over the sea in an orange and pink sunset. Nobody chases you here.
-picture: Two giant dark blue whales swim through an orange and pink evening sky above the sea
+title: Sky whales
+about: Three giant whales swim slowly over the meadow in an orange and pink sunset. Nobody chases you here.
+picture: Giant dark blue whales swim through an orange and pink evening sky above a meadow
 place: 9
 typed: let giant whales swim through the sky
 typed: make it sunset with an orange and pink sky
@@ -8,22 +8,34 @@ typed: make it sunset with an orange and pink sky
 <<<SEARCH
 <title>Open World</title>
 ===
-<title>Whales in the sky</title>
+<title>Sky whales</title>
 >>>SEARCH
 <<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
-<h1>WHALES IN THE SKY</h1>
+<h1>SKY WHALES</h1>
 >>>SEARCH
 <<<SEARCH
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xb0d4ee,0.00020);
 ===
-const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xe8a090,0.00020);
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xf0a48a,0.00020);
 >>>SEARCH
 <<<SEARCH
 fragmentShader:`uniform vec3 sunDir;varying vec3 vD;void main(){vec3 d=normalize(vD);float y=d.y;vec3 top=vec3(0.28,0.52,0.92),mid=vec3(0.50,0.72,0.96),hor=vec3(0.78,0.88,0.96);vec3 col=y>0.0?mix(hor,mix(mid,top,pow(y,0.5)),smoothstep(0.0,0.4,y)):mix(hor,vec3(0.45,0.55,0.7),min(-y*2.0,1.0));float sd=dot(d,sunDir);col+=vec3(1,0.95,0.8)*pow(max(sd,0.0),900.0)*3.0;col+=vec3(1,0.85,0.5)*pow(max(sd,0.0),80.0)*0.5;col+=vec3(1,0.7,0.3)*pow(max(sd,0.0),8.0)*0.12;col=mix(col,vec3(0.95,0.92,0.86),pow(1.0-abs(y),10.0)*0.5);gl_FragColor=vec4(col,1);}`
 ===
-fragmentShader:`uniform vec3 sunDir;varying vec3 vD;void main(){vec3 d=normalize(vD);float y=d.y;vec3 top=vec3(0.30,0.18,0.48),mid=vec3(0.86,0.38,0.58),hor=vec3(1.0,0.62,0.36);vec3 col=y>0.0?mix(hor,mix(mid,top,pow(y,0.5)),smoothstep(0.0,0.4,y)):mix(hor,vec3(0.40,0.20,0.26),min(-y*2.0,1.0));float sd=dot(d,sunDir);col+=vec3(1,0.95,0.8)*pow(max(sd,0.0),900.0)*3.0;col+=vec3(1,0.85,0.5)*pow(max(sd,0.0),80.0)*0.5;col+=vec3(1,0.7,0.3)*pow(max(sd,0.0),8.0)*0.12;col=mix(col,vec3(1.0,0.78,0.56),pow(1.0-abs(y),10.0)*0.5);gl_FragColor=vec4(col,1);}`
+fragmentShader:`uniform vec3 sunDir;varying vec3 vD;void main(){vec3 d=normalize(vD);float y=d.y;vec3 top=vec3(0.36,0.2,0.5),mid=vec3(0.92,0.4,0.58),hor=vec3(1.0,0.6,0.3);vec3 col=y>0.0?mix(hor,mix(mid,top,pow(y,0.5)),smoothstep(0.0,0.4,y)):mix(hor,vec3(0.3,0.15,0.3),min(-y*2.0,1.0));float sd=dot(d,sunDir);col+=vec3(1,0.95,0.8)*pow(max(sd,0.0),900.0)*3.0;col+=vec3(1,0.85,0.5)*pow(max(sd,0.0),80.0)*0.5;col+=vec3(1,0.7,0.3)*pow(max(sd,0.0),8.0)*0.12;col=mix(col,vec3(0.95,0.92,0.86),pow(1.0-abs(y),10.0)*0.5);gl_FragColor=vec4(col,1);}`
+>>>SEARCH
+<<<SEARCH
+const sun=new THREE.DirectionalLight(0xffeedd,3.0);
+===
+const sun=new THREE.DirectionalLight(0xffa878,2.6);
+>>>SEARCH
+<<<SEARCH
+scene.add(new THREE.AmbientLight(0x88aacc,1.5));
+scene.add(new THREE.HemisphereLight(0x99ccff,0x88aa66,1.0));
+===
+scene.add(new THREE.AmbientLight(0xc8a0b0,1.5));
+scene.add(new THREE.HemisphereLight(0xffb090,0x6a5560,1.0));
 >>>SEARCH
 <<<SEARCH
   P.set(-CH-60,getH(-CH-60,0)+100,0);
@@ -32,55 +44,62 @@ fragmentShader:`uniform vec3 sunDir;varying vec3 vD;void main(){vec3 d=normalize
   const ff=fwd();
   V.set(ff.x*60,8,ff.z*60);
 ===
-  P.set(860,getH(860,-620)+1,-620);
-  yaw=-Math.PI/2; pitch=-0.1;
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
   isFlying=false;mode='walk';
   V.set(0,0,0);
 >>>SEARCH
 <<<SEARCH
+  updateNPCs(dt);
+===
+  updateNPCs(dt);
+  _updateSkyWhales(dt);
+>>>SEARCH
+<<<SEARCH
+
 // ══════════════ LOOP ══════════════
 ===
-// ══════════════ LOOP ══════════════
-// ══════════════ GIANT SKY WHALES ══════════════
-const whaleGroups=[];
-(function buildSkyWhales(){
-  const bodyM=new THREE.MeshStandardMaterial({color:0x2c4f6e,roughness:.6});
-  const bellyM=new THREE.MeshStandardMaterial({color:0xd8e6ee,roughness:.6});
-  const sphG=new THREE.SphereGeometry(1,10,8),boxG=new THREE.BoxGeometry(1,1,1);
-  for(const [hx,hz,ph] of [[1040,-650,.4],[1090,-560,2.1]]){
-    const body=[geoAt(sphG,0,0,0,0,0,0,60,14,16),geoAt(boxG,-62,6,0,0,0,0,10,18,2),
-      geoAt(boxG,-62,1,0,0,0,0,12,1.5,26),geoAt(boxG,-5,18,0,0,0,0,8,8,1.5),
-      geoAt(boxG,10,-4,15,0,0,0,10,1.5,5),geoAt(boxG,10,-4,-15,0,0,0,10,1.5,5)];
-    const grp=new THREE.Group();
-    grp.add(new THREE.Mesh(mergeGeometries(body),bodyM));
-    grp.add(new THREE.Mesh(geoAt(sphG,0,-5,0,0,0,0,56,5,12),bellyM));
-    grp.userData={hx,hz,ph,y:getH(hx,hz)+45};
-    scene.add(grp);whaleGroups.push(grp);
+
+// ══════════════ GIANT WHALES (swim through the sky) ══════════════
+const _whBodyM=new THREE.MeshStandardMaterial({color:0x3d5a80,roughness:.6});
+const _whBellyM=new THREE.MeshStandardMaterial({color:0xc9d6df,roughness:.6});
+const _whEyeM=new THREE.MeshStandardMaterial({color:0x111111,roughness:.3});
+const _whBodyG=new THREE.SphereGeometry(1,14,10),_whBellyG=new THREE.SphereGeometry(1,12,8);
+const _whStockG=new THREE.ConeGeometry(7,30,8),_whFinG=new THREE.ConeGeometry(4,14,4);
+const _whFlukeG=new THREE.BoxGeometry(30,1.2,10),_whFlipG=new THREE.BoxGeometry(14,1.2,6),_whEyeG=new THREE.SphereGeometry(1.6,6,5);
+const _skyWhales=[];
+function _mkSkyWhale(cx,cy,cz,R,w,a0){
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(_whBodyG,_whBodyM);body.scale.set(12,12,60);g.add(body);
+  const belly=new THREE.Mesh(_whBellyG,_whBellyM);belly.scale.set(10,6,50);belly.position.set(0,-4,0);g.add(belly);
+  const stock=new THREE.Mesh(_whStockG,_whBodyM);stock.rotation.x=-Math.PI/2;stock.position.set(0,0,-62);g.add(stock);
+  const fluke=new THREE.Mesh(_whFlukeG,_whBodyM);fluke.position.set(0,0,-78);g.add(fluke);
+  const fin=new THREE.Mesh(_whFinG,_whBodyM);fin.position.set(0,17,-10);g.add(fin);
+  for(const s of[-1,1]){
+    const eye=new THREE.Mesh(_whEyeG,_whEyeM);eye.position.set(s*8,3,44);g.add(eye);
+    const flip=new THREE.Mesh(_whFlipG,_whBodyM);flip.position.set(s*12,-3,18);flip.rotation.z=s*.5;g.add(flip);
   }
-})();
-// ══════════════ SUNSET SUN (low, in front of the start) ══════════════
-const SUNSET_DIR=new THREE.Vector3(0.99,0.14,0).normalize();
-const sunsetGroup=new THREE.Group();
-const sunsetHalo=new THREE.Mesh(new THREE.SphereGeometry(500,24,16),new THREE.MeshBasicMaterial({color:0xff5f9e,transparent:true,opacity:0.35,side:THREE.BackSide,fog:false,depthWrite:false}));
-sunsetHalo.renderOrder=0;
-const sunsetBall=new THREE.Mesh(new THREE.SphereGeometry(380,24,16),new THREE.MeshBasicMaterial({color:0xffa040,fog:false}));
-sunsetBall.renderOrder=1;
-sunsetGroup.add(sunsetHalo,sunsetBall);scene.add(sunsetGroup);
-function updateSkyWhales(t){
-  for(const w of whaleGroups){const u=w.userData,a=t*.06+u.ph;
-    w.position.set(u.hx+Math.cos(a)*25,u.y+Math.sin(t*.5+u.ph)*3,u.hz+Math.sin(a)*25);
-    w.rotation.y=Math.atan2(-Math.cos(a),-Math.sin(a));}
+  g.position.set(cx+Math.cos(a0)*R,cy,cz+Math.sin(a0)*R);
+  g.rotation.y=-a0+(w<0?Math.PI:0);
+  scene.add(g);
+  _skyWhales.push({g,cx,cy,cz,R,w,a:a0});
 }
+function _updateSkyWhales(dt){
+  for(const w of _skyWhales){
+    w.a+=w.w*dt;
+    const c=Math.cos(w.a),s=Math.sin(w.a);
+    w.g.position.set(w.cx+c*w.R,w.cy+Math.sin(clock.elapsedTime*.5+w.cx)*2,w.cz+s*w.R);
+    w.g.rotation.y=-w.a+(w.w<0?Math.PI:0);
+  }
+}
+_mkSkyWhale(-450,getH(-450,1062)+45,1062,30,.12,Math.PI/2);
+_mkSkyWhale(-395,getH(-395,1110)+55,1110,28,-.1,0);
+_mkSkyWhale(-505,getH(-505,1020)+38,1020,26,.09,Math.PI);
+
+// ══════════════ LOOP ══════════════
 >>>SEARCH
 <<<SEARCH
-  }else if(!menuOpen&&!wpnMenuOpen&&!gamePaused)update(dt);
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
-  }else if(!menuOpen&&!wpnMenuOpen&&!gamePaused)update(dt);
-  if(whaleGroups.length)updateSkyWhales(clock.elapsedTime);
-  sunsetGroup.position.copy(P).addScaledVector(SUNSET_DIR,3000);
->>>SEARCH
-<<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
-===
-setTimeout(()=>{if(locked)showTip(isMobile?'Giant whales over the sea! Tap FIRE to shoot':'Giant whales over the sea! Click to shoot, B=weapons, V=vehicles')},1500);
+setTimeout(()=>{if(locked)showTip(isMobile?'Giant whales swim through the sky! Tap SHOOT to fire':'Giant whales swim through the sky! Click to shoot, B=weapons, V=vehicles')},1500);
 >>>SEARCH

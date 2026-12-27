@@ -1,0 +1,150 @@
+title: Giant robot
+about: A robot taller than the houses fires at you. Shoot it until its health bar is empty and it falls. Five seconds later it stands again.
+picture: A giant grey robot with a glowing orange chest stands on a meadow in front of a small player
+place: 8
+typed: add a giant robot that attacks me
+typed: give the robot a health bar and let me shoot it until it falls
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Giant robot</title>
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>GIANT ROBOT</h1>
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+// ══════════════ LOOP ══════════════
+===
+// ══════════════ LOOP ══════════════
+// ══════════════ GIANT ROBOT (stands on the meadow and shoots at the player) ══════════════
+const ROBOT_SPAWN=new THREE.Vector3(-410,0,1062);
+const robotG=new THREE.Group();
+const _rbMetal=new THREE.MeshStandardMaterial({color:0x7a8694,metalness:.7,roughness:.35});
+const _rbDark=new THREE.MeshStandardMaterial({color:0x2a3038,metalness:.6,roughness:.5});
+const _rbGlow=new THREE.MeshStandardMaterial({color:0xff2222,emissive:0xff1100,emissiveIntensity:1.6});
+function _rbBox(w,h,d,x,y,z,m){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);robotG.add(b)}
+// front faces +z in local space; the group is turned to face the player
+_rbBox(16,4,20,-9,2,3,_rbDark);_rbBox(16,4,20,9,2,3,_rbDark);
+_rbBox(12,38,14,-9,21,0,_rbMetal);_rbBox(12,38,14,9,21,0,_rbMetal);
+_rbBox(34,10,20,0,45,0,_rbDark);
+_rbBox(40,38,22,0,69,0,_rbMetal);
+_rbBox(14,12,1,0,72,11.5,_rbGlow);
+_rbBox(10,38,10,-28,69,0,_rbMetal);_rbBox(10,38,10,28,69,0,_rbMetal);
+_rbBox(12,12,14,-26,88,0,_rbDark);_rbBox(12,12,14,26,88,0,_rbDark);
+_rbBox(18,12,16,0,94,0,_rbMetal);
+_rbBox(14,3,1,0,95,8.5,_rbGlow);
+const _rbBoltGeo=new THREE.SphereGeometry(.5,8,6);
+const _rbBoltMat=new THREE.MeshStandardMaterial({color:0xff3300,emissive:0xff2200,emissiveIntensity:2});
+const _rbBolts=[];
+for(let i=0;i<8;i++){const m=new THREE.Mesh(_rbBoltGeo,_rbBoltMat);m.visible=false;scene.add(m);_rbBolts.push({m,v:new THREE.Vector3(),life:0})}
+const _rbHeartBox=document.createElement('div');
+_rbHeartBox.style.cssText='position:fixed;top:14px;left:14px;font-size:24px;color:#ff3344;z-index:6;pointer-events:none;text-shadow:0 0 6px rgba(0,0,0,.6);display:none';
+document.body.appendChild(_rbHeartBox);
+const _rbBanner=document.createElement('div');
+_rbBanner.style.cssText='position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font-size:40px;font-weight:900;color:#fff;text-shadow:0 0 14px #f00,0 2px 4px #000;z-index:7;pointer-events:none;opacity:0;text-align:center;white-space:nowrap';
+document.body.appendChild(_rbBanner);
+const _rbBarWrap=document.createElement('div');
+_rbBarWrap.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);width:260px;max-width:50%;z-index:6;pointer-events:none;display:none;font-family:"Courier New",monospace;font-size:12px;letter-spacing:.1em;color:#fff;text-align:center;text-shadow:0 0 6px #000,0 1px 2px #000';
+_rbBarWrap.innerHTML='<div>GIANT ROBOT</div><div style="height:14px;border:2px solid #fff;border-radius:8px;background:rgba(0,0,0,.55);overflow:hidden;margin-top:3px"><div id="rb-bar-fill" style="height:100%;width:100%;background:linear-gradient(90deg,#ff2222,#ffaa22)"></div></div>';
+document.body.appendChild(_rbBarWrap);
+const _rbBarFill=_rbBarWrap.querySelector('#rb-bar-fill');
+const _rbFlashEl=document.getElementById('fight-flash');
+const _rbOrg=new THREE.Vector3(),_rbTgt=new THREE.Vector3();
+let _rbHearts=5,_rbHP=600,_rbDead=false,_rbDeadT=0,_rbFall=0,_rbFireT=2,_rbHitCD=0,_rbFlashT=0,_rbBannerT=0,_rbResetT=0,_rbRide=null,_rbShown=false;
+function _rbDrawHearts(){_rbHeartBox.textContent='\u2764'.repeat(_rbHearts)+'\u2661'.repeat(5-_rbHearts)}
+function _rbSay(msg,secs){_rbBanner.textContent=msg;_rbBanner.style.opacity='1';_rbBannerT=secs}
+function _rbLoseHeart(){
+  _rbHearts--;
+  _rbFlashEl.style.background='rgba(255,0,0,.45)';_rbFlashEl.style.opacity='1';_rbFlashT=.2;
+  if(_rbHearts<=0){_rbHearts=0;_rbRide=currentVeh;_rbResetT=3;_rbSay('THE ROBOT WON - STARTING OVER',3)}
+  _rbDrawHearts();
+}
+function _rbResetPlayer(){
+  const v=_rbRide;_rbRide=null;
+  if(v){v.occupied=false;v.speed=0;if(v.home){v.x=v.home[0];v.y=v.home[1];v.z=v.home[2];v.ry=v.home[3];v.mesh.position.set(v.x,v.y,v.z);v.mesh.rotation.y=v.ry}}
+  currentVeh=null;mode='walk';isFlying=false;onGround=true;climbing=false;climbBldg=null;
+  charG.visible=true;
+  P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;pitch=-0.1;
+  V.set(0,0,0);hVel.set(0,0);
+}
+function _rbResetRobot(){
+  _rbHP=600;_rbDead=false;_rbFall=0;_rbFireT=2;
+  robotG.rotation.set(0,Math.PI,0);
+  for(const b of _rbBolts){b.life=0;b.m.visible=false}
+}
+function updateGiantRobot(dt){
+  if(!_rbShown){_rbShown=true;_rbHeartBox.style.display='block';_rbBarWrap.style.display='block'}
+  _rbBarFill.style.width=(Math.max(0,_rbHP)/600*100).toFixed(1)+'%';
+  if(_rbHitCD>0)_rbHitCD-=dt;
+  if(_rbFlashT>0){_rbFlashT-=dt;if(_rbFlashT<=0)_rbFlashEl.style.opacity='0'}
+  if(_rbBannerT>0){_rbBannerT-=dt;if(_rbBannerT<=0)_rbBanner.style.opacity='0'}
+  if(_rbResetT>0){_rbResetT-=dt;if(_rbResetT<=0){_rbHearts=5;_rbDrawHearts();_rbResetPlayer();_rbResetRobot();_rbHitCD=0}}
+  const _live=_rbResetT<=0&&!zoneManager.activeZone;
+  if(_rbDead){
+    _rbFall=Math.min(1,_rbFall+dt*1.2);
+    robotG.rotation.set(-_rbFall*Math.PI/2,Math.PI,0);
+    _rbDeadT-=dt;if(_rbDeadT<=0)_rbResetRobot();
+  }else if(_rbResetT<=0){
+    _rbFireT-=dt;
+    if(_rbFireT<=0){
+      _rbFireT=2.4;
+      const b=_rbBolts.find(q=>q.life<=0);
+      if(b){
+        const o=robotG.localToWorld(_rbOrg.set(0,72,12.5));
+        b.m.position.copy(o);
+        b.v.copy(_rbTgt.set(P.x,P.y+1,P.z)).sub(o).normalize().multiplyScalar(55);
+        b.life=6;b.m.visible=true;
+      }
+    }
+  }
+  for(const b of _rbBolts){
+    if(b.life<=0)continue;
+    b.life-=dt;
+    b.m.position.addScaledVector(b.v,dt);
+    if(b.life<=0){b.m.visible=false;continue}
+    if(_live&&b.m.position.distanceTo(_rbTgt.set(P.x,P.y+1,P.z))<2.5){
+      b.life=0;b.m.visible=false;
+      if(_rbHitCD<=0){_rbHitCD=2;_rbLoseHeart()}
+    }
+  }
+  if((shooting||keys['mouse0'])&&_live&&!_rbDead&&locked&&!gamePaused){
+    const f=fwd(),dx=robotG.position.x-P.x,dz=robotG.position.z-P.z,d=Math.hypot(dx,dz);
+    if(d>0&&(f.x*dx+f.z*dz)/d>Math.cos(Math.atan(22/d)+.05)){
+      _rbHP-=150*dt;
+      if(_rbHP<=0){_rbHP=0;_rbDead=true;_rbDeadT=5;_rbFall=0;_rbSay('ROBOT DESTROYED! It rebuilds in 5 seconds',3)}
+    }
+  }
+}
+robotG.position.set(ROBOT_SPAWN.x,getH(ROBOT_SPAWN.x,ROBOT_SPAWN.z),ROBOT_SPAWN.z);
+robotG.rotation.y=Math.PI;scene.add(robotG);
+for(const v of vehicles)v.home=[v.mesh.position.x,v.mesh.position.y,v.mesh.position.z,v.mesh.rotation.y];
+_rbDrawHearts();
+>>>SEARCH
+<<<SEARCH
+  }
+  if(_auraType==='rainbow'&&_auraLight.intensity>0){const _t=performance.now()*0.003;_auraLight.color.setHSL(_t%1,1,0.5)}
+===
+  }
+  if(locked&&!gamePaused&&!menuOpen&&!wpnMenuOpen&&!charMenuOpen)updateGiantRobot(dt);
+  if(_auraType==='rainbow'&&_auraLight.intensity>0){const _t=performance.now()*0.003;_auraLight.color.setHSL(_t%1,1,0.5)}
+>>>SEARCH
+<<<SEARCH
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'A giant robot is attacking! Tap SHOOT to fire':'A giant robot is attacking! Click to shoot, B=weapons, V=vehicles')},1500);
+>>>SEARCH

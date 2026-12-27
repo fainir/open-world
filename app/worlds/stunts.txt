@@ -1,18 +1,19 @@
-title: Motorbike stunt park
-about: Three motorbikes stand on a wide field of asphalt. Take one, race up a ramp and fly through the orange hoops.
-picture: A motorbike rider in the air behind a yellow ramp, next to a tall orange hoop
+title: Stunt park
+about: Three motorbikes stand on a wide field of asphalt. Take one, race up a ramp and fly through the orange hoops for points.
+picture: A motorbike rider in the air after a yellow ramp, on the way to a tall orange hoop
 place: 10
 typed: build a stunt park for motorbikes with ramps and loops
+typed: count every hoop i jump through and give me points
 
 <<<SEARCH
 <title>Open World</title>
 ===
-<title>Motorbike stunt park</title>
+<title>Stunt park</title>
 >>>SEARCH
 <<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
-<h1>MOTORBIKE STUNT PARK</h1>
+<h1>STUNT PARK</h1>
 >>>SEARCH
 <<<SEARCH
 function getH(x,z){
@@ -25,13 +26,13 @@ spawnV('car',3200,-1650,Math.PI);spawnV('car',3205,-1660,Math.PI);
 ===
 spawnV('car',3200,-1650,Math.PI);spawnV('car',3205,-1660,Math.PI);
 // MOTORBIKE STUNT PARK on the meadow, straight ahead of the start
-const motoPark=new THREE.Group();motoPark.name='motopark';
+const motoHoops=[];let hoopCount=0;const motoPark=new THREE.Group();motoPark.name='motopark';
 const _mpGnd=new THREE.Mesh(new THREE.PlaneGeometry(100,165),new THREE.MeshStandardMaterial({color:0x555555,roughness:.9,side:THREE.DoubleSide}));
 _mpGnd.rotation.x=-Math.PI/2;_mpGnd.position.set(-450,3.6,947.5);motoPark.add(_mpGnd);
 const _mpRingGeo=new THREE.TorusGeometry(6,.35,6,20),_mpPostGeo=new THREE.BoxGeometry(.4,8,.4);
 const _mpRingMat=new THREE.MeshStandardMaterial({color:0xff6600,metalness:.4,roughness:.4}),_mpPostMat=new THREE.MeshStandardMaterial({color:0x444444,metalness:.5});
 for(const mpZ of [915,1035]){
-  const mpRing=new THREE.Mesh(_mpRingGeo,_mpRingMat);mpRing.position.set(-450,11.5,mpZ);motoPark.add(mpRing);
+  const mpRing=new THREE.Mesh(_mpRingGeo,_mpRingMat);mpRing.position.set(-450,11.5,mpZ);motoPark.add(mpRing);motoHoops.push({x:-450,z:mpZ,y:11.5,side:0,t:-10});
   for(const mpX of [-456,-444]){const mpPost=new THREE.Mesh(_mpPostGeo,_mpPostMat);mpPost.position.set(mpX,7.5,mpZ);motoPark.add(mpPost)}
 }
 scene.add(motoPark);
@@ -52,7 +53,19 @@ spawnV('motorcycle',-447,868,Math.PI*1.5);spawnV('motorcycle',-453,905,Math.PI*1
   V.set(0,0,0);
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+  pGeo.attributes.position.needsUpdate=true;pGeo.attributes.size.needsUpdate=true;
+===
+  pGeo.attributes.position.needsUpdate=true;pGeo.attributes.size.needsUpdate=true;
+
+  // ═══ MOTO HOOPS: points for every hoop passed through ═══
+  for(const hp of motoHoops){
+    const side=P.z>hp.z?1:-1,hx=P.x-hp.x,hy=P.y+.5-hp.y;
+    if(hp.side!==0&&side!==hp.side&&hx*hx+hy*hy<30&&clock.elapsedTime-hp.t>1){
+      hp.t=clock.elapsedTime;hoopCount++;score+=50;showTip(`HOOP! +50 pts (${hoopCount} so far)`)}
+    hp.side=side}
+>>>SEARCH
+<<<SEARCH
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Motorbike stunt park! Press ENTER by a bike to ride the ramps and loops':'Motorbike stunt park! Press E by a bike to ride the ramps and loops')},1500);
 >>>SEARCH
