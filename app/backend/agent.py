@@ -63,6 +63,7 @@ Does it work when they try it:
 - What a walking player throws starts in front of their chest and flies level, along `fwd()`, with 60 units a second and a gravity of 4. A person in the middle of the picture is then hit between their hips and their chest, so a hit counts on the whole body, not only on the head. Along `flyFwd()` it misses: somebody who walks does not see their `pitch`.
 - Fire or a beam out of something the player rides is seen from behind, and a thin one hides behind the body. Make it a cone twice as long as the body and at its end as wide as it is long, and show it without a pause while the button is held. `emit()` makes only small sparks.
 - What players collect, throw or kick is at least 0.6 wide.
+- A ramp from `mkRamp` throws a fast car 130 to 600 units far. Set `ramps[ramps.length-1].launch=8` right after it: then the car lands 60 to 110 units ahead, so put the ramp where the road goes straight on that far.
 - A race or a game that is over starts again by itself after 5 seconds.
 
 """

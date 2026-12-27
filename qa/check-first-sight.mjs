@@ -51,6 +51,7 @@ const [groundX1, groundX2, groundZ1, groundZ2, meadowHigh, beachHigh, desertHigh
 const [higher] = numbers(told.FIRST_SIGHT, /lies ([\d.]+) higher/);
 const [reach] = numbers(told.FIRST_SIGHT, /The minigun in the player's hand reaches only (\d+) units/);
 const [throwSpeed, throwFall] = numbers(told.FIRST_SIGHT, /starts in front of their chest and flies level, along `fwd\(\)`, with (\d+) units a second and a gravity of (\d+)\. A person in the middle of the picture is then hit between their hips and their chest.*? Along `flyFwd\(\)` it misses/);
+const [thrownNear, thrownFar, launch, landsNear, landsFar] = numbers(told.FIRST_SIGHT, /A ramp from `mkRamp` throws a fast car (\d+) to (\d+) units far\. Set `ramps\[ramps\.length-1\]\.launch=(\d+)` right after it: then the car lands (\d+) to (\d+) units ahead/);
 assert.match(told.FIRST_SIGHT, /a cone twice as long as the body and at its end as wide as it is long/);
 const side = /`rgt\(\)` points to the player's (LEFT|RIGHT)/.exec(told.FIRST_SIGHT)[1];
 const ways = [...told.FIRST_SIGHT.matchAll(/`(yaw=0|-?Math\.PI(?:\/2)?)` (?:looks )?toward ([+-][xz])/g)].map(([, yaw, way]) => [turn(yaw.startsWith('yaw') ? yaw : `yaw=${yaw}`), way]);
@@ -73,7 +74,7 @@ assert.equal(places[0].yaw, Math.PI);
 const html = await readFile(game, 'utf8');
 assert.equal(html.split(told.START).length, 2, 'the lines to replace stand in the game once');
 const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
-window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,sharks,sunDir,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')};if(typeof hVel!=='undefined')hVel.set(0,0)},get yaw(){return yaw},set yaw(v){yaw=v},set pitch(v){pitch=v},flyFwd,WEAPONS,get weapon(){return currentWeapon}};R.render=()=>{};
+window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,sharks,sunDir,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')};if(typeof hVel!=='undefined')hVel.set(0,0)},get yaw(){return yaw},set yaw(v){yaw=v},set pitch(v){pitch=v},flyFwd,WEAPONS,get weapon(){return currentWeapon},mkRamp,ramps};R.render=()=>{};
 ${html.slice(end)}`; };
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
@@ -287,11 +288,22 @@ try {
     }
     game.dismountVehicle(); return shares;
   }, [places[0], 28]);
+  // A car at full speed on a ramp: how high does it get, and how far from the top of the ramp does it land? As the game builds the ramp, and with the throw that the text sets.
+  const jumps = await tab.evaluate(([{ x, z, yaw }, sizes, launch]) => sizes.flatMap(size => [false, true].map(own => {
+    const { P, fwd, getH, ramps } = game;
+    game.stand(x, z, yaw); game.spawnV('car', x, z, yaw + Math.PI / 2); play(2); const car = game.nearestVehicle(); game.mountVehicle(car);
+    const ramp = game.mkRamp(x + fwd().x * (20 + 3 * size), z + fwd().z * (20 + 3 * size), yaw, size); if (own) ramps[ramps.length - 1].launch = launch;
+    let high = 0, far = 0; game.keys.KeyW = true; car.speed = car.def.ms;
+    for (let ticks = 0; ticks < 1500 && !far; ticks++) { play(1); const on = Math.hypot(P.x - x, P.z - z) - 20 - 6 * size; high = Math.max(high, P.y - getH(P.x, P.z)); if (on > 2 * size && P.y - getH(P.x, P.z) < .3) far = on; }
+    game.keys.KeyW = false; game.dismountVehicle(); car.mesh.position.y = -900; ramps.pop(); game.scene.remove(ramp); return { size, own, high: Math.round(high), far: Math.round(far) };
+  })), [places[0], [1, 2, 3], launch]);
   const gun = await tab.evaluate(() => [game.weapon, game.WEAPONS[game.weapon].range]);
   console.log(`something thrown is ${thrown.fwd.join(' ')} above the ground where it reaches a person, along flyFwd() ${thrown.flyFwd.join(' ')}; of a rider's wide fire ${fire.wide.join(' and ')}% is not hidden, of a thin one ${fire.thin.join(' and ')}%; the first gun is the ${gun[0]} and reaches ${gun[1]}`);
+  console.log(`a fast car on a ramp of size 1, 2, 3: ${jumps.map(j => `${j.own ? 'with the throw of the text' : 'as built'} ${j.high} high and ${j.far} far`).join(', ')}`);
   assert.ok(Math.min(...thrown.fwd) > .8 && Math.max(...thrown.fwd) < 1.5, 'what a walking player throws level hits a person in the middle of the picture between the hips and the chest');
   assert.ok(Math.min(...thrown.flyFwd) < 0 && Math.max(...thrown.flyFwd) > person, 'along flyFwd() it goes into the ground or over their head');
   assert.ok(Math.min(...fire.wide) > 50 && Math.max(...fire.thin) < Math.min(...fire.wide) / 2, 'a wide fire is seen beside the body that makes it, a thin one is not');
+  assert.ok(jumps.every(j => j.own ? j.far >= landsNear && j.far <= landsFar : j.far >= thrownNear && j.far <= thrownFar), 'a car lands behind a ramp where the text says');
   assert.deepEqual(gun, ['minigun', reach], 'the first gun reaches as far as the text says');
 
   // A crowd that an edit makes while the game loads.
