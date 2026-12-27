@@ -50,7 +50,8 @@ const [crowd, vanish] = numbers(told.FIRST_SIGHT, /only (\d+) more are made, and
 const [groundX1, groundX2, groundZ1, groundZ2, meadowHigh, beachHigh, desertHigh] = numbers(told.FIRST_SIGHT, /`if\(x>(-?\d+)&&x<(-?\d+)&&z>(\d+)&&z<(\d+)\)return ([\d.]+);` \(elsewhere with the height ([\d.]+) on the beach, ([\d.]+) in the desert\)/);
 const [higher] = numbers(told.FIRST_SIGHT, /lies ([\d.]+) higher/);
 const [reach] = numbers(told.FIRST_SIGHT, /The minigun in the player's hand reaches only (\d+) units/);
-const [throwSpeed, throwFall] = numbers(told.FIRST_SIGHT, /flies the way the camera looks, `cam\.getWorldDirection\(new THREE\.Vector3\(\)\)`, with (\d+) units a second and a gravity of (\d+)\. Then it hits what is in the middle of the picture\. `flyFwd\(\)` misses it/);
+const [throwSpeed, throwFall] = numbers(told.FIRST_SIGHT, /starts in front of their chest and flies level, along `fwd\(\)`, with (\d+) units a second and a gravity of (\d+)\. A person in the middle of the picture is then hit between their hips and their chest.*? Along `flyFwd\(\)` it misses/);
+assert.match(told.FIRST_SIGHT, /a cone twice as long as the body and at its end as wide as it is long/);
 const side = /`rgt\(\)` points to the player's (LEFT|RIGHT)/.exec(told.FIRST_SIGHT)[1];
 const ways = [...told.FIRST_SIGHT.matchAll(/`(yaw=0|-?Math\.PI(?:\/2)?)` (?:looks )?toward ([+-][xz])/g)].map(([, yaw, way]) => [turn(yaw.startsWith('yaw') ? yaw : `yaw=${yaw}`), way]);
 assert.equal(ways.length, 4, 'four directions are named');
@@ -250,22 +251,47 @@ try {
   assert.ok(usualHouses > .7, 'most houses are as high as the text says');
   assert.ok(Math.abs(facts.car - car) < .2 && Math.abs(facts.person - person) < .2, 'a car and a person are as big as the text says');
 
-  // Something thrown from the chest: how far does it pass from the middle of the picture, 8 to 40 units ahead, on the way of the camera and on flyFwd()?
+  // Something thrown from the chest: how high above the ground does it pass where a person in the middle of the picture stands, 8 to 40 units ahead?
   const thrown = await tab.evaluate(([{ x, z, yaw }, speed, fall]) => {
-    const { P, cam, fwd, flyFwd, THREE } = game, passes = { camera: [], flyFwd: [] };
+    const { P, fwd, flyFwd, getH } = game, high = { fwd: [], flyFwd: [] };
     for (const pitch of [-.2, 0, .2]) {
-      game.stand(x, z, yaw); play(1); game.pitch = pitch; play(90); cam.updateMatrixWorld(); // the camera follows within a second
-      const look = cam.getWorldDirection(new THREE.Vector3()), chest = P.clone().add(new THREE.Vector3(0, 1.4, 0)), from = P.clone().sub(cam.position).dot(fwd());
-      for (const [name, way] of [['camera', look], ['flyFwd', flyFwd()]]) passes[name].push(...[8, 15, 25, 40].map(far => {
-        const aim = cam.position.clone().addScaledVector(look, (from + far) / look.dot(fwd()));
-        return +Math.min(...Array.from({ length: 200 }, (_, i) => i / 100).map(s => chest.clone().addScaledVector(way, speed * s).add(new THREE.Vector3(0, -fall * s * s / 2, 0)).distanceTo(aim))).toFixed(1);
+      game.stand(x, z, yaw); play(1); game.pitch = pitch; play(90);
+      for (const [name, way] of [['fwd', fwd()], ['flyFwd', flyFwd()]]) high[name].push(...[8, 15, 25, 40].map(far => {
+        const s = far / speed / way.dot(fwd());
+        return +(P.y + 1.4 + way.y * speed * s - fall * s * s / 2 - getH(P.x + fwd().x * far, P.z + fwd().z * far)).toFixed(1);
       }));
     }
-    return passes;
+    return high;
   }, [places[0], throwSpeed, throwFall]);
+  // Fire out of the mouth of something 28 units long and a sixth as thick that the player rides: how much of the cone does the body not hide?
+  const fire = await tab.evaluate(([{ x, z, yaw }, body]) => {
+    const { P, cam, fwd, THREE } = game, shares = { wide: [], thin: [] };
+    game.stand(x, z, yaw); game.spawnV('helicopter', x, z, yaw + Math.PI / 2); play(2); game.mountVehicle(game.nearestVehicle());
+    for (const ticks of [60, 300]) {
+      play(ticks); cam.updateMatrixWorld();
+      const way = fwd(), side = new THREE.Vector3(-way.z, 0, way.x), up = new THREE.Vector3(0, 1, 0), hides = (from, to) => {
+        for (let i = 0; i <= 60; i++) { // a point of the body's middle line, and how far the line of sight passes from it
+          const at = P.clone().addScaledVector(way, body * (i / 60 - .5)), line = to.clone().sub(from), part = at.clone().sub(from).dot(line) / line.lengthSq();
+          if (part > 0 && part < 1 && from.clone().addScaledVector(line, part).distanceTo(at) < body / 12) return true;
+        }
+        return false;
+      };
+      for (const [name, wide] of [['wide', 1], ['thin', 1 / 6]]) {
+        let shown = 0, all = 0;
+        for (let far = .1; far <= 1; far += .1) for (let turn = 0; turn < 12; turn++) {
+          const long = 2 * body, round = wide * long / 2 * far, at = P.clone().addScaledVector(way, body / 2 + long * far).addScaledVector(side, round * Math.cos(turn * Math.PI / 6)).addScaledVector(up, round * Math.sin(turn * Math.PI / 6));
+          const spot = at.clone().project(cam); all++; if (Math.abs(spot.x) < 1 && Math.abs(spot.y) < 1 && !hides(cam.position, at)) shown++;
+        }
+        shares[name].push(Math.round(100 * shown / all));
+      }
+    }
+    game.dismountVehicle(); return shares;
+  }, [places[0], 28]);
   const gun = await tab.evaluate(() => [game.weapon, game.WEAPONS[game.weapon].range]);
-  console.log(`something thrown passes ${thrown.camera.join(' ')} units from the middle of the picture, with flyFwd() ${thrown.flyFwd.join(' ')}; the first gun is the ${gun[0]} and reaches ${gun[1]}`);
-  assert.ok(Math.max(...thrown.camera) < 1 && Math.max(...thrown.flyFwd) > 3, 'what the player throws the way of the camera hits a person in the middle of the picture, with flyFwd() it does not');
+  console.log(`something thrown is ${thrown.fwd.join(' ')} above the ground where it reaches a person, along flyFwd() ${thrown.flyFwd.join(' ')}; of a rider's wide fire ${fire.wide.join(' and ')}% is not hidden, of a thin one ${fire.thin.join(' and ')}%; the first gun is the ${gun[0]} and reaches ${gun[1]}`);
+  assert.ok(Math.min(...thrown.fwd) > .8 && Math.max(...thrown.fwd) < 1.5, 'what a walking player throws level hits a person in the middle of the picture between the hips and the chest');
+  assert.ok(Math.min(...thrown.flyFwd) < 0 && Math.max(...thrown.flyFwd) > person, 'along flyFwd() it goes into the ground or over their head');
+  assert.ok(Math.min(...fire.wide) > 50 && Math.max(...fire.thin) < Math.min(...fire.wide) / 2, 'a wide fire is seen beside the body that makes it, a thin one is not');
   assert.deepEqual(gun, ['minigun', reach], 'the first gun reaches as far as the text says');
 
   // A crowd that an edit makes while the game loads.
