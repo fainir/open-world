@@ -38,7 +38,7 @@ Settings to keep: HTML, embedded in the page at 960 x 600, mobile friendly, land
 
 ## What the page may claim
 
-Counted in `index.html` on 2026-12-25: 25 vehicles (`VDEFS`) and 29 mini games and rides (`zones.push` with type `mission`, plus the arcade and the bowling alley). All 29 were entered and left in Chrome without an error. The game has no sound, no picture files and no 3D model files. Its code was written with AI, and the page says so. A visitor of open-world.gg gets two free AI edits in 24 hours without an account (`ACTOR_LIMIT` in `app/backend/included_ai.py`).
+Counted in `index.html` on 2026-12-25: 25 vehicles (`VDEFS`) and 29 mini games and rides (`zones.push` with type `mission`, plus the arcade and the bowling alley). All 29 were entered and left in Chrome without an error. The city has no sound, no picture files and no 3D model files; of the twelve worlds only the dinosaurs roar, and that is made in code. The pictures in the zip are screenshots for the page to choose from. The worlds were made on 2026-12-27 by typing the sentences on open-world.gg/worlds; a script and an independent player played each of them to its end. The code was written with AI, and the page says so. A visitor of open-world.gg gets two free AI edits in 24 hours without an account (`ACTOR_LIMIT` in `app/backend/included_ai.py`).
 
 ## Checked on 2026-12-25
 
