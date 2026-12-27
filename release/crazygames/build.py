@@ -4,7 +4,8 @@
     python3 release/crazygames/build.py --sdk    -> release/crazygames/openworld-crazygames-sdk.zip
 
 The zip holds index.html plus the exact Three.js r160 files the live game already loads, so the
-game makes no network request at all. There is no AI editor, no link out, no PWA install banner and
+game makes no network request at all. It starts as quickly as on open-world.gg, by the same steps
+(app/backend/quick_start.py). There is no AI editor, no link out, no PWA install banner and
 no call to open-world.gg. With --sdk it also loads the CrazyGames SDK v3 and reports loading
 start/stop and gameplay start/stop; every SDK call is guarded, so the game runs without it.
 Standard library only. Three.js is fetched once from the same pinned jsDelivr URLs, checked
@@ -20,14 +21,18 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+if str(ROOT) not in sys.path:  # run as a script, Python only knows this folder
+    sys.path.insert(0, str(ROOT))
+
+from app.backend.quick_start import SHAPES, SMALL, THREE, is_known_city, with_quick_start
+
 CACHE = HERE / '.cache'
-THREE = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
 VENDOR = {  # path inside the zip: (source URL, SHA-256)
-    'vendor/three/three.module.js': (
-        THREE + 'build/three.module.js',
-        '76dea8151bc9352aef3528b4262e249b2604f62543828328db978d060d61a495'),
+    'vendor/three/three.module.min.js': (
+        SMALL,
+        '3e690ac7d180b0aadf0891bea39eec643e29e2d3e75c99b18689518665f69ba6'),
     'vendor/three/addons/utils/BufferGeometryUtils.js': (
-        THREE + 'examples/jsm/utils/BufferGeometryUtils.js',
+        THREE + SHAPES,
         '9be041e96308775d00e2695cc607645b9a9b64fd7c0e759dd8f7c00a8d92becb'),
 }
 SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js'
@@ -74,14 +79,13 @@ def replace_pattern(html, pattern, new, why, must_contain):
 
 
 def portal_html(source, sdk):
-    html = source
-    # 1. Three.js from the zip itself, by relative path (CrazyGames: never absolute paths).
-    html = replace_once(
-        html,
-        '{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",'
-        '"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}',
-        '{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}',
-        'the Three.js import map')
+    # 1. The same quicker start as on open-world.gg, with Three.js from the zip itself, by relative
+    #    path (CrazyGames: never absolute paths). Each file is named twice: import map and preload.
+    html = with_quick_start(source, city=is_known_city(source))
+    for known, inside in [(SMALL, './vendor/three/three.module.min.js'), (THREE + 'examples/jsm/', './vendor/three/addons/')]:
+        if html.count(known) != 2:
+            sys.exit(f'Portal build stopped: expected {known} in the import map and in a preload, found {html.count(known)}. Update build.py for the new base game.')
+        html = html.replace(known, inside)
     # 2. No cache-busting reload; that was for our own site.
     html = replace_pattern(html, r'<script>\n// Force reload if user has outdated cached version\n.*?</script>\n', '',
                            'the cache-busting reload', "location.reload(true)")
@@ -107,7 +111,8 @@ def portal_html(source, sdk):
                         'body style')
     html = replace_once(html, '<title>Open World</title>', '<title>Open World City Sandbox</title>', 'the title')
     if sdk:
-        html = replace_once(html, '<script type="importmap">', f'<script src="{SDK_URL}"></script>\n<script type="importmap">', 'SDK script')
+        shapes = '<link rel="modulepreload" crossorigin href="./vendor/three/addons/utils/BufferGeometryUtils.js">\n'
+        html = replace_once(html, shapes, shapes + f'<script src="{SDK_URL}"></script>\n', 'the place of the SDK script')
         html = replace_once(html, '</body>', SDK_BRIDGE + '</body>', 'the end of body')
     # Nothing left that reaches our backend, the editor or another site.
     for banned in ['open-world.gg', '/api/', 'fetch(', 'cdn.jsdelivr.net', 'unpkg.com', 'window.open', 'ow-open-store', 'location.href=']:
