@@ -1,10 +1,10 @@
 title: Football field
-about: Two teams run after the ball. Walk into it to kick it. Your goals are counted at the top of the screen.
-picture: Players in red and blue crowd around a white ball on a green football field
+about: Blue plays against red, and you play along. Walk into the ball to kick it. The board counts the goals of both teams and yours.
+picture: A player in white runs to a white ball between players in blue and red on a green football field
 place: 11
 typed: add a football field with players
 typed: let me kick the ball into the goal and count my goals
-typed: add a second goal and let the players of both teams run after the ball
+typed: add a second goal. only the nearest two players of each team run after the ball, the others keep their places. count the goals of both teams
 
 <<<SEARCH
 <title>Open World</title>
@@ -40,23 +40,24 @@ const pitchCentre=new THREE.Mesh(new THREE.RingGeometry(8.5,8.7,32),pitchLineM);
 for(const gx of[-453.66,-446.34]){const post=cyl(.06,.06,2.44,0xffffff);post.position.set(gx,4.82,985);pitchGrp.add(post)}
 const pitchBar=box(7.32,.1,.1,0xffffff);pitchBar.position.set(-450,6.04,985);pitchGrp.add(pitchBar);
 const pitchNet=new THREE.Mesh(new THREE.PlaneGeometry(7.32,2.44),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.3,side:THREE.DoubleSide}));pitchNet.position.set(-450,4.82,987);pitchGrp.add(pitchNet);
-for(const gx of[-453.66,-446.34]){const post2=cyl(.06,.06,2.44,0xffffff);post2.position.set(gx,4.82,865);pitchGrp.add(post2)}
-const pitchBar2=box(7.32,.1,.1,0xffffff);pitchBar2.position.set(-450,6.04,865);pitchGrp.add(pitchBar2);
-const pitchNet2=new THREE.Mesh(new THREE.PlaneGeometry(7.32,2.44),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.3,side:THREE.DoubleSide}));pitchNet2.position.set(-450,4.82,863);pitchGrp.add(pitchNet2);
-const pitchPlayers=[];const mkPitchPlayer=shirt=>{const g=new THREE.Group();
+for(const gx of[-453.66,-446.34]){const sPost=cyl(.06,.06,2.44,0xffffff);sPost.position.set(gx,4.82,865);pitchGrp.add(sPost)}
+const sBar=box(7.32,.1,.1,0xffffff);sBar.position.set(-450,6.04,865);pitchGrp.add(sBar);
+const sNet=new THREE.Mesh(new THREE.PlaneGeometry(7.32,2.44),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.3,side:THREE.DoubleSide}));sNet.position.set(-450,4.82,863);pitchGrp.add(sNet);
+const pitchPlayers=[];
+const mkPitchPlayer=shirt=>{const g=new THREE.Group();
   const body=box(.5,.8,.3,shirt);body.position.y=1.19;g.add(body);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.15,6,5),new THREE.MeshStandardMaterial({color:0xddbb99}));head.position.y=1.74;g.add(head);
   for(const lx of[-.13,.13]){const leg=box(.18,.8,.18,0x222244);leg.position.set(lx,.4,0);g.add(leg)}
   return g};
-[[-20,872],[-10,872],[10,872],[20,872],[-20,890],[-10,890],[10,890],[20,890],[-20,944],[-10,944],[10,944],[20,944],[-20,962],[-10,962],[10,962],[20,962]].forEach(([dx,dz],i)=>{const pl=mkPitchPlayer(i<8?0x2255dd:0xdd2222);pl.position.set(-450+dx,3.6,dz);pitchGrp.add(pl);pitchPlayers.push({m:pl,team:i<8?0:1,ox:(Math.random()-.5)*3,oz:(Math.random()-.5)*2,spd:5+Math.random()*1.5,kt:0})});
+[[-20,872],[-10,872],[10,872],[20,872],[-20,890],[-10,890],[10,890],[20,890],[-20,944],[-10,944],[10,944],[20,944],[-20,962],[-10,962],[10,962],[20,962]].forEach(([dx,dz],i)=>{const pl=mkPitchPlayer(i<8?0x2255dd:0xdd2222);pl.position.set(-450+dx,3.6,dz);pitchGrp.add(pl);pitchPlayers.push({g:pl,team:i<8?0:1,hx:-450+dx,hz:dz,x:-450+dx,z:dz})});
 const pitchBall=new THREE.Mesh(new THREE.SphereGeometry(.4,10,8),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}));
 pitchBall.position.set(-444,4,884);pitchGrp.add(pitchBall);
 const pitchBallV=new THREE.Vector2();
-let pitchGoals=0,pitchGoalOn=false,pitchResetT=0,pitchLastKick='';
+let blueGoals=0,redGoals=0,pitchYou=0,pitchGoalOn=false,pitchGoalOnS=false,pitchResetT=0,pitchKickByPlayer=false;
 const goalEl=document.createElement('div');goalEl.id='goal-count';
 goalEl.style.cssText='position:fixed;top:12%;left:50%;transform:translateX(-50%);color:#fff;font-family:"Courier New",monospace;font-size:1.3em;font-weight:bold;background:rgba(0,0,0,0.6);padding:6px 16px;border-radius:8px;pointer-events:none;z-index:6';
-goalEl.textContent='GOALS: 0';document.getElementById('hud').appendChild(goalEl);
-function showGoalCount(){goalEl.textContent='GOALS: '+pitchGoals;showTip('GOAL! '+pitchGoals+(pitchGoals===1?' goal':' goals')+' so far')}
+goalEl.textContent='BLUE 0 - 0 RED | YOU 0';document.getElementById('hud').appendChild(goalEl);
+function showGoalCount(team){goalEl.textContent='BLUE '+blueGoals+' - '+redGoals+' RED | YOU '+pitchYou;showTip('GOAL! '+team+' scores! BLUE '+blueGoals+' - '+redGoals+' RED')}
 scene.add(pitchGrp);
 // ══════════════ INPUT ══════════════
 >>>SEARCH
@@ -77,35 +78,37 @@ scene.add(pitchGrp);
   // ═══ PARTICLES ═══
 ===
 
-  // ═══ FOOTBALL PLAYERS (both teams run after the ball and kick it) ═══
-  for(const pp of pitchPlayers){
-    const pm=pp.m,bx2=pitchBall.position.x,bz2=pitchBall.position.z;
-    const ex=bx2+pp.ox-pm.position.x,ez=bz2+pp.oz-pm.position.z,ed=Math.sqrt(ex*ex+ez*ez);
-    if(ed>0.05){const st=Math.min(ed,pp.spd*dt);pm.position.x+=ex/ed*st;pm.position.z+=ez/ed*st;pm.rotation.y=Math.atan2(ex,ez)}
-    pm.position.x=clamp(pm.position.x,-477,-423);pm.position.z=clamp(pm.position.z,867,983);
-    pp.kt=Math.max(0,pp.kt-dt);
-    const kx=bx2-pm.position.x,kz=bz2-pm.position.z;
-    if(pp.kt<=0&&pitchResetT<=0&&kx*kx+kz*kz<1.2){
-      pp.kt=1.2;
-      const ax=-450+(Math.random()-.5)*6-bx2,az=(pp.team===0?985:865)-bz2,al=Math.sqrt(ax*ax+az*az)||1,ks=5+Math.random()*2;
-      pitchBallV.set(ax/al*ks,az/al*ks);pitchLastKick=pp.team===0?'blue':'red'}}
   // ═══ FOOTBALL (kick it by walking into it) ═══
   {const bx=pitchBall.position.x,bz=pitchBall.position.z,ddx=bx-P.x,ddz=bz-P.z,dd=Math.sqrt(ddx*ddx+ddz*ddz);
     if(dd<0.9&&onGround&&mode==='walk'&&!isFlying&&!currentVeh){
-      const hs=Math.max(hVel.length()*1.2,3.5);pitchLastKick='you';
-      if(dd>0.001)pitchBallV.set(ddx/dd*hs,ddz/dd*hs);else pitchBallV.set(-Math.sin(yaw)*hs,-Math.cos(yaw)*hs)}
+      const hs=Math.max(hVel.length()*1.2,3.5);
+      if(dd>0.001)pitchBallV.set(ddx/dd*hs,ddz/dd*hs);else pitchBallV.set(-Math.sin(yaw)*hs,-Math.cos(yaw)*hs);pitchKickByPlayer=true}
+    // Team players: the two nearest the ball in each team run after it, the others hold their places
+    const runners=[];
+    for(let tm=0;tm<2;tm++){
+      const mates=pitchPlayers.filter(q=>q.team===tm).sort((a,b)=>Math.hypot(a.x-bx,a.z-bz)-Math.hypot(b.x-bx,b.z-bz)).slice(0,2);
+      for(const q of pitchPlayers){if(q.team!==tm)continue;
+        const run=mates.includes(q);if(run)runners.push(q);
+        const tx=run?bx:q.hx,tz=run?bz:q.hz,ex=tx-q.x,ez=tz-q.z,ed=Math.hypot(ex,ez);
+        if(ed>0.05){const st=Math.min(ed,6*dt);q.x+=ex/ed*st;q.z+=ez/ed*st;q.g.rotation.y=Math.atan2(ex,ez)}}}
+    for(let a=0;a<runners.length;a++)for(let b=a+1;b<runners.length;b++){
+      const p=runners[a],r=runners[b],sx=r.x-p.x,sz=r.z-p.z,sd=Math.hypot(sx,sz);
+      if(sd>0.001&&sd<2){const push=(2-sd)/2;p.x-=sx/sd*push;p.z-=sz/sd*push;r.x+=sx/sd*push;r.z+=sz/sd*push}}
+    for(const q of runners){const kx=bx-q.x,kz=bz-q.z,kd=Math.hypot(kx,kz);
+      if(kd<0.9&&kd>0.001&&pitchBallV.length()<4.5){pitchBallV.set(kx/kd*4.5,kz/kd*4.5);pitchKickByPlayer=false}}
+    for(const q of pitchPlayers)q.g.position.set(q.x,3.6,q.z);
     pitchBallV.multiplyScalar(Math.pow(0.985,dt*60));
     let nbx=bx+pitchBallV.x*dt,nbz=bz+pitchBallV.y*dt;
     if(nbx<-477||nbx>-423){pitchBallV.x*=-0.6;nbx=clamp(nbx,-477,-423)}
     const inMouth=nbx>-453.66&&nbx<-446.34;
     if((nbz<868||nbz>982)&&!inMouth){pitchBallV.y*=-0.6;nbz=clamp(nbz,868,982)}
-    if(nbz<863.6){pitchBallV.y*=-0.6;nbz=863.6}
     if(nbz>986.4){pitchBallV.y*=-0.6;nbz=986.4}
-    if(nbz>875&&nbz<975)pitchGoalOn=false;
-    if(inMouth&&(nbz>985||nbz<865)&&!pitchGoalOn){pitchGoalOn=true;pitchResetT=3;
-      if(pitchLastKick==='you'){pitchGoals++;showGoalCount()}
-      else showTip(pitchLastKick==='blue'?'Blue team scores!':pitchLastKick==='red'?'Red team scores!':'Goal!')}
-    if(pitchResetT>0){pitchResetT-=dt;if(pitchResetT<=0){pitchResetT=0;pitchBallV.set(0,0);nbx=-444;nbz=884}}
+    if(nbz<863.6){pitchBallV.y*=-0.6;nbz=863.6}
+    if(nbz<975)pitchGoalOn=false;
+    if(nbz>870)pitchGoalOnS=false;
+    if(nbz>985&&inMouth&&!pitchGoalOn){pitchGoalOn=true;blueGoals++;if(pitchKickByPlayer)pitchYou++;pitchResetT=3;showGoalCount('BLUE')}
+    if(nbz<865&&inMouth&&!pitchGoalOnS){pitchGoalOnS=true;redGoals++;if(pitchKickByPlayer)pitchYou++;pitchResetT=3;showGoalCount('RED')}
+    if(pitchResetT>0){pitchResetT-=dt;if(pitchResetT<=0){pitchResetT=0;pitchBallV.set(0,0);nbx=-450;nbz=925;pitchGoalOn=false;pitchGoalOnS=false;for(const q of pitchPlayers){q.x=q.hx;q.z=q.hz}}}
     pitchBall.position.set(nbx,4,nbz);
     pitchBall.rotation.x+=pitchBallV.y*dt*2.5;pitchBall.rotation.z-=pitchBallV.x*dt*2.5}
   // ═══ PARTICLES ═══

@@ -1,5 +1,5 @@
 title: Ride the dragon
-about: A green dragon waits on the meadow. Climb on, fly over the city, breathe fire, and count the glowing rings you fly through.
+about: A green dragon waits beside you. Climb on, fly over the city, breathe fire, and count the glowing rings you fly through.
 picture: A green dragon flies low over the roofs of a city and breathes a wide cone of fire
 place: 1
 typed: let me ride a big green dragon that flies over the city and breathes fire when i click
