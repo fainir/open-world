@@ -56,3 +56,16 @@ Checks: the three new tests fail with the old reader and pass with the new one. 
 After the release (`9cf358e`), one real click on "Add a dragon" on the live site as a new visitor, 19:41 UTC: the new version opened 15 seconds later without edit marks and without errors. The dragon can be seen from the first second, still small against the slope, and from second 2 it flies ahead of the player on the left ([picture at second 4](first-edit-dragon.jpg)).
 
 Leave our own four edits of that day (19:05, 19:13, 19:21 and 19:41 UTC) out of the weekly read. The one of 19:13 is the dragon in the README's film.
+
+## December 27, 2026: a pasted game design got "Request failed"
+
+People paste whole game designs into the edit box. A text over 8,000 characters was refused by the server and the page only said "Request failed", so nobody could know that the length was the reason.
+
+What changed:
+
+- The page counts while the text is still in the box. Over the limit it says how long the text is, how much one edit can read and what to do, and sends nothing ([375](first-edit/too-long-375.png), [1440](first-edit/too-long-1440.png)).
+- One edit reads up to 16,000 characters. That is no more text than before: every wish used to be sent to Claude twice, once as history and once with the game, and now goes out once.
+- The 768 KiB limit of a request stays. On today's game it leaves 19,057 bytes for a first wish. A changed world leaves less, so earlier messages drop out first, the oldest before the others. When the wish itself still does not fit, the answer says about how many characters to cut, and no try is used up.
+- The conversation Claude gets always starts with the visitor's own words. From the fourth edit in one chat on it used to start with an answer.
+
+Checks: six of the new tests fail with the old code. One of them sends the longest wish beside the real `index.html`, so it fails when the game has grown too large for it. `qa/check-first-edit.mjs` passes at 320, 375 and 1440 px.

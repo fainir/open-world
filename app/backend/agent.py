@@ -348,11 +348,16 @@ def run_agent(
         return {"error": "This game is too large to edit safely.", "not_dispatched": True}
     game_code_for_prompt = game_code if included_provider else _minify_game_code(game_code)
 
-    # Build conversation history from session (limit to last 6 messages to save tokens)
+    # Build conversation history from session (limit to last 6 messages to save tokens).
+    # The wish itself is already saved in the session and goes out below with the game,
+    # so leave it out here: a long one would be sent twice.
     history = []
-    recent_messages = [m for m in session.messages if m.role in ("user", "assistant")][
-        -6:
-    ]
+    recent_messages = [m for m in session.messages if m.role in ("user", "assistant")]
+    if recent_messages and recent_messages[-1].role == "user" and recent_messages[-1].content == user_message:
+        recent_messages = recent_messages[:-1]
+    recent_messages = recent_messages[-6:]
+    while recent_messages and recent_messages[0].role != "user":
+        recent_messages = recent_messages[1:]
     for msg in recent_messages:
         content = msg.content
         if msg.role == "assistant" and len(content) > 2000:

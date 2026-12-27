@@ -26,9 +26,9 @@ GATEWAY = 'https://betterloopai.com/api/claude/v1/complete'
 
 
 class IncludedError(Exception):
-    def __init__(self, code, message, *, dispatched=None, status=503):
+    def __init__(self, code, message, *, dispatched=None, status=503, excess=0):
         super().__init__(message)
-        self.code, self.dispatched, self.status = code, dispatched, status
+        self.code, self.dispatched, self.status, self.excess = code, dispatched, status, excess
 
 
 def ready():
@@ -106,19 +106,24 @@ def generate(system, messages, *, request_id, actor, network):
         m.get('role') not in ('user', 'assistant') or not isinstance(m.get('content'), str) for m in messages
     ) or messages[-1]['role'] != 'user':
         raise IncludedError('invalid_context', 'This creation cannot use the text-only included beta.', dispatched=False, status=400)
-    size = len(system.encode()) + sum(len(m['content'].encode()) for m in messages)
-    if size > MAX_CONTEXT_BYTES:
-        raise IncludedError('context_limit', 'This game is too large for the included beta. Use your own key for a heavier edit.', dispatched=False, status=413)
+    def envelope():
+        payload = {'version': 1, 'app': 'openworld', 'feature': 'generate', 'request_id': request_id,
+            'actor': actor, 'actor_ip': network, 'input': {'system': system, 'messages': messages}}
+        return json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode()
+    # Bound the complete wire representation: quotes, newlines and history can make a
+    # decoded context exceed the signed profile's byte allowance. Earlier messages are
+    # only background: when a grown world leaves no room for them, the oldest go first.
+    body = envelope()
+    while len(body) > MAX_CONTEXT_BYTES and len(messages) > 1:
+        messages = messages[1:]
+        while messages[0]['role'] != 'user':messages = messages[1:]
+        body = envelope()
+    if len(body) > MAX_CONTEXT_BYTES:
+        raise IncludedError('context_limit', 'This game is too large for the included beta. Use your own key for a heavier edit.',
+            dispatched=False, status=413, excess=len(body) - MAX_CONTEXT_BYTES)
     if not ready():
         raise IncludedError('unavailable', 'Included Claude creation is temporarily unavailable. Play stays free; your own key is optional.', dispatched=False)
     from app.backend.portfolio_signing import sign
-    payload = {'version': 1, 'app': 'openworld', 'feature': 'generate', 'request_id': request_id,
-        'actor': actor, 'actor_ip': network, 'input': {'system': system, 'messages': messages}}
-    body = json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode()
-    # Bound the complete wire representation too: quotes, newlines and history
-    # can make a decoded context exceed the signed profile's byte allowance.
-    if len(body) > MAX_CONTEXT_BYTES:
-        raise IncludedError('context_limit', 'This game and conversation are too large for the included beta. Use your own key for a heavier edit.', dispatched=False, status=413)
     timestamp = int(time.time())
     request = Request(GATEWAY, data=body, method='POST', headers={
         'Content-Type': 'application/json', 'X-Portfolio-Timestamp': str(timestamp),

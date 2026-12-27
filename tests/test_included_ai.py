@@ -1,12 +1,12 @@
 """Synthetic local beta acceptance. No live gateway/model/account request."""
-import asyncio,base64,hashlib,json,os,secrets,subprocess,unittest,uuid
+import asyncio,base64,hashlib,json,os,re,secrets,subprocess,unittest,uuid
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 import test_security
 import httpx
 from app.backend.database import init_db,SessionLocal
-from app.backend.models import IncludedCreation,ChatSession,GameVersion,User
+from app.backend.models import ChatMessage,IncludedCreation,ChatSession,GameVersion,User
 from app.backend.auth import create_access_token
 from app.backend.main import app
 from app.backend import included_ai as beta
@@ -188,6 +188,67 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
         self.db.expire_all()
         self.assertEqual(self.db.query(GameVersion).filter_by(session_id=self.payload['session_id']).count(), version_count)
 
+    async def test_a_long_design_is_sent_once_and_stays_known_in_the_next_edit(self):
+        design = ('Rule one of my game. ' * 750).strip()  # 15,749 characters: people paste whole game designs
+        with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate', return_value=self.answer()) as provider:
+            first = await self.post({**self.payload, 'message': design})
+            self.assertEqual(first.status_code, 200, first.text)
+            sent = provider.call_args.args[1]
+            self.assertEqual([m['role'] for m in sent], ['user'])
+            self.assertEqual(sent[0]['content'].count(design), 1)
+            provider.return_value = SimpleNamespace(stop_reason='end_turn', content=[SimpleNamespace(type='text',
+                text='<<<SEARCH\nNEW_BETA_MARKER\n===\nNEXT_BETA_MARKER\n>>>SEARCH')])
+            second = await self.post({**self.payload, 'message': 'Now build rule two', 'request_id': str(uuid.uuid4()),
+                                      'current_version_id': first.json()['version_id']})
+            self.assertEqual(second.status_code, 200, second.text)
+        sent = provider.call_args.args[1]
+        self.assertEqual([m['role'] for m in sent], ['user', 'assistant', 'user'])
+        self.assertEqual(sent[0]['content'], design)
+        self.assertEqual(sum(m['content'].count('Now build rule two') for m in sent), 1)
+
+    async def test_a_later_edit_still_opens_with_the_visitors_own_words(self):
+        for number in range(4):
+            self.db.add(ChatMessage(session_id=self.payload['session_id'], role='user', content=f'Wish {number}'))
+            self.db.commit()
+            self.db.add(ChatMessage(session_id=self.payload['session_id'], role='assistant', content=f'Done {number}'))
+            self.db.commit()
+        with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate', return_value=self.answer()) as provider:
+            result = await self.post()
+        self.assertEqual(result.status_code, 200, result.text)
+        sent = provider.call_args.args[1]
+        self.assertEqual([m['content'] for m in sent[:-1]], ['Wish 1', 'Done 1', 'Wish 2', 'Done 2', 'Wish 3', 'Done 3'])
+
+    async def test_a_wish_over_the_limit_costs_nothing(self):
+        with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate') as provider:
+            result = await self.post({**self.payload, 'message': 'x' * 16001})
+            self.assertEqual(result.status_code, 422)
+            provider.assert_not_called()
+            allowance = await self.client.get('/api/creation-allowance', headers=self.headers)
+        self.assertEqual(allowance.json()['remaining'], 2)
+
+    async def test_a_wish_too_long_for_a_grown_world_says_how_much_to_cut(self):
+        previous = self.db.get(GameVersion, self.payload['current_version_id'])
+        world = Path(os.environ['VERSIONS_DIR'], previous.file_path)
+        async def answer(room, wish):
+            world.write_text('OLD_BETA_MARKER' + 'x' * (beta.MAX_CONTEXT_BYTES - 17000 - room))
+            with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'build_opener') as opener:
+                result = await self.post({**self.payload, 'message': wish, 'request_id': str(uuid.uuid4())})
+                allowance = await self.client.get('/api/creation-allowance', headers=self.headers)
+                opener.assert_not_called()
+            self.assertEqual((result.status_code, result.json()['code'], result.json()['dispatched']), (413, 'context_limit', False))
+            self.assertEqual(allowance.json()['remaining'], 2)
+            return result.json()['detail']
+        self.assertIn('This game is too large', await answer(-3000, 'Add a small blue building'))
+        text = await answer(4000, 'A rule. ' * 1000)
+        cut = int(re.search(r'about ([\d,]+) characters too long', text)[1].replace(',', ''))
+        self.assertIn('This did not use up a try.', text)
+        with patch.object(beta, 'ready', return_value=True), patch('app.backend.portfolio_signing.sign', return_value='signed'), patch.object(beta, 'build_opener') as opener:
+            opener.return_value.open.side_effect = OSError('no network in tests')
+            shorter = ('A rule. ' * 1000)[:8000 - cut]
+            result = await self.post({**self.payload, 'message': shorter, 'request_id': str(uuid.uuid4())})
+            opener.return_value.open.assert_called_once()  # cut by that much, it goes out
+        self.assertEqual(result.json()['code'], 'outcome_unknown')
+
     async def test_pre_dispatch_refusal_does_not_consume(self):
         with patch.object(beta,'ready',return_value=True),patch.object(beta,'generate',side_effect=beta.IncludedError('budget','Shared beta budget unavailable',dispatched=False)) as provider:
             response=await self.post();self.assertEqual(response.status_code,503);self.assertEqual(response.json()['included_remaining'],2)
@@ -303,6 +364,37 @@ class GatewayTransport(unittest.TestCase):
         self.assertEqual(set(body),{'version','app','feature','request_id','actor','actor_ip','input'});self.assertEqual(body['input']['messages'][0]['content'],'Synthetic request');self.assertNotIn('model',body);self.assertEqual(result.content[0].text,'Synthetic text')
         self.assertIsNone(opener.call_args.args[0].redirect_request(None,None,None,None,None,None))
         self.assertTrue(request.get_header('X-portfolio-signature'));self.assertTrue(request.get_header('X-portfolio-timestamp'))
+    def wire(self, system, messages):
+        """The messages that would leave for the gateway. No network."""
+        with (patch.object(beta, 'ready', return_value=True), patch('app.backend.portfolio_signing.sign', return_value='signed'),
+              patch.object(beta, 'build_opener') as opener):
+            opener.return_value.open.side_effect = OSError('no network in tests')
+            with self.assertRaises(beta.IncludedError) as error:
+                beta.generate(system, messages, request_id=str(uuid.uuid4()), actor='a' * 64, network='b' * 64)
+        self.assertEqual(error.exception.code, 'outcome_unknown', str(error.exception))
+        body = opener.return_value.open.call_args.args[0].data
+        self.assertLessEqual(len(body), beta.MAX_CONTEXT_BYTES)
+        return json.loads(body)['input']['messages']
+
+    def test_the_longest_wish_the_page_allows_fits_beside_todays_game(self):
+        from app.backend.agent import run_agent
+        wish = ('- A rule of my game: \u201cbig\u201d waves.\n' * 500)[:16000]
+        seen = {}
+        def provider(system, messages):
+            seen['sent'] = self.wire(system, messages)
+            raise beta.IncludedError('stop', 'stop')
+        with self.assertRaises(beta.IncludedError):
+            run_agent('', wish, SimpleNamespace(messages=[SimpleNamespace(role='user', content=wish)]), None,
+                      str(Path(__file__).parents[1] / 'index.html'), included_provider=provider)
+        self.assertEqual([m['content'].count(wish) for m in seen['sent']], [1])
+
+    def test_the_oldest_messages_go_first_when_a_grown_world_leaves_no_room(self):
+        talk = [{'role': role, 'content': role[0] * 9000} for role in ('user', 'assistant', 'user', 'assistant')]
+        for spare, kept in ((40000, 4), (20000, 2), (9500, 0)):
+            with self.subTest(spare=spare):
+                now = {'role': 'user', 'content': 'x' * (beta.MAX_CONTEXT_BYTES - spare)}
+                self.assertEqual(self.wire('Synthetic system', talk + [now]), talk[4 - kept:] + [now])
+
     def test_terminal_gateway_failure_requires_matching_dispatched_proof(self):
         from io import BytesIO
         from urllib.error import HTTPError

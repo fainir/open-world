@@ -8,7 +8,8 @@ from test_security import _Document
 import httpx
 from app.backend.database import init_db,SessionLocal
 from app.backend.models import IncludedCreation,ChatSession,GameVersion
-from app.backend.main import app
+from app.backend.main import app,ChatRequest
+from pydantic import ValidationError
 from app.backend import included_ai as beta
 from app.backend.request_limits import _buckets
 
@@ -45,7 +46,7 @@ class IdeasCard(unittest.IsolatedAsyncioTestCase):
         html=(await self.client.get('/')).text
         ideas=re.findall(r"\{label:'([^']+)',prompt:'([^']+)'\}",html)
         self.assertEqual([json.loads('"'+label+'"').split(' ',1)[1] for label,_ in ideas],['Make it snow','Turn the sky purple','Add a dragon'])
-        for _,prompt in ideas:self.assertTrue(0<len(prompt)<=8000)
+        for _,prompt in ideas:self.assertTrue(0<len(prompt)<=2000)
         for text in ["' free AI edits left'","'1 free AI edit left'",'No free AI edits left right now','Each try counts, even if it fails, and comes back 24 hours after you use it.',
                      'Write your own','Claude is editing your game','Your version is ready','Share your version','Only you can see it.','That edit did not finish']:
             self.assertIn(text,html)
@@ -53,6 +54,15 @@ class IdeasCard(unittest.IsolatedAsyncioTestCase):
         self.assertIn("input.value=idea.prompt;editSource='idea';sendMessage();",html)
         self.assertIn("fetch(source==='idea'?'/api/chat/idea':'/api/chat'",html)
         self.assertIn('writeStore(sessionStorage,SHARE_PROMPT,data.version_id)',html)
+
+    async def test_the_page_and_the_server_agree_on_how_long_a_wish_may_be(self):
+        html=(await self.client.get('/')).text
+        limit=int(re.search(r'const MAX_WISH=(\d+)',html)[1])
+        self.assertEqual(len(ChatRequest(message='x'*limit).message),limit)
+        with self.assertRaises(ValidationError):ChatRequest(message='x'*(limit+1))
+        # The page checks before it sends, says so where the text is, and keeps the text.
+        self.assertIn('<p id="ow-length-note" role="status"></p>',html)
+        self.assertLess(html.index('if(wishTooLong()){input.focus();return}'),html.index("addMsg('user',message"))
 
     async def test_new_card_copy_has_no_en_or_em_dashes(self):
         text=card_text((await self.client.get('/')).text)
