@@ -11,6 +11,11 @@ typed: let the enemy planes trail black smoke and explode when i shoot them down
 <title>Fighter jets</title>
 >>>SEARCH
 <<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
 <h1>FIGHTER JETS</h1>
@@ -197,7 +202,7 @@ function updateFighterMission(dt){
           // ─── Hitscan damage to sharks (alive + dead) ───
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Walk to the jet and tap ENTER to fly. SHOOT the enemy planes!':'Walk to the jet and press E to fly. Click to shoot the enemy planes!')},1500);
 >>>SEARCH

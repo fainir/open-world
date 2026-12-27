@@ -12,6 +12,11 @@ typed: nothing happens when i shoot the ship. let me sink it, give it a health b
 <title>Pirate ship</title>
 >>>SEARCH
 <<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
 <h1>PIRATE SHIP</h1>
@@ -192,7 +197,7 @@ _chestPlace(_chestSets[0]);_chestHudUpdate();
 // ══════════════ LOOP ══════════════
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Pirate ship on the beach! Tap SHOOT to fire':'Pirate ship on the beach! Click to shoot, B=weapons, V=vehicles')},1500);
 >>>SEARCH

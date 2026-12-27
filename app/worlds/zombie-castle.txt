@@ -11,6 +11,11 @@ typed: add a castle
 <title>Zombie castle</title>
 >>>SEARCH
 <<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
 <h1>ZOMBIE CASTLE</h1>
@@ -171,7 +176,7 @@ function updateZombies(dt){
 // ══════════════ TARGETS (destructible crates/barrels) ══════════════
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Zombies at night! Tap SHOOT to fire':'Zombies at night! Click to shoot, B=weapons, V=vehicles')},1500);
 >>>SEARCH

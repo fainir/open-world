@@ -11,6 +11,11 @@ typed: count every hoop i jump through and give me points
 <title>Stunt park</title>
 >>>SEARCH
 <<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
 <h1>STUNT PARK</h1>
@@ -76,7 +81,7 @@ spawnV('motorcycle',-447,868,Math.PI*1.5);
   if(festivalData){
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Stunt park! Tap ENTER on the bike and ride through the fire':'Stunt park! Press E on the bike and ride up the ramps through the fire')},1500);
 >>>SEARCH

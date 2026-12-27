@@ -11,6 +11,11 @@ typed: put glowing rings in the sky that i can fly through and count them
 <title>Ride the dragon</title>
 >>>SEARCH
 <<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
 <h1>RIDE THE DRAGON</h1>
@@ -166,7 +171,7 @@ spawnV('dragon',-442,886,0,getH(-442,886)+6);
   hoverboard:'\u{1F6F9}',canoe:'\u{1F6F6}',snowmobile:'\u{2744}',dragon:'\u{1F409}'};
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Walk to the green dragon and tap ENTER to ride it! Hold FIRE to breathe fire':'Walk to the green dragon and press E to ride it! Hold click to breathe fire')},1500);
 >>>SEARCH

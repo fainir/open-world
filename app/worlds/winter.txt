@@ -1,6 +1,6 @@
 title: Snow day
 about: Snow lies on the ground and falls from the sky. Three snowmen throw snowballs at you, and you throw back.
-picture: Snowmen with black hats throw snowballs at a player in a white, snowy landscape
+picture: Snowmen with black hats around a player in a white, snowy landscape
 place: 12
 typed: make it winter with snow on the ground and snowflakes in the air
 typed: add snowmen that throw snowballs at me and let me throw back
@@ -11,15 +11,26 @@ typed: add snowmen that throw snowballs at me and let me throw back
 <title>Snow day</title>
 >>>SEARCH
 <<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
 <h1>SNOW DAY</h1>
 >>>SEARCH
 <<<SEARCH
-<div id="btn-wpn-m" class="mc-btn"><span class="mc-ico">🔫</span>WEAPON</div>
+<span class="ctrl-key"><kbd>C</kbd><span class="ci">👤</span><span class="cl">Style</span></span>
 ===
-<div id="btn-wpn-m" class="mc-btn"><span class="mc-ico">🔫</span>WEAPON</div>
-<div id="btn-snow-m" class="mc-btn"><span class="mc-ico">❄️</span>THROW</div>
+<span class="ctrl-key"><kbd>C</kbd><span class="ci">👤</span><span class="cl">Style</span></span>
+<span class="ctrl-key"><kbd>Q</kbd><span class="ci">❄️</span><span class="cl">Snowball</span></span>
+>>>SEARCH
+<<<SEARCH
+<div id="btn-char-m" class="mc-btn"><span class="mc-ico">👤</span>STYLE</div>
+===
+<div id="btn-char-m" class="mc-btn"><span class="mc-ico">👤</span>STYLE</div>
+<div id="btn-snow-m" class="mc-btn" style="background:rgba(20,100,120,.7)"><span class="mc-ico">❄️</span>SNOWBALL</div>
 >>>SEARCH
 <<<SEARCH
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xb0d4ee,0.00020);
@@ -56,7 +67,7 @@ grassM.color.set(0xf4f8ff);
   const ff=fwd();
   V.set(ff.x*60,8,ff.z*60);
 ===
-  // Start on the meadow on foot, with the snowmen in front
+  // Start on the meadow, on foot, beside the snowmen
   P.set(-450,getH(-450,862)+1,862);
   yaw=Math.PI; pitch=-0.1;
   isFlying=false;mode='walk';
@@ -66,12 +77,128 @@ grassM.color.set(0xf4f8ff);
   dt=Math.min(dt,.05);
 ===
   dt=Math.min(dt,.05);
-  snowmanUpdate(dt);
+  updateSnowmen(dt);
 >>>SEARCH
 <<<SEARCH
 // ══════════════ LOOP ══════════════
 ===
 // ══════════════ LOOP ══════════════
+// ══════════════ SNOWMEN (throw snowballs, take hits, fall) ══════════════
+const _smWhite=new THREE.MeshStandardMaterial({color:0xf4faff,roughness:.6});
+const _smCarrot=new THREE.MeshStandardMaterial({color:0xff7a1a,roughness:.6});
+const _smCoal=new THREE.MeshStandardMaterial({color:0x111111,roughness:.5});
+const _smHat=new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.6});
+const _smBallG=new THREE.SphereGeometry(.18,6,5);
+const _smBallM=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5});
+const _smMyBallM=new THREE.MeshStandardMaterial({color:0x9fd8ff,roughness:.5});
+const _smBodyG=new THREE.SphereGeometry(.5,8,6),_smMidG=new THREE.SphereGeometry(.38,8,6),_smHeadG=new THREE.SphereGeometry(.28,8,6);
+const _smNoseG=new THREE.ConeGeometry(.05,.25,5),_smEyeG=new THREE.SphereGeometry(.04,4,3);
+const _smBrimG=new THREE.CylinderGeometry(.36,.36,.05,8),_smTopG=new THREE.CylinderGeometry(.26,.26,.34,8);
+const _smAdd=(grp,g,m,x,y,z,rx)=>{const p=new THREE.Mesh(g,m);p.position.set(x,y,z);if(rx)p.rotation.x=rx;grp.add(p)};
+const _smMen=[];
+for(const[sx,sz] of[[-440,872],[-462,884],[-433,890]]){
+  const grp=new THREE.Group();
+  _smAdd(grp,_smBodyG,_smWhite,0,.5,0);_smAdd(grp,_smMidG,_smWhite,0,1.2,0);_smAdd(grp,_smHeadG,_smWhite,0,1.8,0);
+  _smAdd(grp,_smNoseG,_smCarrot,0,1.8,-.34,-Math.PI/2);
+  _smAdd(grp,_smEyeG,_smCoal,-.1,1.86,-.25);_smAdd(grp,_smEyeG,_smCoal,.1,1.86,-.25);
+  _smAdd(grp,_smBrimG,_smHat,0,2.1,0);_smAdd(grp,_smTopG,_smHat,0,2.27,0);
+  const gy=getH(sx,sz);grp.position.set(sx,gy,sz);scene.add(grp);
+  _smMen.push({grp,x0:sx,z0:sz,gy,hp:2,down:false,cd:1.5+Math.random()*1.5});
+}
+const _smBalls=[];
+for(let i=0;i<60;i++){const m=new THREE.Mesh(_smBallG,_smBallM);m.visible=false;scene.add(m);_smBalls.push({m,v:new THREE.Vector3(),life:0,mine:false})}
+let _smBallI=0;
+function _smFire(pos,vel,mine){
+  for(let i=0;i<_smBalls.length;i++){const b=_smBalls[(_smBallI+i)%_smBalls.length];
+    if(b.life<=0){_smBallI=(_smBallI+i+1)%_smBalls.length;b.m.material=mine?_smMyBallM:_smBallM;b.m.position.copy(pos);b.v.copy(vel);b.life=mine?1.5:4;b.mine=mine;b.m.visible=true;return}}
+}
+const _smHeartEl=document.createElement('div');
+_smHeartEl.style.cssText='position:fixed;top:14px;left:14px;font-size:24px;color:#f35;z-index:8;display:none;pointer-events:none';
+document.body.appendChild(_smHeartEl);
+const _smBigEl=document.createElement('div');
+_smBigEl.style.cssText='position:fixed;top:32%;left:5%;width:90%;text-align:center;font-size:34px;color:#fff;font-family:"Courier New",monospace;text-shadow:0 0 10px #000;z-index:8;pointer-events:none;opacity:0';
+document.body.appendChild(_smBigEl);
+let _smHearts=5,_smCool=0,_smAge=0,_smOver=0,_smRespawn=0,_smThrowCd=0,_smShotCd=0,_smThrowReq=false,_smHudS='';
+function _smHud(){const s='\u2665'.repeat(_smHearts)+'\u2661'.repeat(5-_smHearts);if(s!==_smHudS){_smHudS=s;_smHeartEl.textContent=s}}
+function _smHurt(){
+  if(_smAge<4||_smCool>0||_smOver>0)return;
+  _smHearts--;_smCool=2;window._shakeIntensity=Math.max(window._shakeIntensity||0,.2);
+  const fl=document.getElementById('fight-flash');fl.style.background='rgba(255,30,30,.45)';fl.style.opacity='1';
+  setTimeout(()=>{fl.style.opacity='0'},200);
+  if(_smHearts<=0){_smOver=3;_smBigEl.textContent='SNOWED UNDER! STARTING AGAIN...';_smBigEl.style.opacity='1'}
+  _smHud();
+}
+function _smReset(){
+  if(currentVeh)dismountVehicle();
+  _smHearts=5;_smCool=0;_smAge=0;_smOver=0;_smRespawn=0;_smBigEl.style.opacity='0';
+  for(const s of _smMen){s.down=false;s.hp=2;s.cd=1.5+Math.random()*1.5;s.grp.rotation.z=0;s.grp.position.set(s.x0,s.gy,s.z0)}
+  for(const b of _smBalls){b.life=0;b.m.visible=false}
+  P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;pitch=-0.1;isFlying=false;mode='walk';V.set(0,0,0);
+  _smHud();
+}
+function updateSnowmen(dt){
+  _smHeartEl.style.display=locked?'block':'none';
+  if(zoneManager.activeZone){_smThrowReq=false;return}
+  _smAge+=dt;_smCool=Math.max(0,_smCool-dt);_smThrowCd=Math.max(0,_smThrowCd-dt);_smShotCd=Math.max(0,_smShotCd-dt);
+  if(_smOver>0){_smOver-=dt;if(_smOver<=0)_smReset();return}
+  // all snowmen down: they stand up again after 5 seconds
+  if(_smMen.every(s=>s.down)){
+    if(_smRespawn<=0){_smRespawn=5;showTip('All snowmen down! They stand up again in 5 seconds')}
+    _smRespawn-=dt;
+    if(_smRespawn<=0){for(const s of _smMen){s.down=false;s.hp=2;s.grp.rotation.z=0}}
+  }
+  for(const s of _smMen){
+    const g=s.grp;
+    if(Math.hypot(P.x-g.position.x,P.z-g.position.z)>100){const f=fwd(),nx=P.x+f.x*60,nz=P.z+f.z*60;g.position.set(nx,getH(nx,nz),nz)}
+    g.visible=Math.hypot(P.x-g.position.x,P.z-g.position.z)<400;
+    if(s.down||!g.visible)continue;
+    const dx=P.x-g.position.x,dz=P.z-g.position.z,dP=Math.hypot(dx,dz);
+    g.rotation.y=Math.atan2(-dx,-dz);
+    s.cd-=dt;
+    if(s.cd<=0&&dP<60){
+      s.cd=1.8+Math.random()*1.2;
+      const from=new THREE.Vector3(g.position.x,g.position.y+1.9,g.position.z);
+      const to=new THREE.Vector3(P.x+(Math.random()-.5)*1.2,P.y+1.2,P.z+(Math.random()-.5)*1.2);
+      const dir=to.sub(from).normalize();
+      _smFire(from.addScaledVector(dir,.6),dir.multiplyScalar(18),false);
+    }
+  }
+  // shots from the player's gun hit a snowman's whole body
+  if((keys['mouse0']||shooting)&&_smShotCd<=0){
+    _smShotCd=.25;
+    const o=new THREE.Vector3(P.x,P.y+1.5,P.z),d=flyFwd().normalize();
+    let best=null,bt=180;
+    for(const s of _smMen){if(s.down||!s.grp.visible)continue;
+      const c=new THREE.Vector3(s.grp.position.x,s.grp.position.y+1.1,s.grp.position.z);
+      const t=c.clone().sub(o).dot(d);
+      if(t<0||t>bt)continue;
+      if(c.distanceToSquared(o.clone().addScaledVector(d,t))<1){bt=t;best=s}}
+    if(best){best.hp--;if(best.hp<=0){best.down=true;best.grp.rotation.z=-Math.PI/2}}
+  }
+  // the player throws a snowball level along the way they walk
+  if(_smThrowReq){_smThrowReq=false;
+    if(_smThrowCd<=0&&!_smOver&&!currentVeh&&!isFlying){_smThrowCd=.5;
+      const f=fwd();
+      _smFire(new THREE.Vector3(P.x+f.x*.6,P.y+1.2,P.z+f.z*.6),new THREE.Vector3(f.x*60,0,f.z*60),true)}}
+  for(const b of _smBalls){if(b.life<=0)continue;
+    b.life-=dt;
+    if(b.mine)b.v.y-=4*dt;
+    const p=b.m.position;p.addScaledVector(b.v,dt);
+    if(b.mine){
+      for(const s of _smMen){if(s.down||!s.grp.visible)continue;
+        const dx=p.x-s.grp.position.x,dz=p.z-s.grp.position.z;
+        if(dx*dx+dz*dz<1.2&&Math.abs(p.y-s.grp.position.y-1.1)<1.2){
+          s.hp--;if(s.hp<=0){s.down=true;s.grp.rotation.z=-Math.PI/2}
+          b.life=0;break}}
+    }else{
+      const dx=p.x-P.x,dz=p.z-P.z;
+      if(dx*dx+dz*dz<.5&&p.y-P.y>-.2&&p.y-P.y<2.1){b.life=0;_smHurt()}
+    }
+    if(p.y<getH(p.x,p.z)||b.life<=0){b.life=0;b.m.visible=false}
+  }
+}
+document.addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat)_smThrowReq=true});
+document.getElementById('btn-snow-m').addEventListener('touchstart',e=>{e.preventDefault();_smThrowReq=true},{passive:false});
 // Winter snow: flakes fall all around the player
 const _SNOW_N=500,_snowPos=new Float32Array(_SNOW_N*3),_snowSpd=new Float32Array(_SNOW_N);
 for(let i=0;i<_SNOW_N;i++){_snowPos[i*3]=(Math.random()-.5)*90;_snowPos[i*3+1]=(Math.random()-.5)*50;_snowPos[i*3+2]=(Math.random()-.5)*90;_snowSpd[i]=2+Math.random()*2.5}
@@ -86,111 +213,6 @@ function updateSnow(dt){
     if(_snowPos[k+1]<-25){_snowPos[k+1]+=50;_snowPos[k]=(Math.random()-.5)*90;_snowPos[k+2]=(Math.random()-.5)*90}}
   _snowGeo.attributes.position.needsUpdate=true;
 }
-// ══════════════ SNOWMEN (throw snowballs, take hits, fall when shot) ══════════════
-const snWhite=new THREE.MeshStandardMaterial({color:0xf4f8ff,roughness:.6});
-const snCarrot=new THREE.MeshStandardMaterial({color:0xff7a00,roughness:.6});
-const snBlack=new THREE.MeshStandardMaterial({color:0x151515,roughness:.7});
-const snStick=new THREE.MeshStandardMaterial({color:0x5a3a1a,roughness:.9});
-const snBallMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5});
-const snBallGeo=new THREE.SphereGeometry(.25,6,5);
-const snGeoW=mergeGeometries([geoAt(new THREE.SphereGeometry(.62,8,6),0,.62,0),geoAt(new THREE.SphereGeometry(.46,8,6),0,1.66,0),geoAt(new THREE.SphereGeometry(.34,8,6),0,2.5,0)]);
-const snGeoK=mergeGeometries([geoAt(new THREE.ConeGeometry(.07,.4,5),0,2.5,.38,Math.PI/2,0,0)]);
-const snGeoB=mergeGeometries([geoAt(new THREE.CylinderGeometry(.42,.42,.06,8),0,2.84,0),geoAt(new THREE.CylinderGeometry(.28,.28,.4,8),0,3.08,0),geoAt(new THREE.SphereGeometry(.05,4,3),-.12,2.56,.3),geoAt(new THREE.SphereGeometry(.05,4,3),.12,2.56,.3)]);
-const snGeoS=mergeGeometries([geoAt(new THREE.BoxGeometry(1.1,.05,.05),0,1.9,0)]);
-const SN_HOME=[[-444,876],[-460,886],[-440,890]];
-const snMen=[];
-for(let i=0;i<SN_HOME.length;i++){const g=new THREE.Group();
-  g.add(new THREE.Mesh(snGeoW,snWhite),new THREE.Mesh(snGeoK,snCarrot),new THREE.Mesh(snGeoB,snBlack),new THREE.Mesh(snGeoS,snStick));
-  scene.add(g);snMen.push({g,x:0,z:0,hp:2,alive:true,cd:0})}
-const snProj=[];
-let snHP=5,snHeartCD=0,snShotCD=0,snThrowCD=0,snOverT=0,snWinT=0,snBigTO=0;
-const snHearts=document.createElement('div');snHearts.id='snow-hearts';
-snHearts.style.cssText='position:fixed;top:14px;left:14px;font-size:24px;z-index:7;display:none;pointer-events:none';
-document.body.appendChild(snHearts);
-const snBigEl=document.createElement('div');snBigEl.id='snow-big';
-snBigEl.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;font-family:"Courier New",monospace;font-size:2em;font-weight:bold;text-align:center;text-shadow:0 0 10px rgba(0,0,0,.7);z-index:7;pointer-events:none;opacity:0;transition:opacity .2s';
-document.body.appendChild(snBigEl);
-function snBig(t,secs){snBigEl.textContent=t;snBigEl.style.opacity='1';clearTimeout(snBigTO);snBigTO=setTimeout(()=>{snBigEl.style.opacity='0'},secs*1000)}
-function snHeartsDraw(){snHearts.textContent='\u2764\uFE0F'.repeat(snHP)+'\u{1F90D}'.repeat(5-snHP)}
-function snPlaceMen(rnd){
-  snMen.forEach((sm,i)=>{
-    if(rnd){sm.x=-450+(Math.random()-.5)*24;sm.z=868+Math.random()*24}else{sm.x=SN_HOME[i][0];sm.z=SN_HOME[i][1]}
-    sm.hp=2;sm.alive=true;sm.cd=1+i*.8;
-    sm.g.position.set(sm.x,getH(sm.x,sm.z),sm.z);sm.g.rotation.set(0,0,0)})}
-snPlaceMen(false);snHeartsDraw();
-function snFall(sm){sm.alive=false;sm.g.rotation.set(0,0,Math.PI/2);sm.g.position.y=getH(sm.x,sm.z)+.6}
-function snHitMan(sm,p){
-  sm.hp--;emit(new THREE.Vector3(p.x,p.y,p.z),new THREE.Vector3(0,1,0));
-  if(sm.hp<=0){snFall(sm);if(!snMen.some(s=>s.alive)&&snWinT<=0){snWinT=5;snBig('ALL SNOWMEN DOWN!',3)}}
-}
-function snPlayerHit(){
-  if(snHeartCD>0||snOverT>0)return;
-  snHeartCD=2;snHP=Math.max(0,snHP-1);snHeartsDraw();
-  const fl=document.getElementById('fight-flash');
-  if(fl){fl.style.opacity='1';setTimeout(()=>{fl.style.opacity='0'},200)}
-  if(snHP<=0){snOverT=3;snBig('THE SNOWMEN GOT YOU!',3)}
-}
-function snEnemyThrow(sm){
-  const th=Math.atan2(P.x-sm.x,P.z-sm.z);
-  const o=new THREE.Vector3(sm.x+Math.sin(th)*.6,sm.g.position.y+2.2,sm.z+Math.cos(th)*.6);
-  const d=new THREE.Vector3(P.x,P.y+1.1,P.z).sub(o).normalize().multiplyScalar(16);
-  const m=new THREE.Mesh(snBallGeo,snBallMat);m.position.copy(o);scene.add(m);
-  snProj.push({mesh:m,vel:d,life:4,mine:false});
-}
-function snThrow(){
-  if(!gameStarted||gamePaused||currentVeh||isFlying||mode!=='walk'||snOverT>0||snThrowCD>0)return;
-  if(zoneManager.activeZone||menuOpen||wpnMenuOpen||charMenuOpen)return;
-  snThrowCD=.5;const f=fwd();
-  const m=new THREE.Mesh(snBallGeo,snBallMat);
-  m.position.set(P.x+f.x*.6,P.y+1.4,P.z+f.z*.6);scene.add(m);
-  snProj.push({mesh:m,vel:new THREE.Vector3(f.x*60,0,f.z*60),life:2.5,mine:true});
-}
-function snReset(){
-  snHP=5;snHeartCD=0;snWinT=0;snHeartsDraw();snBigEl.style.opacity='0';
-  for(const pr of snProj)scene.remove(pr.mesh);snProj.length=0;
-  if(currentVeh)dismountVehicle();
-  P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;pitch=-0.1;
-  isFlying=false;mode='walk';V.set(0,0,0);hVel.set(0,0);onGround=true;
-  snPlaceMen(false);
-}
-function snowmanUpdate(dt){
-  const on=gameStarted&&!zoneManager.activeZone;
-  snHearts.style.display=on?'block':'none';
-  if(!on)return;
-  if(snHeartCD>0)snHeartCD-=dt;
-  if(snThrowCD>0)snThrowCD-=dt;
-  if(snShotCD>0)snShotCD-=dt;
-  if(snOverT>0){snOverT-=dt;if(snOverT<=0){snOverT=0;snReset()}return}
-  if(snWinT>0){snWinT-=dt;if(snWinT<=0){snWinT=0;snPlaceMen(true)}}
-  // Shots from the player hit the snowmen (180 units reach)
-  if((keys['mouse0']||shooting)&&snShotCD<=0&&!currentVeh&&!isFlying&&!gamePaused&&!menuOpen&&!wpnMenuOpen&&!charMenuOpen){
-    snShotCD=.25;const df=flyFwd();
-    for(const sm of snMen){if(!sm.alive)continue;
-      const vx=sm.x-P.x,vy=sm.g.position.y+1.5-(P.y+1.5),vz=sm.z-P.z;
-      const t=vx*df.x+vy*df.y+vz*df.z;if(t<0||t>180)continue;
-      const ex=vx-df.x*t,ey=vy-df.y*t,ez=vz-df.z*t;
-      if(ex*ex+ey*ey+ez*ez<1.44)snHitMan(sm,new THREE.Vector3(sm.x,sm.g.position.y+1.5,sm.z))}
-  }
-  // Snowmen face the player and throw from up to 60 units away
-  for(const sm of snMen){if(!sm.alive)continue;
-    const dx=P.x-sm.x,dz=P.z-sm.z;sm.g.rotation.y=Math.atan2(dx,dz);
-    if(Math.hypot(dx,dz)<60){sm.cd-=dt;if(sm.cd<=0){sm.cd=2.4;snEnemyThrow(sm)}}}
-  // Snowballs in flight
-  for(let i=snProj.length-1;i>=0;i--){const pr=snProj[i],p=pr.mesh.position;
-    pr.life-=dt;if(pr.mine)pr.vel.y-=4*dt;
-    p.addScaledVector(pr.vel,dt);
-    let gone=pr.life<=0||p.y<getH(p.x,p.z)+.1;
-    if(!gone&&pr.mine){for(const sm of snMen){if(!sm.alive)continue;
-      const dx=p.x-sm.x,dz=p.z-sm.z;
-      if(dx*dx+dz*dz<1&&p.y>sm.g.position.y-.2&&p.y<sm.g.position.y+3.6){snHitMan(sm,p);gone=true;break}}}
-    if(!gone&&!pr.mine){const dx=p.x-P.x,dy=p.y-(P.y+1.1),dz=p.z-P.z;
-      if(dx*dx+dy*dy+dz*dz<.9){gone=true;snPlayerHit()}}
-    if(gone){scene.remove(pr.mesh);snProj.splice(i,1)}
-  }
-}
-document.addEventListener('keydown',e=>{if(e.code==='KeyQ'&&!e.repeat)snThrow()});
-const snBtnM=document.getElementById('btn-snow-m');
-if(snBtnM)snBtnM.addEventListener('touchstart',e=>{e.stopPropagation();e.preventDefault();snThrow()},{passive:false});
 >>>SEARCH
 <<<SEARCH
   }
@@ -201,7 +223,7 @@ if(snBtnM)snBtnM.addEventListener('touchstart',e=>{e.stopPropagation();e.prevent
   if(_auraType==='rainbow'&&_auraLight.intensity>0){const _t=performance.now()*0.003;_auraLight.color.setHSL(_t%1,1,0.5)}
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
-setTimeout(()=>{if(locked)showTip(isMobile?'Snowmen ahead! Tap FIRE to shoot, THROW to throw snowballs':'Snowmen ahead! Click to shoot, Q to throw snowballs, B=weapons, V=vehicles')},1500);
+setTimeout(()=>{if(locked)showTip(isMobile?'Snowmen throw snowballs at you! Tap SHOOT to hit them, SNOWBALL to throw back':'Snowmen throw snowballs at you! Click to shoot them, Q to throw a snowball back')},1500);
 >>>SEARCH
