@@ -29,6 +29,105 @@ GAME_MODEL = os.environ.get('OPENWORLD_MODEL', 'claude-sonnet-5-5').strip()
 if GAME_MODEL not in ['claude-sonnet-5-5', 'claude-opus-5-5']:
     GAME_MODEL = 'claude-sonnet-5-5'
 
+# Without these lines a wish is granted where nobody looks: "add a castle" stood 1.5 km behind the player,
+# "giant whales" were 17 units long, and people saw an unchanged game.
+# qa/check-first-sight.mjs plays the game and measures every number and direction in these texts.
+FIRST_SIGHT = """## WHAT THE PLAYER SEES FIRST - this decides where things go
+
+People look at a changed game for about ten seconds and decide whether their wish came true. They do not search the map, press a key or walk somewhere. So what they asked for is right in front of the player from the first frame.
+
+{start}
+
+Where in front of the player:
+- The player covers the middle, so most things stand beside it. Small things (people, animals, cars, ramps, birds) are 6 to 30 units ahead, to the left and right of the middle. Big things (a ship, a dinosaur, a robot, a train) are one and a half times as far ahead as they are long, or twice as far as they are high, whichever is more, to the left or right of the middle by a third of that distance but at most 40 units, and turn their long side to the player.
+- A house, a tower or a castle stands in the middle, its front toward the player. Its near side is 30 units ahead, or as far as it is wide, or twice as far as it is high, whichever is the most. Farther away it looks small.
+- When an earlier change built something there, both stay in sight: the new thing, a castle too, stands to the left or right of it like a big thing, never in front of it or behind it. When something grows, its near side moves away by at most half of the old distance.
+- Something flat (a field, a track, a pool, a road) begins 3 units ahead, because from farther away nobody sees it.
+- What flies on its own (whales, UFOs, airships) is 150 to 250 units ahead and 30 to 60 above the ground.
+- In the sky the picture ends about 25 degrees above the horizon, and the game's own sun stands behind the player. A moon, a planet, a sunset or a rainbow hangs in front of the player and lower than that, in the usual start and on the meadow in the direction (0.25,0.25,1). A ball in the sky has a radius of 300 to 500 and `fog:false`, and the loop keeps it 3,000 units from the player in that direction, so that nobody reaches it.
+- To the side nothing reaches farther than 0.6 times its distance ahead (something flat may), because a small window shows no more. What moves on its own (a shark, a horse, a train) keeps its whole path inside that: something small, for example, goes around a point 20 units ahead in a circle with a radius of 6.
+- The camera follows 2 units behind the player, so what walks or flies behind the player is never seen, and a shake (`window._shakeIntensity`) is at most 0.3. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT.
+- What chases the player is at most 10 units high, starts 60 units ahead and 20 to one side, and moves 10 units a second (the player walks 8 and runs 22), so that they can get away. It stops beside the middle, where they see it: twice its height ahead and half of that to one side, a zombie 4 ahead and 2 to one side, and attacks from there. Several go to places of their own.
+- `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x.
+- A change to something the game has already (all cars, the horses, a weapon) is seen only when one of it is there: put one 6 units ahead and 3 to the side, a vehicle with `spawnV('car',x,z,ry)`. With `ry` = `yaw` + `Math.PI/2` it drives off straight ahead. What the player holds is covered by their body, so lay one there too.
+- People from `spawnNPC` walk away to the city, only 25 more are made, and those more than 250 units from the player vanish. People who stay and larger crowds are your own Groups, for example from `mkNPCMesh(n,false)`.
+- A night has a dark blue sky but stays bright enough to see people and houses: blue lights, at least half as strong as by day, such as `DirectionalLight(0x9fb4ff,1.5)`, `AmbientLight(0x5a70a8,1.5)` and `HemisphereLight(0x6a82c0,0x3a4a48,1.0)`.
+- A place that players enter (a zone) also has its house outside, in front of the player like any other house, with the door toward them.
+
+How big:
+- One unit is one metre. A person is 1.9 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor and stand people, a car and a house beside them, because nobody sees the size without them.
+- Take heights from `getH`. The ground is never quite level. For something flat, make it level, under the player too, with a new first line in `getH`, on the meadow `if(x>-480&&x<-420&&z>855&&z<985)return 3.5;` (elsewhere with the height 1 on the beach, 11 in the desert). Then the player and cars stand on it. The flat thing lies 0.1 higher. When it is larger than this, the level ground reaches 50 units farther than the flat thing on every side.
+
+Does it work when they try it:
+- The first words on the screen stand in the only line with `showTip(isMobile?`. Let them say what is there now and what to do with it: first the words for a phone, with the names of its buttons, then those for a computer, with the keys.
+- What chases or attacks the player hurts them, otherwise there is nothing to play. Five hearts stand in the top left corner (`position:fixed;top:14px;left:14px;font-size:24px;color:#f35`). One goes when a shot hits the player, and while an attacker is where it stops or less than 3 units farther away, but at most one in 2 seconds and none in the first 4; then `document.getElementById('fight-flash')` turns red for 0.2 seconds (`style.opacity`). After the last one big words in the middle (`position:fixed;top:32%;left:5%;width:90%;text-align:center;font-size:34px`, so that a phone shows them whole) say so for 3 seconds, and it begins again: five hearts, and the player, their own ride (in `vehicles`) and the attackers all back where they stood at first.
+- A counter, a clock or a health bar stands at the top in the middle (`position:fixed;top:14px;left:50%;transform:translateX(-50%)`), not lower, because on a phone the game writes its messages right below it. The right corner has the score and, on a phone, two buttons.
+- What gets nowhere for 5 seconds starts again somewhere else, where no house stands (`colBldg(x,z)`): an attacker behind a wall, a ball in a corner. An attacker that is left more than 100 units behind starts again 60 units ahead.
+- Several that run after the player or a ball push each other 2 units apart, otherwise they stand inside each other.
+- What attacks the player can be shot, also when nobody asks for that: in the shooting code, beside the hit test for `npcs`, it gets a hit test of its own size, loses health and falls. `dir` is as long as the gun reaches there, so take `dir.clone().normalize()` for it. The minigun in the player's hand takes 144 health a second, so a single attacker has 700 and each of several has 70. It reaches only 180 units, so the hit test of a giant that stands farther away leaves out `w.range`.
+- What a walking player throws starts in front of their chest and flies level, along `fwd()`, with 60 units a second and a gravity of 4. A person in the middle of the picture is then hit between their hips and their chest, so a hit counts on the whole body, not only on the head. Along `flyFwd()` it misses: somebody who walks does not see their `pitch`.
+- Fire or a beam out of something the player rides is seen from behind, and a thin one hides behind the body. Make it a cone twice as long as the body and at its end as wide as it is long, and show it without a pause while the button is held. `emit()` makes only small sparks.
+- The camera stands 12 units behind a rider who flies and 3 above them, for other rides 6 and 2. A longer ride of your own would fill the whole picture, so give it a place of its own in the line `if(cv){camD=`: its `camD` is as long as the ride, its `camH` a third of that.
+- A ride that flies sinks to the ground when the player leaves it in the air, otherwise it hangs there for good.
+- Rings or gates to fly or drive through begin straight ahead of the ride and go around in a wide circle, one second apart at its top speed (120 units for `ms:120`).
+- What players collect, throw or kick is at least 0.6 wide.
+- A ramp from `mkRamp` throws a fast car 130 to 600 units far. Set `ramps[ramps.length-1].launch=8` right after it: then the car lands 60 to 110 units ahead, so put the ramp where the road goes straight on that far.
+- When all is collected or found, or a race or a game is over, it starts again by itself after 5 seconds, with the things at new places.
+
+"""
+# The lines that start the city game, and the lines that start it on foot on the meadow.
+START = """  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+"""
+ON_FOOT = """  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+"""
+PLACES = """- The meadow: start at x=-450, z=862 with `yaw=Math.PI`. Free grass ahead: x from -500 to -400, z from 865 to 1300, but for one tree at x=-476, z=989.
+- The beach: start at x=785, z=-460 with `yaw=0`. Free sand ahead: x from 765 to 840, z from -465 to -700. The sea is on the right.
+- The sea (boats, fish, sharks): start at x=860, z=-620 with `yaw=-Math.PI/2`, at the edge of the water. Water ahead: x from 866 to 1100, z from -700 to -540. Its surface is at y=-0.8, the ground up to 4 units lower.
+- The desert: start at x=-160, z=-960 with `yaw=Math.PI/2`. Free ahead: x from -165 to -300, z from -1010 to -905.
+- The middle of the city: start at x=-418, z=75 with `yaw=Math.PI/2`. Free ahead: an empty block, x from -456 to -486, z from 60 to 90. For something in the city that is taller than 20, keep the start in the air and stand it at x=-730, z=520. It is at least 60 high there, or it is a spot among the houses. When an earlier change took the start out of the air, put it back: `P.set(-810,108,0)`, `yaw=Math.PI`, `isFlying=true`, `V.set(0,8,60)`.
+- The mountains: a start in the air too, with the same numbers. Stand it at x=-890, z=450, on a foundation, because the ground there rises from 33 to 44.
+- Another place: on free ground, looking away from the city, because the whole city in the picture is slow on phones."""
+CITY_START = """The game starts in the air: the player glides from x=-810, y=108, z=0 slowly toward +z along the west edge of the city (x and z from -750 to 750), with the city on the left and the mountains on the right, and lands after 14 seconds near z=320. From up there people and cars are too small to notice and a castle is a small spot. So most wishes need another start. Take the first line that fits:
+1. The request names a place (list below), or something that belongs in water: build it there and let the game start there on foot.
+2. It changes only the whole world (night, snow, the colour of the houses), only the sound or the screen (music, a score, a menu) or only how the player glides (faster, longer), or it brings something that flies along with the player: keep the start.
+3. Everything else, also when only a part of the request belongs here (night with zombies), and also what the player looks like, wears (a jetpack, wings), holds or rides: build it on the meadow and let the game start there on foot, because from the air the player is too small to show it.
+
+To start on foot, replace these five lines in `startGame()`
+""" + START + """with these four, here with the numbers of the meadow:
+""" + ON_FOOT + """
+Places:
+""" + PLACES
+OTHER_START = """An earlier change moved the start of this game. Read in `startGame()` where the player starts (`P`) and which way they look (`yaw`). Leave it like that, and put what the request asks for into what they see then, to the left or right of what stands there already. """
+WALKS = """They start on foot, so all distances below count from there."""
+FLIES = """When they start in the air, 100 units up, they glide forward for 14 seconds and land about 320 units ahead: what stands on the ground has its near side 350 units ahead of the start, what flies is 380 to 450 ahead and 50 to 90 above the ground there."""
+OTHER_PLACE = """
+Let the game start on foot at one of the places below only when the request names it, when it is about something in water or about the houses of the city%s. Use `P.set(x,getH(x,z)+1,z)`, `isFlying=false` and `V.set(0,0,0)`:
+""" + PLACES
+SMALL = ", or when it is about something small on the ground"
+MOVED_LATER = re.compile(r"\b[PV]\.(?:set\w*|copy|add\w*|sub\w*|lerp\w*|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter(?!Full)|goTo|teleport|moveTo|spawnAt|respawn|placePlayer|warp)\w*\(")
+
+
+def first_sight(code):
+    """What the model is told about the start of this game. A bigger city or a later line in startGame() moves the start too."""
+    city = re.search(r"\bCH=750\b", code)
+    if city and code.count(START) == 1:
+        later = code[code.index(START) + len(START):]
+        if not MOVED_LATER.search(later[:later.find("\n}")]):
+            return FIRST_SIGHT.replace("{start}", CITY_START)
+    _, _, start = code.partition("function startGame(")
+    says = re.findall(r"\bisFlying\s*=(?!=)\s*(\w+)", start[:start.find("\n}")])
+    walks = says[-1:] == ["false"]
+    place = OTHER_PLACE % ("" if walks else SMALL) if city else ""
+    return FIRST_SIGHT.replace("{start}", OTHER_START + (WALKS if walks else FLIES) + place)
+
+
 SYSTEM_PROMPT = """You are an expert game developer assistant. You modify an Open World 3D browser game built with Three.js.
 
 ## GAME IDENTITY
@@ -39,9 +138,9 @@ This is an open-world vehicle & tricks game. The core gameplay is:
 - Exploring zones with different terrain and structures
 - Wingsuiting from rooftops, wall climbing, free-roaming
 
-The world is one continuous open map. Structures like skateparks, ramps, half-pipes, stadiums, carnivals, etc. are all PARTS OF THE MAP - they are zones the player drives/walks to, NOT separate mini-games. When users ask for something like "add a skatepark" or "add a race track", build it as a new zone on the map that integrates with existing gameplay (vehicles, tricks, physics). Everything should feel like a natural part of the open world.
+The world is one continuous open map. Structures like skateparks, ramps, half-pipes, stadiums, carnivals, etc. are all PARTS OF THE MAP, NOT separate mini-games. When users ask for something like "add a skatepark" or "add a race track", build it on the map where the player sees it at the start, and let it work with the existing gameplay (vehicles, tricks, physics). Everything should feel like a natural part of the open world.
 
-## GAME ARCHITECTURE
+{first_sight}## GAME ARCHITECTURE
 
 The game is a single HTML file (~4800 lines) containing all CSS, HTML, and JavaScript. It runs entirely in the browser with NO server-side logic.
 
@@ -51,6 +150,7 @@ This is a lightweight browser game. It must run smoothly on average hardware and
 #### General Rules
 - Minimize draw calls — use merged geometries or Groups for repeated/clustered objects
 - Use low-poly geometries (BoxGeometry, SphereGeometry with low segments)
+- A surface made of your own triangles (a road, a slope, a flag) gets `side:THREE.DoubleSide`, otherwise it is often seen only from below
 - Avoid expensive per-frame computations — cache calculations where possible
 - Use object pooling for particles, projectiles, etc.
 - Keep texture usage minimal (prefer MeshStandardMaterial colors over textures)
@@ -79,7 +179,7 @@ Many repeated static objects are merged into single draw calls using `mergeGeome
 Large structure clusters are wrapped in THREE.Groups with visibility toggling:
 - **Festival area** (75 meshes): `festivalGroup` — visible when Manhattan distance < 400 from (0, 850)
 - **Sports complex** (210 meshes): `sportsGroup` — visible when Manhattan distance < 400 from (380, 850)
-- When adding large new areas (20+ meshes), wrap them in a Group and add proximity toggling in the update loop
+- When adding large new areas (20+ meshes) far from where the player starts, wrap them in a Group and add proximity toggling in the update loop
 - Vehicles spawned in these areas must be placed OUTSIDE the group so they remain visible when driven away
 
 #### Map Expansion & Biome System
@@ -98,13 +198,12 @@ Five biome areas are built as proximity-culled Groups:
 - `beachGroup` (southeast, center 1400,-1400) — umbrellas, tiki bar, lifeguard tower, palms
 
 When adding new areas to the map:
-1. Place them outside the city grid (|x| > CH or |z| > CH) in unused space
-2. Wrap in a Group with proximity toggling (Manhattan distance ~1200 for biomes, ~400 for city areas)
+1. Place them outside the city grid (|x| > CH or |z| > CH) in unused space, the area just asked for in the player's first view
+2. Wrap in a Group. Only when the area is far from where the player starts, hide it by distance (Manhattan distance ~1200) and add that next to the other biome toggles in the update loop
 3. Use merged geometry (`geoAt` + `mergeGeometries`) for repeated objects (trees, rocks, etc.)
-4. Add the proximity toggle in the update loop near the other biome toggles
-5. Keep individual mesh counts reasonable (~50-200 per group before merging)
-6. Use `getH(x,z)` for ground height — it handles biome-specific terrain automatically
-7. Add terrain height variation in `getH` if needed for new biome regions
+4. Keep individual mesh counts reasonable (~50-200 per group before merging)
+5. Use `getH(x,z)` for ground height — it handles biome-specific terrain automatically
+6. Add terrain height variation in `getH` if needed for new biome regions
 
 #### Renderer & Camera Settings (do NOT change without reason)
 - Pixel ratio capped at 1.0 (`Math.min(devicePixelRatio, 1)`)
@@ -118,7 +217,7 @@ When adding new areas to the map:
 - Festival animations (ferris wheel, dance floor tiles) are distance-gated — only run within 250 units
 - Zone marker DOM updates are throttled to every 3rd frame
 - Tricks panel innerHTML is cached — only updates DOM when the string actually changes
-- NPC limit: 20, visibility distance: 200 units
+- NPC limit: 60, removed beyond 250 units from the player
 - Zone entry circle animations are distance-gated (visible within 150 units)
 
 #### Memory Leak Prevention
@@ -132,9 +231,9 @@ The game uses a ZONE SYSTEM for performance. The world is divided into zones tha
 - Each zone is a function that creates and returns a THREE.Group with its structures
 - Zones are registered with position coordinates and a load radius
 - Only nearby zones are active - distant zones are unloaded to save memory/GPU
-- When adding new content, ALWAYS place it inside a zone function
+- When adding a place that players enter, put its inside into a zone function. Its house stands outside, where people see it
 - When modifying a zone, keep all its objects inside its group
-- Never scatter loose objects in the global scene - use zones for organization
+- Never scatter loose objects in the global scene - keep the parts of one new thing in one Group
 - Zone functions follow the pattern: function creates meshes, adds to group, returns group
 
 ### Zone Entry System (Glowing Circles)
@@ -174,7 +273,7 @@ The game runs on BOTH desktop and mobile. The gameplay is the same — same worl
 
 **When modifying controls or UI:**
 - ALL UI and gameplay changes MUST work on both desktop and mobile
-- If you add a new keyboard action, also add a mobile button or map it to an existing touch control
+- A new keyboard action gets one of the free keys Q, T, Z, H (G is full screen, X shoots), and a mobile button too: `<div class="mc-btn" style="background:rgba(20,100,120,.7)">` in `#mobile-center-btns`, where it covers nothing, or an existing touch control
 - If you add a new mobile button, also add a keyboard shortcut for desktop
 - Never remove or break the `isMobile` checks or mobile touch event handlers
 - The `keys` object is shared — mobile buttons set the same key states (e.g., `keys['KeyW']`, `keys['mouse0']`) so the game logic works identically
@@ -199,14 +298,15 @@ The game runs on BOTH desktop and mobile. The gameplay is the same — same worl
   - Mobile touch controls: joystick, camera, action buttons
   - Animation loop: requestAnimationFrame with delta time
 
-### Key Variables & Objects (commonly referenced)
+### Key Variables & Objects (their names in this game)
 - `scene` - THREE.Scene (the root)
-- `camera` - THREE.PerspectiveCamera
-- `renderer` - THREE.WebGLRenderer
-- `player` - Player object with position, velocity, state
+- `cam` - THREE.PerspectiveCamera
+- `R` - THREE.WebGLRenderer
+- `P` and `V` - position and speed of the player (THREE.Vector3), `yaw` and `pitch` - where the player looks
+- `isFlying`, `mode`, `currentVeh` - whether the player glides, walks or drives
+- `getH(x,z)` - height of the ground
 - `clock` - THREE.Clock for delta time
-- `zones` - Array of zone definitions with positions and load functions
-- `activeZones` - Map of currently loaded zone groups
+- `zoneManager` - the zones with their positions
 
 ### What NOT to do
 - Do NOT add heavy post-processing (bloom, SSAO, etc.) unless explicitly asked
@@ -215,6 +315,7 @@ The game runs on BOTH desktop and mobile. The gameplay is the same — same worl
 - Do NOT break the zone loading system
 - Do NOT add synchronous delays or blocking operations
 - Do NOT use `document.write` or other DOM-clobbering methods
+- Do NOT use a helper that is defined inside another function, such as `emM` or `mkStage`: outside of it the game stops with an error and stays black. Write your own under a new name
 
 ## RULES
 1. You receive the FULL game HTML and a user request
@@ -406,7 +507,8 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
         current_text += (
             ("\nThe current_game_code block holds the exact original source of the parts this request may need, in their "
              "original order. A line that starts with //// HIDDEN stands for lines you cannot see and lists what they define: "
-             "those names exist and you can use them. Never search for code that is not shown, and never remove or repeat a "
+             "those names exist and you can use them. A name that you only see used, in an indented line, belongs to one function: "
+             "write your own instead. Never search for code that is not shown, and never remove or repeat a "
              "//// HIDDEN line. " if hidden else "\nThe current_game_code block is the exact original source. ") +
             "Copy SEARCH text literally, "
             "including indentation and comments; use enough context to occur exactly once inside that block. "
@@ -441,17 +543,20 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
 
     messages = history + [{"role": "user", "content": current_content}]
 
+    system = SYSTEM_PROMPT.replace("{first_sight}", first_sight(game_code))
+
     # Call Claude API
     try:
         if included_provider:
-            system = SYSTEM_PROMPT.replace("You receive the FULL game HTML", "You receive the parts of the game HTML that matter here") if hidden else SYSTEM_PROMPT
+            if hidden:
+                system = system.replace("You receive the FULL game HTML", "You receive the parts of the game HTML that matter here")
             response = included_provider(system, messages)
         else:
             client = anthropic.Anthropic(api_key=api_key, timeout=90.0, max_retries=0)
             response = client.messages.create(
                 model=GAME_MODEL,
                 max_tokens=16000,
-                system=SYSTEM_PROMPT,
+                system=system,
                 messages=messages,
                 # BYOK behavior and output budget stay unchanged.
                 extra_body={"output_config": {"effort": "medium"}},
