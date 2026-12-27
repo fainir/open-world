@@ -19,6 +19,9 @@ class QuickStartTests(unittest.TestCase):
         self.assertEqual(html.count('importmap'), 1)
         names = json.loads(html[html.index('\n', map_at):html.index('\n</script>', map_at)])['imports']
         self.assertEqual(names, {'three': SMALL, 'three/addons/': THREE + 'examples/jsm/'})
+        # The small file, the full one and the addons must be the same version.
+        self.assertEqual(SMALL, FULL.removesuffix('.js') + '.min.js')
+        self.assertTrue(FULL.startswith(THREE))
         self.assertEqual(EARLY.findall(html), [names['three'], names['three/addons/'] + SHAPES.removeprefix('examples/jsm/')])
         self.assertLess(end, html.index('modulepreload'))
         self.assertLess(html.rindex('modulepreload'), html.index('<meta charset'))
