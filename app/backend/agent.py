@@ -39,9 +39,12 @@ People look at a changed game for about ten seconds and decide whether their wis
 {start}
 
 Where in front of the player:
-- Small things (people, animals, cars, ramps, birds) are 6 to 30 units ahead, to the left and right of the middle, because the player covers the middle. The near side of a house, a tower or a castle is 30 units ahead, or as far as it is wide, or twice as far as it is high, whichever is the most. Farther away it looks small. Its front faces the player. Something flat (a field, a track, a pool, a road) begins 3 units ahead, because from farther away nobody sees it. What flies on its own (whales, UFOs, airships) is 150 to 250 units ahead and 30 to 60 above the ground.
-- To the side nothing reaches farther than half of its distance ahead, because a small window shows no more. What moves on its own (a shark, a horse, a train) keeps its whole path inside that: something small, for example, goes around a point 20 units ahead in a circle with a radius of 6. When an earlier change built something there, the new thing stands beside it or nearer, not behind it.
-- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT. What chases the player stops 3 units in front of them, because closer it covers them.
+- The player covers the middle, so most things stand beside it. Small things (people, animals, cars, ramps, birds) are 6 to 30 units ahead, to the left and right of the middle. Big things (a ship, a dinosaur, a robot, a train) are twice as far ahead as they are long or high, whichever is more, to the left or right of the middle by a third of that distance but at most 40 units, and turn their long side to the player.
+- Only a house, a tower or a castle stands in the middle. Its near side is 30 units ahead, or as far as it is wide, or twice as far as it is high, whichever is the most. Farther away it looks small. Its front faces the player.
+- Something flat (a field, a track, a pool, a road) begins 3 units ahead, because from farther away nobody sees it.
+- What flies on its own (whales, UFOs, airships) is 150 to 250 units ahead and 30 to 60 above the ground. A moon, a planet or a sun is so far away that nobody reaches it: a radius of 300 to 500, `fog:false`, and in the loop always 3,000 units from the player in the direction they look at the start and 900 above them.
+- To the side nothing reaches farther than 0.6 times its distance ahead, because a small window shows no more. What moves on its own (a shark, a horse, a train) keeps its whole path inside that: something small, for example, goes around a point 20 units ahead in a circle with a radius of 6. When an earlier change built something there, the new thing stands beside it or nearer, not behind it.
+- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT. What chases the player is at most 10 units high and stops in front of them at twice its height, a zombie at 4 units, because closer it covers them or only its legs are seen.
 - `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x.
 - A change to something the game has already (all cars, the horses, a weapon) is seen only when one of it is there: put one 6 units ahead and 3 to the side, a vehicle with `spawnV('car',x,z,ry)`. With `ry` = `yaw` + `Math.PI/2` it drives off straight ahead. Or let the player hold it.
 - People from `spawnNPC` walk away to the city, only 25 more are made, and those more than 250 units from the player vanish. People who stay and larger crowds are your own Groups, for example from `mkNPCMesh(n,false)`.
@@ -126,6 +129,7 @@ This is a lightweight browser game. It must run smoothly on average hardware and
 #### General Rules
 - Minimize draw calls — use merged geometries or Groups for repeated/clustered objects
 - Use low-poly geometries (BoxGeometry, SphereGeometry with low segments)
+- A surface made of your own triangles (a road, a slope, a flag) gets `side:THREE.DoubleSide`, otherwise it is often seen only from below
 - Avoid expensive per-frame computations — cache calculations where possible
 - Use object pooling for particles, projectiles, etc.
 - Keep texture usage minimal (prefer MeshStandardMaterial colors over textures)
