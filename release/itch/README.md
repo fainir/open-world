@@ -3,18 +3,20 @@
 Page: https://fainir.itch.io/openworld (free, playable in the page, account `fainir`, game id 5754282). Public since 2026-12-25.
 Launch post: https://fainir.itch.io/openworld/devlog/1910500/openworld-a-3d-city-in-your-browser-that-you-can-change-by-typing
 
-The upload is the base game, the same offline build as the [CrazyGames release](../crazygames/README.md), with these differences:
+The upload opens with a page to choose from: the city, and every world of [app/worlds](../../app/worlds) that open-world.gg/worlds shows too. Each of them is the same offline build as the [CrazyGames release](../crazygames/README.md), with these differences:
 
-- The start screen and the pause screen link to open-world.gg, where a player can change the game in their own words. The link opens a new tab.
+- The start screen and the pause screen lead back to all worlds, and to open-world.gg, where a player can change this very world in their own words. That link opens a new tab.
 - Browsers that block storage inside another site's frame get a stand-in, so the game still starts there.
 - The start and pause menus fit a phone held sideways and a phone held upright.
 - Both licences (OpenWorld and Three.js) are in the zip.
+
+The page is [menu.html](menu.html); the build puts the worlds into it. A new world appears here with the next build.
 
 ## Where visitors come from
 
 | Link | utm_medium | utm_campaign |
 |---|---|---|
-| Start screen, pause screen | game | start, pause |
+| Page to choose a world, start screen, pause screen | game | menu, start, pause |
 | Page description, "Homepage" link | page | description, homepage |
 | Launch post | devlog | launch |
 
@@ -23,9 +25,12 @@ All of them carry `utm_source=itch`. Page views and plays are at https://itch.io
 ## Update the game
 
 ```sh
-python3 -B -m release.itch.build /tmp/openworld-itch.zip
-python3 -B -m unittest tests.test_itch_release
+.venv-ci/bin/python -B -m release.itch.build /tmp/openworld-itch.zip
+.venv-ci/bin/python -B -m unittest tests.test_itch_release
+node qa/check-itch.mjs <Playwright entry> <folder of the unpacked zip> [evidence folder]
 ```
+
+Any Python with this repo's requirements will do. The last line chooses, starts, pauses and leaves every world in a frame of another site with storage blocked, at 960 x 600, 780 x 360 and 375 x 667.
 
 Open https://itch.io/game/edit/5754282, upload the new zip, tick "This file will be played in the browser", remove the old one and save. Then open the page and press Run game once.
 
