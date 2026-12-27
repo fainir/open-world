@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.backend import agent
+from app.backend.focus import focus
 from app.backend.included_ai import IncludedError
 
 GAME = (Path(__file__).parents[1] / 'index.html').read_text(encoding='utf-8')
@@ -46,6 +47,11 @@ class FirstSight(unittest.TestCase):
                 for text in (city, moved, bigger):
                     self.assertEqual(text.count('## WHAT THE PLAYER SEES FIRST'), 1)
                     self.assertNotRegex(text, r'\{(first_sight|start)\}')
+
+    def test_the_lines_that_the_text_asks_to_replace_are_shown_with_every_wish(self):
+        for wish in ('add a castle', 'اجعل الثلج يتساقط', 'x', 'A rule of my game. ' * 1500):
+            for game, start in ((GAME, agent.START), (MOVED, agent.ON_FOOT)):
+                self.assertEqual(focus(game, wish, base=GAME)[0].count(start), 1, wish[:20])
 
     def test_a_start_that_an_earlier_change_moved_in_another_way_gets_the_general_rule_too(self):
         weapon = "  currentWeapon='minigun';\n"

@@ -26,6 +26,7 @@ const [flyX, flyLow, flyHigh, flyFrom, flyTo] = numbers(told.CITY_START, /What f
 const [otherSeconds, otherLands, otherNear, otherFrom, otherTo, otherLow, otherHigh] = numbers(told.OTHER_START, /for (\d+) seconds and land about (\d+) units ahead: .*? near side (\d+) units .*? is (\d+) to (\d+) ahead and (\d+) to (\d+) above/);
 const [smallNear, smallFar] = numbers(told.FIRST_SIGHT, /Small things .*? stand (\d+) to (\d+) units ahead/);
 const [houseNear] = numbers(told.FIRST_SIGHT, /at least (\d+) units ahead, at least as far as it is wide, and at least twice as far as it is high/);
+const [flat] = numbers(told.FIRST_SIGHT, /Something flat .*? begins (\d+) units ahead/);
 const [least] = numbers(told.FIRST_SIGHT, /one and a half times its length but at least (\d+) units/);
 const [person, car, houseLow, houseHigh] = numbers(told.FIRST_SIGHT, /person is ([\d.]+) tall, a car ([\d.]+) long, most houses are (\d+) to (\d+) high/);
 const [crowd, vanish] = numbers(told.FIRST_SIGHT, /at most (\d+) more people, and those more than (\d+) units/);
@@ -95,13 +96,13 @@ try {
       }
       return { on, rise: +(Math.max(...heights) - Math.min(...heights)).toFixed(1) };
     });
-  }, [...places.map(p => p.free), ...sides.map(([a, b]) => [a, b, 860, places[0].free[3]])]);
+  }, [...places.map(p => p.free), ...sides.map(([a, b]) => [a, b, places[0].free[2], places[0].free[3]])]);
   [...places.map(p => p.name), 'the meadow, one side', 'the meadow, other side'].forEach((name, i) => {
     console.log(`${name}: ${ground[i].on.length ? `NOT free at ${JSON.stringify(ground[i].on.slice(0, 5))}` : 'free'}, rises by ${ground[i].rise}`);
     assert.deepEqual(ground[i].on, [], `${name}: the ground is as free as the text says`);
   });
   assert.equal(ground.length, 6);
-  assert.ok(ground[0].rise < 4, 'the meadow is level');
+  assert.ok(ground[0].rise < 4, 'the meadow is nearly level');
 
   await tab.evaluate(() => { play(2); game.startGame(); });
   const where = () => tab.evaluate(() => ({ x: game.P.x, y: game.P.y, z: game.P.z, high: game.P.y - game.getH(game.P.x, game.P.z) }));
@@ -133,7 +134,7 @@ try {
   assert.ok(views.every(v => v.friends), 'a companion of any size is in view all the time, on the side the text names');
 
   for (const { name, x, z, yaw, free } of places) {
-    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear]) => {
+    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, flat]) => {
       const { P, getH, fwd, rgt } = game; game.stand(x, z, yaw);
       const ahead = (far, aside = 0) => { const at = new game.THREE.Vector3(x, 0, z).addScaledVector(fwd(), far).addScaledVector(rgt(), aside); return [at.x, getH(at.x, at.z), at.z]; };
       const inside = ([x, , z]) => x >= free[0] && x <= free[1] && z >= free[2] && z <= free[3];
@@ -143,12 +144,16 @@ try {
         out.small.push(...small.flatMap(far => [-.45, .45].map(part => { const [a, b, c] = ahead(far, far * part), v = seen(a, b, c, 1.7); return v.inside ? v.pixels : 0; })));
         out.house += seen(...ahead(house), 15, 15).inside; out.castle += seen(...ahead(70), 35, 70).inside; out.friends += friends([2, 14]);
       }
-      return { ...out, small: Math.min(...out.small), house: out.house, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), wet: getH(x, z) < -.8, drawn: drawn() };
-    }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear]);
-    console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, companions ${r.friends}; ${r.drawn} things to draw`);
+      // A field of 40 by 80 on a level base: how much of the picture lies between its first and its last line?
+      const field = []; for (let far = flat; far <= flat + 80; far += 4) for (const aside of [-20, 0, 20]) field.push(ahead(far, aside)[1]);
+      const line = far => { const [a, , c] = ahead(far); return new game.THREE.Vector3(a, Math.max(...field), c).project(game.cam).y; };
+      return { ...out, field: Math.round((line(flat + 80) - line(flat)) * 360), small: Math.min(...out.small), house: out.house, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), wet: getH(x, z) < -.8, drawn: drawn() };
+    }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, flat]);
+    console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, companions ${r.friends}, a field is ${r.field} px deep; ${r.drawn} things to draw`);
     assert.ok(!r.blocked && !r.wet && r.moved < 3 && r.high < 3, `${name}: the player stands on free, dry ground`);
     assert.ok(r.small > 15, `${name}: people and animals are in view on both sides`);
     assert.deepEqual([r.house, r.castle, r.friends], [12, 12, 12], `${name}: a house, a castle and companions are in view`);
+    assert.ok(r.field > 50, `${name}: a field is seen from its edge`);
     assert.ok(r.onFree, `${name}: the free ground begins where a house may stand`);
     assert.ok(r.drawn < 1.3 * usual, `${name}: the picture is about as light as the usual start`);
   }

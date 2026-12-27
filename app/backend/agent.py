@@ -39,14 +39,15 @@ People look at a changed game for about ten seconds and decide whether their wis
 {start}
 
 Where in front of the player:
-- Small things (people, animals, cars, ramps) stand 6 to 30 units ahead, to the left and right of the middle, because the player covers the middle. The near side of a house, a tower or a castle is at least 30 units ahead, at least as far as it is wide, and at least twice as far as it is high. Its front faces the player. When an earlier change built something there, the new thing stands beside it, not behind it.
+- Small things (people, animals, cars, ramps) stand 6 to 30 units ahead, to the left and right of the middle, because the player covers the middle. The near side of a house, a tower or a castle is at least 30 units ahead, at least as far as it is wide, and at least twice as far as it is high. Its front faces the player. Something flat (a field, a track, a pool, a road) begins 3 units ahead, because from farther away nobody sees it. When an earlier change built something there, the new thing stands beside it, not behind it.
 - The camera follows behind the player, so what walks or flies behind the player is never seen. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT.
 - `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x.
+- A change to something the game has already (all cars, the horses, a weapon) is seen only when one of it is there: put one 8 units ahead, a vehicle with `spawnV('car',x,z,ry)`, or let the player hold it.
 - Zones and groups that only show nearby are for places people drive to later, not for what they just asked for.
 
 How big:
 - One unit is one metre. A person is 1.9 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor.
-- Take heights from `getH`, and give flat things on a slope a level base. `spawnNPC` makes at most 25 more people, and those more than 250 units away from the player vanish: build a larger crowd as your own Groups.
+- Take heights from `getH`. The ground is never quite level: give what is flat or wide a level base, as high as the highest ground under it. `spawnNPC` makes at most 25 more people, and those more than 250 units away from the player vanish: build a larger crowd as your own Groups.
 
 """
 # The lines that start the city game, and the lines that start it on foot on the meadow.
@@ -56,19 +57,19 @@ START = """  P.set(-CH-60,getH(-CH-60,0)+100,0);
   const ff=fwd();
   V.set(ff.x*60,8,ff.z*60);
 """
-ON_FOOT = """  P.set(-450,getH(-450,790)+1,790);
+ON_FOOT = """  P.set(-450,getH(-450,862)+1,862);
   yaw=Math.PI; pitch=-0.1;
   isFlying=false;mode='walk';
   V.set(0,0,0);
 """
 PLACES = """- The beach: start at x=850, z=-265 with `yaw=0`. Free sand ahead: x from 806 to 880, z from -290 to -455.
-- The desert: start at x=-340, z=-1420 with `yaw=Math.PI/2`. Free ahead: x from -355 to -500, z from -1510 to -1330.
+- The desert: start at x=-160, z=-960 with `yaw=Math.PI/2`. Free ahead: x from -165 to -300, z from -1010 to -905.
 - The middle of the city: start at x=-418, z=75 with `yaw=Math.PI/2`. Free ahead: an empty block, x from -456 to -486, z from 60 to 90.
 - Another place: on free ground, looking away from the city, because the whole city in the picture is slow on phones."""
 CITY_START = """The game starts in the air: the player glides from x=-810, y=108, z=0 slowly toward +z along the west edge of the city (x and z from -750 to 750), with the city on the left and the mountains on the right, and lands after 14 seconds near z=320. From up there people and cars cannot be seen and a castle is a small spot. So most wishes need another start. Take the first line that fits:
-1. The request changes the whole world (night, snow, the colour of the houses), or something that flies by itself: keep the start. What flies is around x=-790, y from 50 to 90, z from 380 to 450.
+1. The request changes the whole world (night, snow, the colour of the houses), or it is about something that flies by itself: keep the start. What flies is around x=-790, y from 50 to 90, z from 380 to 450.
 2. It names a place: build it there and let the game start there on foot (list below).
-3. Everything else, also what the player looks like, wears, holds or rides: let the game start on foot on the meadow at x=-450, z=790 with `yaw=Math.PI`. Free level grass ahead: x from -500 to -400, z from 805 to 985, and more on both sides, x from -385 to -315 and from -575 to -530.
+3. Everything else, also what the player looks like, wears, holds or rides: let the game start on foot on the meadow at x=-450, z=862 with `yaw=Math.PI`. Free grass ahead: x from -500 to -400, z from 865 to 985, and more on both sides, x from -385 to -315 and from -575 to -530.
 
 To start on foot, replace these five lines in `startGame()`
 """ + START + """with these four, here with the numbers of the meadow:
