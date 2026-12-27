@@ -31,7 +31,7 @@ try {
   for (const page of Object.keys(pages)) for (const [name, [width, height]] of Object.entries(WINDOWS)) {
     const html = await readFile(join(folder, `${page}.html`), 'utf8'), end = html.lastIndexOf('</script>'), phone = name.includes('phone');
     const body = `${html.slice(0, end)}
-window.game={P,V,getH,startGame,showTip,stand(){P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;pitch=-0.1;isFlying=false;mode='walk';V.set(0,0,0)}};
+window.game={P,V,getH,startGame,showTip,fires:()=>[Boolean(shooting),Boolean(keys['mouse0'])],stand(){P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;pitch=-0.1;isFlying=false;mode='walk';V.set(0,0,0)}};
 {const draw=R.render.bind(R);R.render=(...all)=>{if(window.drawing)draw(...all)}}
 ${html.slice(end)}`;
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone });
@@ -52,16 +52,26 @@ ${html.slice(end)}`;
     if (reads) await tab.waitForTimeout(2000);
     await tab.evaluate(() => { game.startGame(); play(30); });
     if (reads) await tab.waitForFunction(() => document.getElementById('tip').textContent.length > 20, null, { polling: 100, timeout: 5000 }).catch(() => assert.fail(`${page}, ${name}: the first hint never came`));
+    // Where the help promises the X key, it has to be the same as a click, also for what a world brings itself (its robot, its snowmen).
+    const x = await tab.evaluate(() => {
+      if (!['bottom-bar', 'ow-play-guide'].some(id => /\bX\b/.test(document.getElementById(id)?.textContent))) return null;
+      const press = type => { document.dispatchEvent(new KeyboardEvent(type, { code: 'KeyX', key: 'x', bubbles: true })); return game.fires(); };
+      return [press('keydown'), press('keyup')];
+    });
+    if (x) assert.deepEqual(x, [[true, true], [false, false]], `${page}, ${name}: X shoots like a click`);
+    if (page !== 'world' && !phone) assert.ok(x, `${page}, ${name}: the help names the X key`);
     await tab.evaluate(() => { game.stand(); play(30); });
     await tab.waitForTimeout(300); // the browser reports the height of the key help
     const seen = await tab.evaluate(says => {
+      // Where the instructions for the model put a counter: at the top in the middle. Worlds with two things to count put the second one below it.
+      const counter = document.createElement('div'); counter.textContent = 'RINGS 12/12'; counter.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);font:bold 24px monospace;color:#fff'; document.body.append(counter);
+      const bar = document.createElement('div'); bar.innerHTML = 'PIRATE SHIP<div style="height:12px;background:#f35"></div>'; bar.style.cssText = 'position:fixed;top:46px;left:50%;transform:translateX(-50%);width:40%;max-width:340px;text-align:center;font:bold 14px/1.3 monospace;color:#fff'; document.body.append(bar);
       game.showTip(says.tip);
       const boxes = {}, add = (id, element) => { const r = element?.getBoundingClientRect(); if (r?.width && r.height && getComputedStyle(element).visibility !== 'hidden') boxes[id] = [r.left, r.top, r.right, r.bottom].map(Math.round); };
       for (const [id, words] of Object.entries(says)) { const e = document.getElementById(id); e.textContent = words; e.style.transition = 'none'; e.style.opacity = '1'; add(id, e); }
       for (const id of ['controls-bar', 'ow-play-guide', 'btn-pause', 'btn-fs', 'joy-base', 'mobile-center-btns', 'weapon-hud']) add(id, document.getElementById(id));
       for (const e of document.querySelectorAll('#mobile-btns .m-btn')) add(e.id, e);
-      // Where the instructions for the model put a counter: at the top in the middle.
-      const counter = document.createElement('div'); counter.textContent = 'RINGS 12/12'; counter.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);font:bold 24px monospace;color:#fff'; document.body.append(counter); add('a counter', counter);
+      add('a counter', counter); add('a health bar', bar);
       return boxes;
     }, SAYS);
     if (pictures) { await tab.evaluate(() => { window.drawing = true; play(1); }); await tab.screenshot({ path: join(pictures, `${page}-${name.replace(/\W+/g, '-')}.jpg`), type: 'jpeg', quality: 80 }); }
@@ -80,7 +90,7 @@ ${html.slice(end)}`;
     if (!process.env.LOOK) { assert.deepEqual(wrong, [], `${page}, ${name}`); assert.deepEqual(errors, []); }
     await context.close();
   }
-  if (!process.env.LOOK) console.log('Every message, hint and number can be read, none of them lies on a button, and the first hint waits for the start.');
+  if (!process.env.LOOK) console.log('Every message, hint and number can be read, none of them lies on a button, the first hint waits for the start, and X shoots like a click.');
 } finally {
   await browser.close();
   await rm(folder, { recursive: true, force: true });

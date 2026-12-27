@@ -1,8 +1,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import re
 import unittest
 
-from app.backend.base_game_startup import MOBILE_INPUT, with_base_startup
+from app.backend.base_game_startup import MOBILE_INPUT, PLAY_KEYS, with_base_startup
 from app.backend.game_security import GAME_CSP, game_response
 
 
@@ -42,6 +43,14 @@ class BaseStartupTests(unittest.TestCase):
             self.assertEqual(dict(base.headers.items()) | {'content-length': ''},
                              dict(shared.headers.items()) | {'content-length': ''})
             self.assertEqual(game.read_bytes(), original)
+
+    def test_the_x_key_does_all_that_the_shoot_button_does(self):
+        # A world's own robot looks for `shooting` or keys['mouse0'], as the instructions for the model say.
+        game = Path('index.html').read_text(encoding='utf-8')
+        pressed = re.search(r"\(\)=>\{(shooting=true;keys\['mouse0'\]=true)\},", game)[1]
+        held = re.search(r'const holdFire=on=>\{(.+?)=on\};', PLAY_KEYS)[1].split('=')
+        self.assertLessEqual({part.split('=')[0] for part in pressed.split(';')}, set(held))
+        self.assertIn(PLAY_KEYS, with_base_startup(game))
 
     def test_unknown_or_split_module_is_unchanged(self):
         original = Path('index.html').read_text(encoding='utf-8')
