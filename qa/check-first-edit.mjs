@@ -149,6 +149,24 @@ for(const [width,options] of [[375,phone],[1440,desktop]]){
   assert.equal(await p.locator('#ow-img-preview').isVisible(),false);
   assert.deepEqual(t.posts,[]);assert.deepEqual(t.errors,[]);await t.c.close();
  }
+ // A pasted game design: too long says so at once and sends nothing; cut to fit, it goes out whole.
+ for(const [width,options] of [[375,phone],[1440,desktop]]){
+  const t=await fresh(options),p=t.p;await p.goto(base+'/');await p.locator('#ow-fab').click();await p.locator('#ow-panel.ow-open').waitFor();
+  const box=p.locator('#ow-input'),note=p.locator('#ow-length-note'),send=p.getByRole('button',{name:'Send game change',exact:true});
+  await box.fill('A rule of my game. '.repeat(1200));
+  assert.equal(await note.textContent(),'This text has 22,799 characters and one edit can read 16,000. Keep the part you want to see first, then send the rest as your next edit.');
+  await p.waitForFunction(()=>document.getElementById('ow-panel').getBoundingClientRect().right<=innerWidth);
+  const r=await note.boundingBox();assert.ok(r.x>=0&&r.x+r.width<=width&&r.y+r.height<=options.viewport.height,'length note inside the screen '+JSON.stringify(r));
+  await p.screenshot({path:`qa/first-edit/too-long-${width}.png`});
+  await send.click();await p.waitForTimeout(300);
+  assert.equal(t.posts.some(x=>x.path.startsWith('/api/chat')),false);assert.equal((await box.inputValue()).length,22800);
+  assert.equal(await p.locator('#ow-messages .ow-msg').count(),0);
+  const design='A rule of my game. '.repeat(840).trim();await box.fill(design);assert.equal(await note.textContent(),'');
+  // Look at the request and stop it there: the fixture's four tries for one address are used up above.
+  const pending=t.holdNext();await send.click();const route=await pending;
+  const sent=t.posts.filter(x=>x.path==='/api/chat');assert.equal(sent.length,1);assert.equal(sent[0].body.message,design);await route.abort();
+  assert.deepEqual(t.errors,[]);assert.deepEqual(t.external,[]);await t.c.close();
+ }
  // Returning editors and own-key mode never see the ideas card.
  for(const setup of [{ow_session_id:'00000000-0000-4000-8000-000000000000'},{ow_ai_funding:'byok'}]){
   const t=await fresh(desktop,setup),p=t.p;await p.goto(base+'/');await p.locator('#ow-included-status').filter({hasText:/attempts|Anthropic/}).waitFor();await p.waitForTimeout(300);
