@@ -47,6 +47,7 @@ from app.backend.accounts import export_account, delete_account, account_action
 from app.backend import contact_delivery
 from app.backend import included_ai
 from app.backend.island_design import router as island_design_router
+from app.backend.worlds import add_worlds, worlds, worlds_page
 from app.backend.agent import (
     run_agent,
     GAME_MODEL,
@@ -104,30 +105,51 @@ DEMO_OWNER_EMAIL = "demo@openworld.game"
 DEMO_OWNER_NAME = "OpenWorld"
 
 
-def _seed_store():
-    """Seed the store with demo published versions with unique visual themes."""
-    from app.backend.database import SessionLocal
+def _demo_owner(db):
+    """The account that owns the ready-made worlds. Nobody can sign in to it."""
     from app.backend.auth import hash_password
+
+    demo_user = db.query(User).filter(User.username == DEMO_OWNER_NAME).first()
+    if not demo_user:
+        demo_user = User(
+            email=DEMO_OWNER_EMAIL,
+            username=DEMO_OWNER_NAME,
+            password_hash=hash_password(str(uuid.uuid4())),
+        )
+        db.add(demo_user)
+        db.commit()
+        db.refresh(demo_user)
+    return demo_user
+
+
+def _add_worlds():
+    """The worlds of app/worlds. The site starts without them when something is wrong with one."""
+    from app.backend.database import SessionLocal
 
     db = SessionLocal()
     try:
-        # Get or create demo user
-        demo_user = db.query(User).filter(User.username == DEMO_OWNER_NAME).first()
-        if not demo_user:
-            demo_user = User(
-                email=DEMO_OWNER_EMAIL,
-                username=DEMO_OWNER_NAME,
-                password_hash=hash_password(str(uuid.uuid4())),
-            )
-            db.add(demo_user)
-            db.commit()
-            db.refresh(demo_user)
+        print('[Worlds] Up to date, written:', ', '.join(add_worlds(db, _demo_owner(db), VERSIONS_DIR)) or 'none')
+    except Exception as error:
+        db.rollback()
+        print('[Worlds] Not added:', type(error).__name__, error)
+    finally:
+        db.close()
+
+
+def _seed_store():
+    """Seed the store with demo published versions with unique visual themes."""
+    from app.backend.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        demo_user = _demo_owner(db)
 
         # Check if we need to (re)seed
         demo_published = (
             db.query(GameVersion)
             .filter(
-                GameVersion.user_id == demo_user.id, GameVersion.is_published == True
+                GameVersion.user_id == demo_user.id, GameVersion.is_published == True,
+                GameVersion.share_slug.notin_([world["slug"] for world in worlds()]),
             )
             .all()
         )
@@ -377,6 +399,7 @@ def on_startup():
     reconcile_deleted_accounts(DATA_DIR,VERSIONS_DIR)
     if os.environ.get("SEED_DEMO_STORE") == "1":
         _seed_store()
+    _add_worlds()
     snapshot(DATA_DIR, VERSIONS_DIR, get_base_game_path())
     threading.Thread(target=_recovery_loop, daemon=True, name='openworld-recovery').start()
     contact_delivery.start()
@@ -1469,6 +1492,11 @@ def open_world_browser_games_page():
 @app.get('/ai-open-world-game-maker')
 def ai_open_world_game_maker_page():
     return FileResponse(os.path.join(STATIC_DIR, 'ai-open-world-game-maker.html'), media_type='text/html')
+
+
+@app.get('/worlds')
+def ready_worlds_page():
+    return HTMLResponse(worlds_page())
 
 
 def _shared_version(db, share_slug):
