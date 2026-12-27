@@ -80,10 +80,19 @@ class FirstSight(unittest.TestCase):
         self.assertIn('You receive the parts of the game HTML that matter here', self.told(GAME))
         self.assertIn('You receive the FULL game HTML', self.told(GAME, own_key=True))
 
+    def test_the_free_keys_are_free(self):
+        free = re.search(r'one of the free keys ((?:[A-Z], )+[A-Z]) \(G is full screen, X shoots\)', agent.SYSTEM_PROMPT)[1].split(', ')
+        server = Path(agent.__file__).with_name('base_game_startup.py').read_text(encoding='utf-8')
+        for key in free:
+            self.assertNotIn(f"'Key{key}'", GAME + server)
+        for key in 'GX':
+            self.assertIn(f"event.code==='Key{key}'", server)
+        self.assertIn('<div id="mobile-center-btns">\n<div id="btn-veh-m" class="mc-btn">', GAME)
+
     def test_every_name_in_the_text_exists_in_the_game(self):
         text = self.told(GAME)
         names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.CITY_START + agent.OTHER_START + agent.WALKS + agent.FLIES + agent.OTHER_PLACE))
         self.assertGreater(len(names), 14)
-        for name in names - {'Math', 'window', 'fog'}:  # fog: a switch of every Three.js material
+        for name in names - {'Math', 'window', 'document', 'style', 'fog'}:  # fog: a switch of every Three.js material
             with self.subTest(name=name):
-                self.assertRegex(GAME, rf'(?:\b(?:const|let|var|function)\s+|[,;]\s*){name}\s*[=(,;]|THREE\.{name}\(')
+                self.assertRegex(GAME, rf'(?:\b(?:const|let|var|function)\s+|[,;]\s*){name}\s*[=(,;:]|THREE\.{name}\(')

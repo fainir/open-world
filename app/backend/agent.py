@@ -47,7 +47,7 @@ Where in front of the player:
 - In the sky the picture ends about 25 degrees above the horizon, and the game's own sun stands behind the player. A moon, a planet, a sunset or a rainbow hangs in front of the player and lower than that, in the usual start and on the meadow in the direction (0.25,0.25,1). A ball in the sky has a radius of 300 to 500 and `fog:false`, and the loop keeps it 3,000 units from the player in that direction, so that nobody reaches it.
 - To the side nothing reaches farther than 0.6 times its distance ahead (something flat may), because a small window shows no more. What moves on its own (a shark, a horse, a train) keeps its whole path inside that: something small, for example, goes around a point 20 units ahead in a circle with a radius of 6.
 - The camera follows 2 units behind the player, so what walks or flies behind the player is never seen, and a shake (`window._shakeIntensity`) is at most 0.3. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT.
-- What chases the player is at most 10 units high, starts 60 units ahead and 20 to one side, and moves 10 units a second (the player walks 8 and runs 22), so that they can get away. It stops beside the middle, where they see it: twice its height ahead and half of that to one side, a zombie 4 ahead and 2 to one side. Several go to places of their own.
+- What chases the player is at most 10 units high, starts 60 units ahead and 20 to one side, and moves 10 units a second (the player walks 8 and runs 22), so that they can get away. It stops beside the middle, where they see it: twice its height ahead and half of that to one side, a zombie 4 ahead and 2 to one side, and attacks from there. Several go to places of their own.
 - `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x.
 - A change to something the game has already (all cars, the horses, a weapon) is seen only when one of it is there: put one 6 units ahead and 3 to the side, a vehicle with `spawnV('car',x,z,ry)`. With `ry` = `yaw` + `Math.PI/2` it drives off straight ahead. What the player holds is covered by their body, so lay one there too.
 - People from `spawnNPC` walk away to the city, only 25 more are made, and those more than 250 units from the player vanish. People who stay and larger crowds are your own Groups, for example from `mkNPCMesh(n,false)`.
@@ -59,12 +59,18 @@ How big:
 - Take heights from `getH`. The ground is never quite level. For something flat, make it level, under the player too, with a new first line in `getH`, on the meadow `if(x>-480&&x<-420&&z>855&&z<985)return 3.5;` (elsewhere with the height 1 on the beach, 11 in the desert). Then the player and cars stand on it. The flat thing lies 0.1 higher. When it is larger than this, the level ground reaches 50 units farther than the flat thing on every side.
 
 Does it work when they try it:
+- What chases or attacks the player hurts them, otherwise there is nothing to play. Five hearts stand in the top left corner (`position:fixed;top:14px;left:14px;font-size:24px`). One goes when a shot hits the player, and while an attacker is where it stops or less than 3 units farther away, but at most one in 2 seconds; then `document.getElementById('fight-flash')` turns red for 0.2 seconds (`style.opacity`). After the last one big words in the middle say so for 3 seconds, and it begins again: five hearts, and the player, their own ride (in `vehicles`) and the attackers all back where they stood at first.
+- A counter, a clock or a health bar stands at the top in the middle (`position:fixed;top:14px;left:50%;transform:translateX(-50%)`). The right corner has the score and, on a phone, two buttons.
+- What gets nowhere for 5 seconds starts again somewhere else, where no house stands (`colBldg(x,z)`): an attacker behind a wall, a ball in a corner. An attacker that is left more than 100 units behind starts again 60 units ahead.
 - What attacks the player can be shot, also when nobody asks for that: in the shooting code, beside the hit test for `npcs`, it gets a hit test of its own size, loses health and falls. The minigun in the player's hand reaches only 180 units, so the hit test of a giant that stands farther away leaves out `w.range`.
 - What a walking player throws starts in front of their chest and flies level, along `fwd()`, with 60 units a second and a gravity of 4. A person in the middle of the picture is then hit between their hips and their chest, so a hit counts on the whole body, not only on the head. Along `flyFwd()` it misses: somebody who walks does not see their `pitch`.
 - Fire or a beam out of something the player rides is seen from behind, and a thin one hides behind the body. Make it a cone twice as long as the body and at its end as wide as it is long, and show it without a pause while the button is held. `emit()` makes only small sparks.
+- The camera stands 12 units behind a rider who flies and 3 above them, for other rides 6 and 2. A longer ride of your own would fill the whole picture, so give it a place of its own in the line `if(cv){camD=`: its `camD` is as long as the ride, its `camH` a third of that.
+- A ride that flies sinks to the ground when the player leaves it in the air, otherwise it hangs there for good.
+- Rings or gates to fly or drive through begin straight ahead of the ride and go around in a wide circle, one second apart at its top speed (120 units for `ms:120`).
 - What players collect, throw or kick is at least 0.6 wide.
 - A ramp from `mkRamp` throws a fast car 130 to 600 units far. Set `ramps[ramps.length-1].launch=8` right after it: then the car lands 60 to 110 units ahead, so put the ramp where the road goes straight on that far.
-- A race or a game that is over starts again by itself after 5 seconds.
+- When all is collected or found, or a race or a game is over, it starts again by itself after 5 seconds, with the things at new places.
 
 """
 # The lines that start the city game, and the lines that start it on foot on the meadow.
@@ -265,7 +271,7 @@ The game runs on BOTH desktop and mobile. The gameplay is the same — same worl
 
 **When modifying controls or UI:**
 - ALL UI and gameplay changes MUST work on both desktop and mobile
-- If you add a new keyboard action, also add a mobile button or map it to an existing touch control
+- A new keyboard action gets one of the free keys Q, T, Z, H (G is full screen, X shoots), and a mobile button too: `<div class="mc-btn">` in `#mobile-center-btns`, where it covers nothing, or an existing touch control
 - If you add a new mobile button, also add a keyboard shortcut for desktop
 - Never remove or break the `isMobile` checks or mobile touch event handlers
 - The `keys` object is shared — mobile buttons set the same key states (e.g., `keys['KeyW']`, `keys['mouse0']`) so the game logic works identically
