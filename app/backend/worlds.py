@@ -1,0 +1,92 @@
+"""Worlds to play at once, and to change further.
+
+Every file in app/worlds is one world: the sentences that were typed into the editor and the edits
+Claude made to the city after them. At start each becomes a shared world of the OpenWorld account,
+built from this build's own index.html. A world keeps its id and its address for good, a changed
+file updates its world, and no other row or file is touched.
+"""
+
+import hashlib
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from functools import lru_cache
+from html import escape
+from pathlib import Path
+
+from .agent import DEFAULT_GAME_PATH, PATCH_BLOCK
+from .models import ChatSession, GameVersion
+
+FOLDER = Path(__file__).resolve().parents[1] / 'worlds'
+PAGE = Path(__file__).resolve().parents[1] / 'static' / 'worlds.html'
+SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+
+
+def read_world(path):
+    """The header lines (title, about, picture, typed), then the edits in the editor's own format."""
+    head, _, edits = path.read_text(encoding='utf-8').partition('\n\n')
+    lines = [line.partition(': ')[::2] for line in head.splitlines()]
+    world = {'slug': path.stem, 'typed': [value for key, value in lines if key == 'typed'],
+             'edits': PATCH_BLOCK.findall(edits), **{key: value for key, value in lines if key != 'typed'}}
+    if not SLUG.fullmatch(path.stem) or not world['typed'] or not world['edits'] or not all(world.get(key) for key in ('title', 'about', 'picture', 'place')):
+        raise ValueError(f'{path.name} is not a complete world')
+    return world
+
+
+@lru_cache(maxsize=1)
+def worlds():
+    """All worlds in the order of the page: the number in the header line "place"."""
+    return sorted((read_world(path) for path in FOLDER.glob('*.txt')), key=lambda world: int(world['place']))
+
+
+def build_world(world, city):
+    """The city with every edit in its one place, or an error: a world is never half built."""
+    for before, after in world['edits']:
+        if city.count(before) != 1:
+            raise ValueError(f"{world['slug']}: an edit does not fit the city: {before[:80]!r}")
+        city = city.replace(before, after)
+    return city
+
+
+def add_worlds(db, owner, versions_dir):
+    """Bring the shared worlds up to date with app/worlds. Returns the addresses that were written."""
+    city = Path(DEFAULT_GAME_PATH).read_text(encoding='utf-8')
+    written = []
+    for world in worlds():
+        world_id = str(uuid.uuid5(uuid.NAMESPACE_URL, 'https://open-world.gg/shared/' + world['slug']))
+        version = db.get(GameVersion, world_id)
+        name = world_id + '.html'
+        target = Path(versions_dir) / name
+        html = build_world(world, city)
+        if not target.exists() or hashlib.sha256(target.read_bytes()).digest() != hashlib.sha256(html.encode()).digest():
+            fresh = target.with_suffix('.new')
+            fresh.write_text(html, encoding='utf-8')
+            os.replace(fresh, target)
+            written.append(world['slug'])
+        if version is None:
+            session = db.get(ChatSession, world_id) or ChatSession(id=world_id, user_id=owner.id)
+            db.add(session)
+            version = GameVersion(id=world_id, session_id=world_id, user_id=owner.id, version_number=1, file_path=name,
+                                  share_slug=world['slug'], is_shared=True, is_published=True,
+                                  published_at=datetime.now(timezone.utc))
+            db.add(version)
+        version.description, version.publish_title = world['about'], world['title']
+        db.commit()
+    return written
+
+
+def _card(world):
+    slug, title = world['slug'], escape(world['title'])
+    typed = ''.join(f'<li>{escape(line)}</li>' for line in world['typed'])
+    return (f'<article class="world"><a class="picture" href="/shared/{slug}">'
+            f'<img src="/static/worlds/{slug}.webp" width="640" height="360" alt="{escape(world["picture"])}" loading="lazy"></a>'
+            f'<h2>{title}</h2><p>{escape(world["about"])}</p>'
+            f'<p class="go"><a class="button" href="/shared/{slug}">Play<span class="for-readers"> {title}</span></a>'
+            f'<a href="/remix/{slug}">Change it<span class="for-readers">: {title}</span></a></p>'
+            f'<p class="typed-by">We typed this to make it:</p><ol class="typed">{typed}</ol></article>')
+
+
+@lru_cache(maxsize=1)
+def worlds_page():
+    return PAGE.read_text(encoding='utf-8').replace('<!-- WORLDS -->', '\n'.join(map(_card, worlds())))

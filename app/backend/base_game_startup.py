@@ -62,6 +62,7 @@ window.addEventListener('blur',()=>holdFire(false));
 
 STARTUP = '''<style>
 #overlay:has(#ow-base-status:not([hidden])){cursor:default}
+#overlay h1{max-width:calc(100% - 32px);text-align:center;text-wrap:balance}
 #overlay #ow-base-status{color:#fff;text-align:center;margin:0 16px 12px;animation:ow-base-wait 1.6s ease-in-out infinite alternate}
 @keyframes ow-base-wait{to{opacity:.45}}
 @media(prefers-reduced-motion:reduce){#overlay #ow-base-status{animation:none}}

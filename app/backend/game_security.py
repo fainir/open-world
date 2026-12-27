@@ -159,7 +159,7 @@ WITHOUT_SCRIPT = '''<noscript><style>.ow-words{position:fixed;inset:0;z-index:10
 <li>Play on a computer with keyboard and mouse, or on a phone with an on-screen stick and buttons.</li></ul>
 <h2>What it costs</h2>
 <p>Playing is free. A limited number of AI edits is included while the beta runs. For more you can use your own Anthropic key, and Anthropic bills you. OpenWorld sells no paid plan. <a href="/terms">Terms and costs</a></p>
-<p><a href="/ai-open-world-game-maker">AI open world game maker</a><br><a href="/open-world-browser-games">11 free open world browser games, tested</a><br><a href="/rosebud-alternative">OpenWorld compared with Rosebud AI</a><br><a href="https://github.com/fainir/open-world">Source code on GitHub</a><br><a href="/privacy">Privacy</a><br><a href="/contact">Contact</a></p></div></div></noscript>'''
+<p><a href="/worlds">Open worlds to play now</a><br><a href="/ai-open-world-game-maker">AI open world game maker</a><br><a href="/open-world-browser-games">11 free open world browser games, tested</a><br><a href="/rosebud-alternative">OpenWorld compared with Rosebud AI</a><br><a href="https://github.com/fainir/open-world">Source code on GitHub</a><br><a href="/privacy">Privacy</a><br><a href="/contact">Contact</a></p></div></div></noscript>'''
 
 
 def studio_shell(overlay):

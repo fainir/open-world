@@ -81,7 +81,7 @@ The persistent account-ID-only deletion log is included in new snapshots. An old
 | BASE_GAME_PATH | Optional explicit base game; default is the persistent copy |
 | STUDIO_ORIGINS | Existing allowed studio origin list; no widened scope is required |
 | OPENWORLD_MODEL | Existing Sonnet default or explicit supported Opus override |
-| SEED_DEMO_STORE | Keep disabled on production; no automatic reseeding |
+| SEED_DEMO_STORE | Keep disabled on production; no automatic reseeding. The worlds of `/worlds` do not need it: the server adds them at start from `app/worlds` |
 | PORT | Existing hosting listener port |
 
 Keep provider keys private. Run `bash scripts/ci-local.sh` for local dependency checks, Python compilation and synthetic tests.

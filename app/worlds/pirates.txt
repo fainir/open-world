@@ -1,0 +1,208 @@
+title: Pirate ship
+about: A giant pirate ship stands on the beach and fires its cannons at you. Find the three treasure chests in the sand, or shoot until the ship sinks.
+picture: A giant brown pirate ship with black sails and a white skull towers over a small player on a white beach
+place: 7
+typed: put a giant pirate ship at the beach that shoots cannonballs at me
+typed: hide three treasure chests in the sand and count how many i found
+typed: nothing happens when i shoot the ship. let me sink it, give it a health bar and make my hearts red
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Pirate ship</title>
+>>>SEARCH
+<<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>PIRATE SHIP</h1>
+>>>SEARCH
+<<<SEARCH
+<div id="tip"></div>
+===
+<div id="tip"></div>
+<div id="p-hearts" style="position:fixed;top:14px;left:14px;font-size:24px;letter-spacing:2px;color:#f35;text-shadow:0 1px 4px #000;pointer-events:none">&#x2665;&#x2665;&#x2665;&#x2665;&#x2665;</div>
+<div id="p-gameover" style="display:none;position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);font-size:40px;font-weight:bold;color:#ff5544;text-shadow:0 2px 8px #000;pointer-events:none;white-space:nowrap">THE PIRATES WON!</div>
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(785,getH(785,-460)+1,-460);
+  yaw=0; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+===
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+>>>SEARCH
+<<<SEARCH
+              }}}
+          // Weapon-specific trail colors
+===
+              }}}
+          // ─── Hitscan damage to the pirate ship (its own size, no range limit) ───
+          if(_pship.alive){const psDn=dir.clone().normalize();const toPS=new THREE.Vector3().subVectors(_pship.c,gunPos),pjP=toPS.dot(psDn);
+            if(pjP>0){const clP=gunPos.clone().add(psDn.clone().multiplyScalar(pjP));
+              if(clP.distanceTo(_pship.c)<55){_pship.hp-=w.dmg;
+                for(let e=0;e<3;e++)emit(clP.clone(),new THREE.Vector3((Math.random()-.5)*8,Math.random()*6,(Math.random()-.5)*8));
+                if(_pship.hp<=0)_psSinkNow()}}}
+          // Weapon-specific trail colors
+>>>SEARCH
+<<<SEARCH
+  // ═══ NPCs & FESTIVAL ═══
+===
+  // ═══ NPCs & FESTIVAL ═══
+  _psUpdate(dt);
+  _chestUpdate(dt);
+>>>SEARCH
+<<<SEARCH
+
+// ══════════════ LOOP ══════════════
+===
+
+// ══════════════ PIRATE SHIP ON THE BEACH ══════════════
+const _PS_X=745,_PS_Z=-625,_psH=getH(_PS_X,_PS_Z);
+const _psHullM=new THREE.MeshStandardMaterial({color:0x5a3a1e,roughness:.8});
+const _psDeckM=new THREE.MeshStandardMaterial({color:0x9a6a3a,roughness:.8});
+const _psWoodM=new THREE.MeshStandardMaterial({color:0x3a2410,roughness:.9});
+const _psGunM=new THREE.MeshStandardMaterial({color:0x222222,metalness:.7,roughness:.4});
+const _psSailM=new THREE.MeshStandardMaterial({color:0x151515,roughness:.9,side:THREE.DoubleSide});
+const _psSkullM=new THREE.MeshBasicMaterial({color:0xeeeeee,side:THREE.DoubleSide});
+const _psCannonX=[-36,-24,-12,12,24,36];
+const _psShip=new THREE.Group();_psShip.position.set(_PS_X,_psH,_PS_Z);
+function _psPart(geo,mat,x,y,z){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);_psShip.add(m);return m}
+_psPart(new THREE.BoxGeometry(110,12,24),_psHullM,0,4,0);
+_psPart(new THREE.ConeGeometry(7,22,4),_psHullM,66,4,0).rotation.z=-Math.PI/2;
+_psPart(new THREE.BoxGeometry(106,1,22),_psDeckM,0,10.5,0);
+_psPart(new THREE.BoxGeometry(22,8,20),_psDeckM,-40,15,0);
+_psPart(new THREE.BoxGeometry(14,5,16),_psHullM,-40,21.5,0);
+for(const x of _psCannonX)_psPart(new THREE.CylinderGeometry(1.2,1.2,6,8),_psGunM,x,8,14).rotation.x=Math.PI/2;
+for(const x of [-26,0,26]){
+  _psPart(new THREE.CylinderGeometry(.6,.8,40,6),_psWoodM,x,30.5,0);
+  _psPart(new THREE.PlaneGeometry(20,18),_psSailM,x,29,.8);
+}
+_psPart(new THREE.CircleGeometry(3,10),_psSkullM,0,29,1.2);
+_psPart(new THREE.PlaneGeometry(8,4),_psSailM,4,51,0);
+scene.add(_psShip);
+const _pship={alive:true,hp:600,sinkT:0,reload:1.5,cannonIdx:0,c:new THREE.Vector3(_PS_X,_psH+10,_PS_Z)};
+let _pHearts=5,_pHurtCd=0,_pOver=false;
+const _psBallGeo=new THREE.SphereGeometry(.6,8,6),_psBallM=new THREE.MeshStandardMaterial({color:0x222222,roughness:.6});
+const _psBalls=[];
+for(let i=0;i<12;i++){const m=new THREE.Mesh(_psBallGeo,_psBallM);m.visible=false;scene.add(m);_psBalls.push({mesh:m,vel:new THREE.Vector3(),life:0})}
+const _psBarEl=document.createElement('div');
+_psBarEl.style.cssText='position:fixed;top:44px;left:50%;transform:translateX(-50%);width:260px;display:none;pointer-events:none;text-align:center;font-family:"Courier New",monospace;font-weight:bold;font-size:14px;color:#fff;text-shadow:0 1px 4px #000';
+_psBarEl.innerHTML='PIRATE SHIP<div style="height:12px;margin-top:3px;border:2px solid #fff;border-radius:4px;background:rgba(0,0,0,.6);overflow:hidden"><div id="ps-hp-fill" style="height:100%;width:100%;background:#e33"></div></div>';
+hud.appendChild(_psBarEl);
+const _psBarFill=_psBarEl.querySelector('#ps-hp-fill');
+function _psRenderHearts(){document.getElementById('p-hearts').textContent='\u2665'.repeat(_pHearts)}
+function _psRestore(){
+  _pship.alive=true;_pship.hp=600;_pship.sinkT=0;_pship.reload=1.5;
+  _psShip.rotation.set(0,0,0);_psShip.position.set(_PS_X,_psH,_PS_Z);
+  for(const b of _psBalls){b.life=0;b.mesh.visible=false}
+}
+function _psSinkNow(){_pship.alive=false;_pship.sinkT=0;score+=500;comboCount++;comboTimer=2;showTip('The pirate ship is going down!')}
+function _psHurt(){
+  if(_pHurtCd>0||_pOver)return;
+  _pHurtCd=2;_pHearts--;_psRenderHearts();
+  const ff=document.getElementById('fight-flash');
+  ff.style.opacity='1';setTimeout(()=>ff.style.opacity='0',200);
+  if(_pHearts<=0){
+    _pOver=true;document.getElementById('p-gameover').style.display='block';
+    setTimeout(_psReset,3000);
+  }
+}
+function _psReset(){
+  _pHearts=5;_pHurtCd=0;_pOver=false;_psRenderHearts();
+  document.getElementById('p-gameover').style.display='none';
+  if(currentVeh)dismountVehicle();
+  P.set(785,getH(785,-460)+1,-460);yaw=0;pitch=-0.1;isFlying=false;mode='walk';V.set(0,0,0);hVel.set(0,0);
+  _psRestore();
+}
+function _psFire(idx){
+  const b=_psBalls.find(q=>q.life<=0);if(!b)return;
+  const m=new THREE.Vector3(_PS_X+_psCannonX[idx],_psH+8,_PS_Z+17.5);
+  const tg=new THREE.Vector3(P.x+(Math.random()-.5)*5,P.y+1,P.z+(Math.random()-.5)*5);
+  const t=Math.max(1.2,Math.hypot(tg.x-m.x,tg.z-m.z)/60);
+  b.mesh.position.copy(m);
+  b.vel.set((tg.x-m.x)/t,(tg.y-m.y)/t+2*t,(tg.z-m.z)/t);
+  b.life=t+1;b.mesh.visible=true;
+  for(let e=0;e<4;e++)emit(m,new THREE.Vector3((Math.random()-.5),1,(Math.random()-.5)));
+}
+function _psUpdate(dt){
+  if(_pHurtCd>0)_pHurtCd-=dt;
+  const _psNear=_pship.alive&&Math.hypot(P.x-_PS_X,P.z-_PS_Z)<300;
+  _psBarEl.style.display=_psNear?'block':'none';
+  if(_psNear)_psBarFill.style.width=Math.max(0,_pship.hp/600*100)+'%';
+  if(_pship.alive){
+    const dx=P.x-_PS_X,dz=P.z-_PS_Z,d=Math.hypot(dx,dz);
+    if(d<40)_psHurt();
+    if(d<200&&!_pOver){
+      _pship.reload-=dt;
+      if(_pship.reload<=0){
+        _pship.reload=2.4;
+        for(let k=0;k<3;k++){_psFire(_pship.cannonIdx);_pship.cannonIdx=(_pship.cannonIdx+1)%_psCannonX.length}
+      }
+    }
+  }else{
+    _pship.sinkT+=dt;
+    const k=Math.min(_pship.sinkT/4,1);
+    _psShip.rotation.x=-k*Math.PI/2*0.9;
+    _psShip.position.y=_psH-k*6;
+    if(_pship.sinkT>25)_psRestore();
+  }
+  for(const b of _psBalls){
+    if(b.life<=0)continue;
+    b.life-=dt;b.vel.y-=4*dt;b.mesh.position.addScaledVector(b.vel,dt);
+    const p=b.mesh.position;
+    const dx=p.x-P.x,dy=p.y-(P.y+1),dz=p.z-P.z;
+    if(dx*dx+dy*dy+dz*dz<1.6){_psHurt();b.life=0}
+    else if(p.y<getH(p.x,p.z))b.life=0;
+    if(b.life<=0){b.mesh.visible=false;for(let e=0;e<4;e++)emit(p,new THREE.Vector3((Math.random()-.5)*2,Math.random()*2,(Math.random()-.5)*2))}
+  }
+}
+_psRenderHearts();
+
+// ══════════════ BEACH TREASURE CHESTS ══════════════
+const _chestSets=[[[772,-470],[797,-478],[780,-486]],[[778,-472],[793,-488],[771,-482]]];
+let _chestSetIdx=0,_chestCount=0,_chestResetT=0;
+const _chestBodyM=new THREE.MeshStandardMaterial({color:0x6b4423,roughness:.8});
+const _chestGoldM=new THREE.MeshStandardMaterial({color:0xddaa33,roughness:.4,metalness:.5,emissive:0x664400,emissiveIntensity:.5});
+const _chests=[];
+for(let i=0;i<3;i++){const g=new THREE.Group();
+  const cb=new THREE.Mesh(new THREE.BoxGeometry(1.4,.8,1),_chestBodyM);cb.position.y=.4;g.add(cb);
+  const cl=new THREE.Mesh(new THREE.BoxGeometry(1.4,.3,1),_chestGoldM);cl.position.y=.95;g.add(cl);
+  scene.add(g);_chests.push({g,x:0,z:0,found:false})}
+const _chestHud=document.createElement('div');
+_chestHud.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);font-size:20px;font-weight:bold;color:#ffd24a;text-shadow:0 1px 4px #000;pointer-events:none;white-space:nowrap';
+hud.appendChild(_chestHud);
+function _chestHudUpdate(){_chestHud.textContent='CHESTS '+_chestCount+'/3'}
+function _chestPlace(set){_chests.forEach((c,i)=>{const[x,z]=set[i];c.x=x;c.z=z;c.found=false;c.g.position.set(x,getH(x,z)-.25,z);c.g.rotation.y=Math.random()*Math.PI;c.g.visible=true})}
+function _chestUpdate(dt){
+  if(_chestResetT>0){_chestResetT-=dt;if(_chestResetT<=0){_chestSetIdx=(_chestSetIdx+1)%2;_chestCount=0;_chestPlace(_chestSets[_chestSetIdx]);_chestHudUpdate()}return}
+  for(const c of _chests){if(c.found)continue;
+    const dx=P.x-c.x,dz=P.z-c.z;
+    if(dx*dx+dz*dz<6.25&&Math.abs(P.y-c.g.position.y)<2.5){
+      c.found=true;c.g.visible=false;_chestCount++;score+=200;_chestHudUpdate();
+      for(let e=0;e<10;e++)emit(c.g.position.clone().add(new THREE.Vector3(0,1,0)),new THREE.Vector3((Math.random()-.5)*6,3+Math.random()*4,(Math.random()-.5)*6));
+      if(_chestCount>=3){_chestResetT=5;showTip('You found all 3 chests! New ones are buried in 5 seconds')}
+      else showTip('Chest found! '+_chestCount+'/3')}}
+}
+_chestPlace(_chestSets[0]);_chestHudUpdate();
+
+// ══════════════ LOOP ══════════════
+>>>SEARCH
+<<<SEARCH
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'Pirate ship on the beach! Tap SHOOT to fire':'Pirate ship on the beach! Click to shoot, B=weapons, V=vehicles')},1500);
+>>>SEARCH

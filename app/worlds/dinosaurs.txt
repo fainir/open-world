@@ -1,0 +1,190 @@
+title: Dinosaur valley
+about: Dinosaurs as tall as houses walk around and roar. A T-rex hunts you, and a clock counts how long you survive.
+picture: Three green dinosaurs as tall as houses on a meadow, with a small player in front of them
+place: 3
+typed: add big dinosaurs that walk around and roar
+typed: let a T-rex chase me and count how long I survive
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Dinosaur valley</title>
+>>>SEARCH
+<<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>DINOSAUR VALLEY</h1>
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+===
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+>>>SEARCH
+<<<SEARCH
+              }}}
+          // ─── Hitscan damage to aliens (alive + dead) ───
+===
+              }}}
+          // ─── Hitscan damage to the T-rex (its own size) ───
+          if(trex&&!trex.dead){
+            const dN=dir.clone().normalize(),tc=trex.root.position.clone().add(new THREE.Vector3(0,5,0));
+            const pjT=new THREE.Vector3().subVectors(tc,gunPos).dot(dN);
+            if(pjT>0&&pjT<w.range&&gunPos.clone().add(dN.clone().multiplyScalar(pjT)).distanceTo(tc)<7){
+              trex.hp-=w.dmg;spawnBlood(tc,6);
+              if(trex.hp<=0){trex.dead=true;trex.respT=5;trex.root.rotation.z=Math.PI/2;trex.root.position.y+=2.5;score+=500;showTip('T-rex down! It comes back in 5 seconds')}}}
+          // ─── Hitscan damage to aliens (alive + dead) ───
+>>>SEARCH
+<<<SEARCH
+  updateNPCs(dt);
+===
+  updateNPCs(dt);
+  updateDinos(dt);
+  updateTRex(dt);
+>>>SEARCH
+<<<SEARCH
+// ══════════════ LOOP ══════════════
+===
+// ══════════════ LOOP ══════════════
+// ══════════════ DINOSAURS (meadow, walk around and roar) ══════════════
+const dinoSkinM=new THREE.MeshStandardMaterial({color:0x4f8a3c,roughness:.8});
+const dinoBellyM=new THREE.MeshStandardMaterial({color:0xc9b77a,roughness:.8});
+const dinoEyeM=new THREE.MeshStandardMaterial({color:0xffdd33,emissive:0xffaa00,emissiveIntensity:1.2});
+const dinos=[];
+function dinoRoar(){
+  try{
+    if(!window._dinoAC)window._dinoAC=new (window.AudioContext||window.webkitAudioContext)();
+    const ac=window._dinoAC,t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+    o.type='sawtooth';o.frequency.setValueAtTime(110,t);o.frequency.linearRampToValueAtTime(40,t+1.6);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.4,t+0.25);g.gain.exponentialRampToValueAtTime(0.0001,t+1.8);
+    o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+1.9);
+  }catch(e){}
+}
+function mkDino(){
+  const root=new THREE.Group(),body=new THREE.Group(),head=new THREE.Group(),legs=[];
+  root.add(body);
+  const part=(w,h,d,m,x,y,z,p)=>{const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);(p||body).add(k)};
+  part(14,10,24,dinoSkinM,0,21,-2);
+  part(10,5,20,dinoBellyM,0,16,-2);
+  part(6,6,8,dinoSkinM,0,19,-17);
+  head.position.set(0,24,10);body.add(head);
+  part(8,10,8,dinoSkinM,0,-2,0,head);
+  part(10,9,12,dinoSkinM,0,4,4,head);
+  part(1.2,1.2,1.2,dinoEyeM,-5.2,5,7,head);
+  part(1.2,1.2,1.2,dinoEyeM,5.2,5,7,head);
+  for(const [x,z] of [[-5,8],[5,8],[-5,-7],[5,-7]]){
+    const hip=new THREE.Group();hip.position.set(x,16,z);body.add(hip);legs.push(hip);
+    part(4,16,4,dinoSkinM,0,-8,0,hip);
+    part(5,2,7,dinoBellyM,0,-15,1,hip);
+  }
+  return{root,head,legs};
+}
+function spawnDino(cx,cz,phase){const d=mkDino();scene.add(d.root);dinos.push({...d,cx,cz,phase,t:0,roarT:0,nextRoar:3+Math.random()*4})}
+spawnDino(-423,944,0);
+spawnDino(-477,944,Math.PI);
+function updateDinos(dt){
+  for(const d of dinos){
+    d.t+=dt;
+    const a=d.t*0.2+d.phase-Math.PI/2;
+    const x=d.cx+Math.cos(a)*8,z=d.cz+Math.sin(a)*8;
+    d.root.position.set(x,getH(x,z),z);
+    d.root.rotation.y=Math.atan2(-Math.sin(a),Math.cos(a));
+    const w=d.t*5;
+    d.legs.forEach((h,i)=>{h.rotation.x=Math.sin(w+(i===0||i===3?0:Math.PI))*0.35});
+    d.nextRoar-=dt;
+    if(d.nextRoar<=0){d.nextRoar=6+Math.random()*6;d.roarT=1.8;dinoRoar()}
+    d.roarT=Math.max(0,d.roarT-dt);
+    d.head.rotation.x=d.roarT>0?-0.5*Math.sin(Math.PI*(1-d.roarT/1.8)):0;
+  }
+}
+
+// ══════════════ T-REX CHASE (survive as long as you can) ══════════════
+let trex=null;const trChase={hearts:5,t:0,sec:-1,lastHit:-9,over:0,best:0,home:null,homeYaw:0,ride:null,vh:null,hudEl:null,timerEl:null,msgEl:null};
+const TR_STOP=Math.hypot(20,10);
+function mkTRex(){
+  const root=new THREE.Group(),body=new THREE.Group(),legs=[];
+  root.add(body);
+  const part=(w,h,d,m,x,y,z,p)=>{const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);(p||body).add(k)};
+  part(4.5,4,9,dinoSkinM,0,5,-.5);part(3,2,6,dinoBellyM,0,3.6,-.5);part(2.2,2.4,8,dinoSkinM,0,4.6,-8.5);
+  part(3.6,3.4,5,dinoSkinM,0,8,6.5);part(2.6,1.2,4,dinoBellyM,0,6.6,7.5);
+  part(.5,.5,.5,dinoEyeM,-1.85,8.4,8);part(.5,.5,.5,dinoEyeM,1.85,8.4,8);
+  for(const x of[-1.6,1.6]){const hip=new THREE.Group();hip.position.set(x,4.5,0);body.add(hip);legs.push(hip);
+    part(1.6,4.5,1.6,dinoSkinM,0,-2.25,0,hip);part(1.8,.8,3.2,dinoBellyM,0,-4.1,.8,hip)}
+  return{root,legs,hp:700,dead:false,respT:0,still:0,lx:0,lz:0}
+}
+// Spot `ahead` units in front of (px,pz) and `side` to the player's left (+) or right (-), facing yaw yw
+function trSpot(px,pz,yw,ahead,side){const fx=-Math.sin(yw),fz=-Math.cos(yw);return{x:px+fx*ahead+fz*side,z:pz+fz*ahead-fx*side}}
+// A free spot 60 units from the player, where no house stands
+function trNear(){
+  for(let i=0;i<20;i++){
+    const a=Math.random()*Math.PI*2,d=60+Math.random()*30;
+    const p=i<2?trSpot(P.x,P.z,yaw,60,i?-20:20):{x:P.x+Math.sin(a)*d,z:P.z+Math.cos(a)*d};
+    if(!colBldg(p.x,p.z,3))return p}
+  return trSpot(P.x,P.z,yaw,60,20)
+}
+function trPlace(p){trex.root.position.set(p.x,getH(p.x,p.z),p.z);trex.root.rotation.set(0,0,0);trex.still=0;trex.lx=p.x;trex.lz=p.z}
+function initTRex(){
+  const C=trChase;
+  C.home=P.clone();C.homeYaw=yaw;
+  C.vh=new Map(vehicles.map(v=>[v,{x:v.mesh.position.x,y:v.mesh.position.y,z:v.mesh.position.z,ry:v.mesh.rotation.y}]));
+  C.hudEl=document.createElement('div');C.hudEl.style.cssText='position:fixed;top:14px;left:14px;font-size:24px;color:#f35;z-index:7;text-shadow:0 0 4px #000';
+  C.timerEl=document.createElement('div');C.timerEl.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#fff;font-family:"Courier New",monospace;font-size:20px;font-weight:bold;z-index:7;text-shadow:0 0 6px #000';
+  C.msgEl=document.createElement('div');C.msgEl.style.cssText='position:fixed;top:32%;left:5%;width:90%;text-align:center;font-size:34px;font-weight:bold;color:#fff;text-shadow:0 0 10px #000;z-index:8;opacity:0;pointer-events:none';
+  hud.append(C.hudEl,C.timerEl,C.msgEl);
+  C.hudEl.textContent='\u2665\u2665\u2665\u2665\u2665';
+  trex=mkTRex();scene.add(trex.root);
+  trPlace(trSpot(C.home.x,C.home.z,C.homeYaw,60,20));
+  dinoRoar();
+}
+function updateTRex(dt){
+  if(!trex){if(!gameStarted)return;initTRex()}
+  const C=trChase,pos=trex.root.position;
+  if(C.over>0){C.over-=dt;if(C.over>0)return;
+    // Start again: five hearts, the player, their ride and the T-rex back where they stood at first
+    C.over=0;C.msgEl.style.opacity='0';C.hearts=5;C.hudEl.textContent='\u2665\u2665\u2665\u2665\u2665';C.t=0;C.lastHit=-9;
+    P.copy(C.home);V.set(0,0,0);hVel.set(0,0);yaw=C.homeYaw;isFlying=false;mode='walk';
+    if(C.ride&&C.vh.has(C.ride)){const h=C.vh.get(C.ride),r=C.ride;r.mesh.position.set(h.x,h.y,h.z);r.mesh.rotation.y=h.ry;r.x=h.x;r.y=h.y;r.z=h.z;r.speed=0}
+    C.ride=null;trex.hp=700;trex.dead=false;trPlace(trSpot(C.home.x,C.home.z,C.homeYaw,60,20));return}
+  C.t+=dt;
+  const s=C.t|0;if(s!==C.sec){C.sec=s;C.timerEl.textContent=`SURVIVED ${s} s`}
+  if(trex.dead){trex.respT-=dt;if(trex.respT<=0){trex.dead=false;trex.hp=700;trPlace(trNear())}return}
+  const st=trSpot(P.x,P.z,yaw,20,10),dx=st.x-pos.x,dz=st.z-pos.z,dd=Math.hypot(dx,dz),dP=Math.hypot(pos.x-P.x,pos.z-P.z);
+  if(dP>100){trPlace(trNear());return}
+  const moving=dd>0.3;
+  if(moving){const sp=Math.min(10*dt,dd);pos.x+=dx/dd*sp;pos.z+=dz/dd*sp}
+  pos.y=getH(pos.x,pos.z);
+  trex.root.rotation.y=Math.atan2(P.x-pos.x,P.z-pos.z);
+  trex.legs.forEach((h,i)=>{h.rotation.x=moving?Math.sin(C.t*8+(i?Math.PI:0))*.4:0});
+  // Stuck for 5 seconds (wall or house): start again somewhere else
+  if(Math.hypot(pos.x-trex.lx,pos.z-trex.lz)>1){trex.lx=pos.x;trex.lz=pos.z;trex.still=0}
+  else if(moving){trex.still+=dt;if(trex.still>5){trPlace(trNear());return}}
+  // Hearts go while it stands where it stops (or 3 units farther), not in the first 4 seconds, at most one every 2 seconds
+  if(C.t>4&&dP<=TR_STOP+3&&C.t-C.lastHit>=2){
+    C.lastHit=C.t;C.hearts--;C.hudEl.textContent='\u2665'.repeat(Math.max(0,C.hearts));
+    const ff=document.getElementById('fight-flash');ff.style.background='rgba(255,0,0,0.6)';ff.style.opacity='1';setTimeout(()=>ff.style.opacity='0',200);
+    if(C.hearts<=0){C.best=Math.max(C.best,C.t);C.over=3;C.ride=currentVeh;if(currentVeh)dismountVehicle();
+      C.msgEl.textContent=`THE T-REX GOT YOU! You survived ${C.t|0} s (best ${C.best|0} s)`;C.msgEl.style.opacity='1'}
+  }
+}
+>>>SEARCH
+<<<SEARCH
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'A T-rex is chasing you! Survive as long as you can: move with the joystick, BOOST to get away, SHOOT to bring it down':'A T-rex is chasing you! Survive as long as you can: WASD to move, Shift to boost away, click to shoot it down')},1500);
+>>>SEARCH

@@ -1,0 +1,131 @@
+title: Moon walk
+about: Grey ground, a black sky full of stars, and the Earth above you. Every jump is high and slow. Collect ten crystals, and ten new ones appear.
+picture: A player on grey moon ground between glowing crystals, the blue Earth in a black sky with stars
+place: 5
+typed: turn it into the moon: grey ground, black sky with stars, the earth in the sky and very low gravity
+typed: put 10 glowing crystals around me to collect and count them
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Moon walk</title>
+>>>SEARCH
+<<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>MOON WALK</h1>
+>>>SEARCH
+<<<SEARCH
+const CS=1500,CH=750,BK=42,ST=12,GRAV=38,WALK_SPD=8,RUN_SPD=22,JFORCE=17;
+===
+const CS=1500,CH=750,BK=42,ST=12,GRAV=6,WALK_SPD=8,RUN_SPD=22,JFORCE=9;
+>>>SEARCH
+<<<SEARCH
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xb0d4ee,0.00020);
+===
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x000000,0.00020);
+>>>SEARCH
+<<<SEARCH
+skyMesh.renderOrder=-1000;scene.add(skyMesh);
+===
+skyMesh.renderOrder=-1000;scene.add(skyMesh);
+skyMesh.visible=false;scene.background=new THREE.Color(0x000000);
+const moonStarGeo=new THREE.BufferGeometry(),moonStarPos=new Float32Array(1500*3);
+for(let i=0;i<1500;i++){const u=Math.random()*2-1,a=Math.random()*Math.PI*2,s=Math.sqrt(1-u*u);moonStarPos.set([s*Math.cos(a)*5000,u*5000,s*Math.sin(a)*5000],i*3)}
+moonStarGeo.setAttribute('position',new THREE.BufferAttribute(moonStarPos,3));
+const moonStars=new THREE.Points(moonStarGeo,new THREE.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,fog:false}));
+scene.add(moonStars);
+const moonEarth=new THREE.Group();
+const earthMesh=new THREE.Mesh(new THREE.SphereGeometry(400,32,16),new THREE.MeshBasicMaterial({color:0x2a6fbf,fog:false}));
+const cloudMesh=new THREE.Mesh(new THREE.SphereGeometry(408,32,16),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false,fog:false}));
+moonEarth.add(earthMesh,cloudMesh);scene.add(moonEarth);
+>>>SEARCH
+<<<SEARCH
+const terrain=new THREE.Mesh(tG,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}));
+===
+const terrain=new THREE.Mesh(tG,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}));
+terrain.material.vertexColors=false;terrain.material.color.set(0x8c8c8c);
+>>>SEARCH
+<<<SEARCH
+const cityGnd=new THREE.Mesh(new THREE.PlaneGeometry(CS,CS),new THREE.MeshStandardMaterial({map:cTex,roughness:.92}));
+===
+const cityGnd=new THREE.Mesh(new THREE.PlaneGeometry(CS,CS),new THREE.MeshStandardMaterial({map:cTex,roughness:.92}));
+cityGnd.material.map=null;cityGnd.material.color.set(0x8c8c8c);
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+===
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+>>>SEARCH
+<<<SEARCH
+  skyMesh.position.copy(cam.position);
+===
+  skyMesh.position.copy(cam.position);moonStars.position.copy(cam.position);moonEarth.position.set(P.x,P.y+900,P.z+3000);
+>>>SEARCH
+<<<SEARCH
+
+  // ═══ HUD ═══
+===
+
+  // ═══ CRYSTALS ═══
+  if(crystalItems.length){
+    const ct=clock.elapsedTime;
+    crystalMat.emissiveIntensity=1+Math.sin(ct*3)*.4;
+    for(const c of crystalItems){
+      if(c.got)continue;
+      c.m.rotation.y+=dt*1.5;c.m.position.y=c.y+Math.sin(ct*2+c.ph)*.2;
+      const dx=P.x-c.m.position.x,dy=P.y+1-c.m.position.y,dz=P.z-c.m.position.z;
+      if(dx*dx+dy*dy+dz*dz<4){c.got=true;c.m.visible=false;crystalCount++;
+        crystalHudEl.textContent=`CRYSTALS: ${crystalCount}/10`;
+        showTip(crystalCount<10?`Crystal ${crystalCount} of 10!`:'All 10 crystals! New ones appear in 5 seconds');
+        if(crystalCount>=10)crystalResetT=5}}
+    if(crystalResetT>0){crystalResetT-=dt;if(crystalResetT<=0){crystalResetT=0;placeCrystals()}}
+  }
+  // ═══ HUD ═══
+>>>SEARCH
+<<<SEARCH
+
+// ══════════════ LOOP ══════════════
+===
+
+// ══════════════ CRYSTALS (collect 10) ══════════════
+const crystalGroup=new THREE.Group();scene.add(crystalGroup);
+const crystalGeo=new THREE.OctahedronGeometry(0.9,0),crystalMat=new THREE.MeshStandardMaterial({color:0x44e8ff,emissive:0x22ccff,emissiveIntensity:1,roughness:.2,metalness:.1});
+let crystalItems=[],crystalCount=0,crystalResetT=0;
+const crystalHudEl=document.createElement('div');
+crystalHudEl.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#fff;font-family:"Courier New",monospace;font-size:1.3em;background:rgba(0,0,0,0.6);padding:6px 16px;border-radius:8px;z-index:7;pointer-events:none';
+hud.appendChild(crystalHudEl);
+function placeCrystals(){
+  for(const c of crystalItems)crystalGroup.remove(c.m);
+  crystalItems=[];crystalCount=0;crystalHudEl.textContent='CRYSTALS: 0/10';
+  for(let i=0;i<5;i++)for(const sd of[-1,1]){
+    const x=-450+sd*(4+i*2)+(Math.random()-.5)*2,z=862+7+i*5+(Math.random()-.5)*2;
+    const m=new THREE.Mesh(crystalGeo,crystalMat);m.scale.set(1,1.4,1);
+    const y=getH(x,z)+1.3;m.position.set(x,y,z);crystalGroup.add(m);
+    crystalItems.push({m,y,ph:Math.random()*6.28,got:false})}
+}
+placeCrystals();
+// ══════════════ LOOP ══════════════
+>>>SEARCH
+<<<SEARCH
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'Collect the 10 glowing crystals in front of you! Walk into them with the joystick':'Collect the 10 glowing crystals in front of you! Walk into them with WASD')},1500);
+>>>SEARCH

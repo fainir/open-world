@@ -377,7 +377,7 @@ class HomePage(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.client.get(a['href'], follow_redirects=False)).status_code, 200, a['href'])
 
     async def test_pages_ask_for_https_and_load_no_plugins(self):
-        for path in ('/', '/contact', '/terms', '/privacy', '/account', '/rosebud-alternative', '/open-world-browser-games', '/ai-open-world-game-maker', '/api/store'):
+        for path in ('/', '/contact', '/terms', '/privacy', '/account', '/rosebud-alternative', '/open-world-browser-games', '/ai-open-world-game-maker', '/worlds', '/api/store'):
             headers = (await self.client.get(path)).headers
             self.assertEqual(headers['strict-transport-security'], 'max-age=31536000', path)
             self.assertIn("object-src 'none'; base-uri 'self'", headers['content-security-policy'], path)
