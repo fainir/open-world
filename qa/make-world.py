@@ -4,6 +4,8 @@
 
 The file holds only what differs from index.html, in the editor's own SEARCH/REPLACE format, each piece
 with as many lines around it as it needs to name one place. The result is built again and compared.
+A world made from an older city file first gets the repairs that index.html has got since: they would look
+like differences, and the world would put the old lines back.
 """
 
 import difflib
@@ -43,9 +45,11 @@ def pieces(before, after):
 
 
 def main(slug, game, place, title, about, picture, *typed):
+    from app.backend.readable_messages import readable_messages
+    from app.backend.upright_phone import steered_upright
     from app.backend.worlds import build_world, read_world
     city = (ROOT / 'index.html').read_text(encoding='utf-8')
-    changed = Path(game).read_text(encoding='utf-8')
+    changed = readable_messages(steered_upright(Path(game).read_text(encoding='utf-8')))
     for old, new in (('<title>Open World</title>', f'<title>{title}</title>'), ('<h1>OPEN WORLD</h1>', f'<h1>{title.upper()}</h1>')):
         if changed.count(old) == 1:
             changed = changed.replace(old, new)

@@ -61,10 +61,13 @@ try {
       if (evidence) await tab.screenshot({ path: join(evidence, `${size}-${name}.jpg`), type: 'jpeg', quality: 70 });
       if (report.outside || report.over) problems.push(`${size}, ${name}: ${report.outside} parts of the start screen outside, ${report.over} on top of each other`);
       if (size !== 'computer' && !['city.html', worlds[1]].includes(world)) { await press(links.first()); await frame.waitForURL(zip + 'index.html'); continue; }
-      // Start, see the game run, pause, and go back to all worlds from there.
+      // Read the start screen for two seconds like a person, start, get the first hint, pause, and go back to all worlds from there.
+      await tab.waitForTimeout(2000);
       await press(frame.getByText(options.isMobile ? /tap to play|start/i : /start/i).first());
       await frame.waitForFunction(() => getComputedStyle(document.getElementById('overlay')).display === 'none', null, { timeout: 60000 });
-      await tab.waitForTimeout(600);
+      await frame.waitForFunction(() => document.getElementById('tip').style.opacity === '1', null, { timeout: 30000, polling: 100 }).catch(() => problems.push(`${size}, ${name}: no first hint after the start`));
+      const hint = await frame.evaluate(() => { const r = document.getElementById('tip').getBoundingClientRect(); return { words: document.getElementById('tip').textContent, inside: r.left >= 0 && r.top >= 0 && r.right <= document.documentElement.clientWidth + 1 && r.bottom <= document.documentElement.clientHeight + 1 }; });
+      if (!hint.inside || hint.words.length < 10) problems.push(`${size}, ${name}: the first hint "${hint.words}" is cut off`);
       if (options.isMobile) await frame.locator('#btn-pause').tap(); else { await frame.evaluate(() => document.exitPointerLock?.()); if (!await frame.locator('#pause-screen').isVisible()) await tab.keyboard.press('Escape'); }
       const back = frame.locator('#pause-screen .ow-editor').first();
       await back.waitFor({ timeout: 15000 });

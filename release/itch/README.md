@@ -30,7 +30,7 @@ All of them carry `utm_source=itch`. Page views and plays are at https://itch.io
 node qa/check-itch.mjs <Playwright entry> <folder of the unpacked zip> [evidence folder]
 ```
 
-Any Python with this repo's requirements will do. The last line chooses, starts, pauses and leaves every world in a frame of another site with storage blocked, at 960 x 600, 780 x 360 and 375 x 667.
+Any Python with this repo's requirements will do. The last line chooses, starts, pauses and leaves every world, and waits for its first hint, in a frame of another site with storage blocked, at 960 x 600, 780 x 360 and 375 x 667.
 
 Open https://itch.io/game/edit/5754282, upload the new zip, tick "This file will be played in the browser", remove the old one and save. Then open the page and press Run game once.
 
