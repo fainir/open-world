@@ -35,19 +35,32 @@ FIRST_SIGHT = """## WHAT THE PLAYER SEES FIRST - this decides where things go
 
 People look at a changed game for about ten seconds and decide whether their wish came true. They do not search the map.
 - {start}
-- People, animals and other moving things start in that view too, and a few at least stay near the player (`P`). What is as small as a person can hardly be seen from the air, so some of them stand 15 to 40 units beyond the place where the player lands.
-- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion keeps ahead and to one side: `P` plus 6 times `fwd()` plus 3 times `rgt()`.
-- When the request names a place that is far from there (the beach, the desert, the harbor), build it there and let the game start there: in `startGame()` set `P` about 200 units before it and `yaw` toward it. `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x.
-- One unit is one metre. A person is 1.8 tall, a car 4.5 long, most houses are 7 to 60 high. "Big" means at least 30 units, "giant" or "huge" at least 100. Too large is better than too small to notice.
-- It is there from the first frame, without a key, a menu or a walk. Zones and groups that only show nearby are for places people drive to later, not for what they just asked for. Keep clear of what earlier changes put there.
+- People, animals and other moving things start in that view too, and a few at least stay near the player (`P`). What is as small as a person can hardly be seen from the air, so some of them stand 15 to 40 units beyond the place where the player lands. Build those as your own Groups: people from `spawnNPC` vanish when they are more than 250 units away from the player.
+- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion is there from the first frame, also while the player is still in the air, and keeps ahead and to one side: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT.
+- When the request names a place far from there (the beach, the desert, the hills, the middle of the city), build it there and let the game start there on foot, 50 units before its near side: in `startGame()` use `P.set(x,getH(x,z)+1,z)`, `isFlying=false`, `V.set(0,0,0)` and turn `yaw` toward it. `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x. In the city stand on a street: streets run at x or z = 12 plus any multiple of 42, houses fill the blocks between them.
+- One unit is one metre. A person is 1.7 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor.
+- It is there from the first frame, without a key, a menu or a walk. Zones and groups that only show nearby are for places people drive to later, not for what they just asked for.
 
 """
-# Where the city game starts. qa/check-first-sight.mjs plays it and measures the numbers below.
+# Where the city game starts. qa/check-first-sight.mjs plays it and measures what the texts here say.
 START = """  P.set(-CH-60,getH(-CH-60,0)+100,0);
   yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
 """
-CITY_START = """The game starts at x=-810, y=108, z=0. The player glides slowly toward +z along the west edge of the city, sinks, and lands after 14 seconds near z=320. All that time they look toward +z: the city (x and z from -750 to 750) is on their left, the mountains are on their right. Unless the request names a place, put what it asks for into that view. What stands on the ground: around x=-790, z from 340 to 420, on the free strip of grass right in front of where the player lands. What flies: around x=-790, y from 50 to 90, z from 380 to 450."""
-OTHER_START = """This game was changed to start somewhere else: `startGame()` sets where (`P`) and which way the player looks (`yaw`). From 100 units up they glide forward for 14 seconds and land about 320 units ahead. Unless the request names a place, put what it asks for into that view. What stands on the ground: 340 to 420 units ahead of the start. What flies: 380 to 450 units ahead, at about two thirds of the starting height."""
+MOVED_LATER = re.compile(r"\b[PV]\.(?:set\b|copy\b|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter)\w*\(")
+CITY_START = """The game starts at x=-810, y=108, z=0. The player glides slowly toward +z along the west edge of the city, sinks, and lands after 14 seconds near z=320. All that time they look toward +z: the city (x and z from -750 to 750) is on their left, the mountains are on their right. Unless the request names a place, put what it asks for into that view. What stands on the ground: around x=-790, its near side at z=350 or a little farther, on the free strip of grass right in front of where the player lands. The strip slopes from 1 high at x=-755 to 15 at x=-825: take heights from `getH` and give flat things a level base. When an earlier change already built something there, go on along the strip, which is free up to z=760. What flies: around x=-790, y from 50 to 90, z from 380 to 450."""
+OTHER_START = """This game was changed so that it starts in another place or in another way. Read in `startGame()` where the player starts (`P`), which way they look (`yaw`) and whether they fly. Unless the request names a place, put what it asks for into what they see then. After a start in the air, 100 units up, they glide forward for 14 seconds and land about 320 units ahead: what stands on the ground has its near side 350 units ahead of the start or a little farther, what flies is 380 to 450 ahead and 50 to 90 above the ground there. After a start on foot or in a vehicle everything stands 40 to 80 units ahead. Take heights from `getH`. When an earlier change already built something there, put the new thing next to it."""
+
+
+def starts_like_the_city(code):
+    """Is the start still the one that CITY_START describes? A bigger city or a later line in startGame() moves it."""
+    if code.count(START) != 1 or not re.search(r"\bCH=750\b", code):
+        return False
+    later = code[code.index(START) + len(START):]
+    return not MOVED_LATER.search(later[:later.find("\n}")])
+
 
 SYSTEM_PROMPT = """You are an expert game developer assistant. You modify an Open World 3D browser game built with Three.js.
 
@@ -59,7 +72,7 @@ This is an open-world vehicle & tricks game. The core gameplay is:
 - Exploring zones with different terrain and structures
 - Wingsuiting from rooftops, wall climbing, free-roaming
 
-The world is one continuous open map. Structures like skateparks, ramps, half-pipes, stadiums, carnivals, etc. are all PARTS OF THE MAP - they are zones the player drives/walks to, NOT separate mini-games. When users ask for something like "add a skatepark" or "add a race track", build it as a new zone on the map that integrates with existing gameplay (vehicles, tricks, physics). Everything should feel like a natural part of the open world.
+The world is one continuous open map. Structures like skateparks, ramps, half-pipes, stadiums, carnivals, etc. are all PARTS OF THE MAP, NOT separate mini-games. When users ask for something like "add a skatepark" or "add a race track", build it on the map where the player sees it at the start, and let it work with the existing gameplay (vehicles, tricks, physics). Everything should feel like a natural part of the open world.
 
 {first_sight}## GAME ARCHITECTURE
 
@@ -119,12 +132,11 @@ Five biome areas are built as proximity-culled Groups:
 
 When adding new areas to the map:
 1. Place them outside the city grid (|x| > CH or |z| > CH) in unused space, the area just asked for in the player's first view
-2. Wrap in a Group with proximity toggling (Manhattan distance ~1200, ~400 only for areas out of sight at the start)
+2. Wrap in a Group. Only when the area is far from where the player starts, hide it by distance (Manhattan distance ~1200) and add that next to the other biome toggles in the update loop
 3. Use merged geometry (`geoAt` + `mergeGeometries`) for repeated objects (trees, rocks, etc.)
-4. Add the proximity toggle in the update loop near the other biome toggles
-5. Keep individual mesh counts reasonable (~50-200 per group before merging)
-6. Use `getH(x,z)` for ground height — it handles biome-specific terrain automatically
-7. Add terrain height variation in `getH` if needed for new biome regions
+4. Keep individual mesh counts reasonable (~50-200 per group before merging)
+5. Use `getH(x,z)` for ground height — it handles biome-specific terrain automatically
+6. Add terrain height variation in `getH` if needed for new biome regions
 
 #### Renderer & Camera Settings (do NOT change without reason)
 - Pixel ratio capped at 1.0 (`Math.min(devicePixelRatio, 1)`)
@@ -138,7 +150,7 @@ When adding new areas to the map:
 - Festival animations (ferris wheel, dance floor tiles) are distance-gated — only run within 250 units
 - Zone marker DOM updates are throttled to every 3rd frame
 - Tricks panel innerHTML is cached — only updates DOM when the string actually changes
-- NPC limit: 20, visibility distance: 200 units
+- NPC limit: 60, removed beyond 250 units from the player
 - Zone entry circle animations are distance-gated (visible within 150 units)
 
 #### Memory Leak Prevention
@@ -462,7 +474,7 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
 
     messages = history + [{"role": "user", "content": current_content}]
 
-    system = SYSTEM_PROMPT.replace("{first_sight}", FIRST_SIGHT.replace("{start}", CITY_START if game_code.count(START) == 1 else OTHER_START))
+    system = SYSTEM_PROMPT.replace("{first_sight}", FIRST_SIGHT.replace("{start}", CITY_START if starts_like_the_city(game_code) else OTHER_START))
 
     # Call Claude API
     try:

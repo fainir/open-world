@@ -65,6 +65,27 @@ class Focus(unittest.TestCase):
         self.assertEqual(unfold(view, hidden), world)
         self.assertNotIn(lantern, focus(world, 'make it twice as big')[0])
 
+    def test_every_edit_sees_what_stands_there_already(self):
+        # Without it a second thing lands on top of the first one: nothing in these wishes speaks of the castle.
+        mark = '// ══════════════ ZIPLINE NETWORK ══════════════\n'
+        self.assertEqual(self.game.count(mark), 1)
+        castle = '// ══════════════ CASTLE ══════════════\n(function buildCastle(){\n  const cx=-790,cz=380;\n' + '  tower(cx, cz);\n' * 60 + '})();\n'
+        world = self.game.replace(mark, castle + mark)
+        for wish in ('add a race track', 'make it night', 'let me start in a car', 'أضف بركانا', 'A rule of my game. ' * 700):
+            view, hidden = focus(world, wish, base=self.game, limit=LIMIT - len(wish.encode()))
+            self.assertIn(castle, view, wish[:30])
+            self.assertEqual(unfold(view, hidden), world)
+
+    def test_a_world_from_an_older_city_still_shows_what_a_wish_is_about(self):
+        # It differs in a short line here and there, nearly everywhere. Nothing of that was built by an edit.
+        world = '\n'.join(line + ' // old' if n % 7 == 0 and len(line) < 120 and line.endswith(';') else line for n, line in enumerate(self.game.split('\n')))
+        self.assertGreater(world.count(' // old'), 400)
+        for wish, code in (('make all cars red', 'function mkCar('), ('a ship I can sail', 'function mkBoat(')):
+            view, hidden = focus(world, wish, base=self.game)
+            self.assertLessEqual(len(view), LIMIT)
+            self.assertEqual(unfold(view, hidden), world)
+            self.assertIn(code, view)
+
     def test_a_wish_in_unknown_words_gets_the_helpers_most_of_the_game_uses(self):
         for wish in ('x', 'اجعل الثلج يتساقط في كل مكان'):
             view, _ = focus(self.game, wish)

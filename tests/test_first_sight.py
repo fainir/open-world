@@ -42,6 +42,17 @@ class FirstSight(unittest.TestCase):
                     self.assertEqual(text.count('## WHAT THE PLAYER SEES FIRST'), 1)
                     self.assertNotRegex(text, r'\{(first_sight|start)\}')
 
+    def test_a_start_that_an_earlier_change_moved_in_another_way_gets_the_general_rule_too(self):
+        weapon = "  currentWeapon='minigun';\n"
+        for change, old, new in (('a bigger city', 'CH=750,', 'CH=1500,'), ('on foot', "isFlying=true;mode='walk';\n  const ff", "isFlying=false;mode='walk';\n  const ff"),
+                                 ('on foot, in a later line', weapon, weapon + '  isFlying=false;\n'), ('in a car', weapon, weapon + '  mountVehicle(vehicles[0]);\n'),
+                                 ('higher up', weapon, weapon + '  P.y+=300;\n')):
+            with self.subTest(change=change):
+                self.assertEqual(GAME.count(old), 1)
+                self.assertFalse(agent.starts_like_the_city(GAME.replace(old, new)))
+        for change in ('  playMusic();\n', "  showTip('Welcome');\n", '  if(P.y===0)yaw==1;\n'):
+            self.assertTrue(agent.starts_like_the_city(GAME.replace(weapon, weapon + change)), change)
+
     def test_a_changed_world_is_not_told_that_it_is_the_whole_game(self):
         self.assertIn('You receive the parts of the game HTML that matter here', self.told(GAME))
         self.assertIn('You receive the FULL game HTML', self.told(GAME, own_key=True))

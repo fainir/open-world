@@ -12,6 +12,7 @@ from collections import Counter
 LIMIT = 155_000  # characters, request and history included; about 1.83 of them make a token
 LEAST = 100_000  # of them always belong to the game, also next to a very long request
 LONGEST = 90     # lines; a longer section is split where a new function or class starts
+BUILT = 30_000   # characters of what earlier edits built that every edit sees, so that nothing new lands on top of it
 # Every pattern here runs over text that a visitor or a model wrote: none may go back over a long run of blanks.
 RULE = re.compile(r'^\s*//\s*[=═─*-]{3,}\s*((?:.*[^\s=═─*-])?)')
 NAME = re.compile(r'^(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)')
@@ -119,11 +120,26 @@ def focus(code, request, earlier='', base='', limit=LIMIT):
         for i, bag in enumerate(bags):
             if bag[word]:
                 score[i] += weight * rare * bag[word] * 2.2 / (bag[word] + 1.2 * (.25 + .75 * len(texts[i]) / mean))
+    built = set()
     if base and base != code:
         original = set(base.split('\n'))
-        for i, (a, b, _) in enumerate(parts):
-            if any(line.strip() and line not in original for line in lines[a:b]):
+        added = []  # for each part the longest piece in a row that the base game does not have
+        for a, b, _ in parts:
+            piece = longest = 0
+            for line in lines[a:b]:
+                if line.strip() and line not in original:
+                    piece += len(line)
+                    longest = max(longest, piece)
+                elif re.search(r'\w', line):
+                    piece = 0
+            added.append(longest)
+        left = BUILT
+        for i in sorted(range(len(parts)), key=lambda i: -added[i]):
+            if added[i]:
                 score[i] = 2 * score[i] + 1  # code that an earlier edit added: "make it bigger" is about that
+            if added[i] > 200 and len(texts[i]) <= left:
+                built.add(i)
+                left -= len(texts[i])
 
     # Title lines stay word for word, so something new can still be placed in front of any section.
     brief = []
@@ -143,7 +159,7 @@ def focus(code, request, earlier='', base='', limit=LIMIT):
     uses = Counter(name for text in texts for name in set(re.findall(r'[A-Za-z_$][\w$]*', text)))
     lean = [sum(uses[m.group(1)] - 1 for m in map(NAME.match, lines[a:b]) if m) / (len(text) or 1) for (a, b, _), text in zip(parts, texts)]
     shown = set()
-    for i in sorted(range(len(parts)), key=lambda i: (i not in always, -score[i], -lean[i])):
+    for i in sorted(range(len(parts)), key=lambda i: (i not in always, i not in built, -score[i], -lean[i])):
         more = len(texts[i]) - len(cost[i])
         if more <= max(room, 0):
             shown.add(i)
