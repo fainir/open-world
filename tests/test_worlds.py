@@ -135,9 +135,30 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
                 for line in world['typed']:
                     self.assertIn(f'<li>{line}</li>', response.text)
         self.assertEqual(len(pictures), len(ready.worlds()))
-        self.assertEqual({path.stem for path in (STATIC / 'worlds').glob('*')}, {world['slug'] for world in ready.worlds()})
+        slugs = {world['slug'] for world in ready.worlds()}
+        self.assertEqual({path.name for path in (STATIC / 'worlds').glob('*')}, {f'{slug}.webp' for slug in slugs} | {f'{slug}-card.jpg' for slug in slugs} | {'card.jpg'})
         store = (await self.client.get('/api/store/versions?limit=50')).json()['versions']
         self.assertLessEqual({world['title'] for world in ready.worlds()}, {row['title'] for row in store})
+
+    async def test_a_link_to_a_world_shows_that_world(self):
+        main._add_worlds()
+        pages = {f"/shared/{world['slug']}": (f"/static/worlds/{world['slug']}-card.jpg", world['picture']) for world in ready.worlds()}
+        pages['/worlds'] = ('/static/worlds/card.jpg', None)
+        for path, (file, words) in pages.items():
+            with self.subTest(path=path):
+                tags = _Document((await self.client.get(path)).text).tags
+                meta = {a.get('name') or a.get('property'): a.get('content') for tag, a in tags if tag == 'meta'}
+                address = PAGE.removesuffix('/worlds') + file
+                self.assertEqual((meta['og:image'], meta['twitter:image'], meta['og:image:type']), (address, address, 'image/jpeg'))
+                self.assertEqual((meta['og:image:width'], meta['og:image:height']), ('1200', '630'))
+                self.assertTrue(meta['og:image:alt'] == meta['twitter:image:alt'] == (words or meta['og:image:alt']))
+                sent = await self.client.get(file)
+                self.assertEqual((sent.status_code, sent.headers['content-type']), (200, 'image/jpeg'))
+                self.assertLess(len(sent.content), 120_000)
+                start = re.search(rb'\xff[\xc0\xc2]\x00\x11\x08', sent.content).end()
+                self.assertEqual((int.from_bytes(sent.content[start + 2:start + 4], 'big'), int.from_bytes(sent.content[start:start + 2], 'big')), (1200, 630))
+        for other in ('a-world-of-a-visitor', '../worlds/dragon', 'Dragon', ''):
+            self.assertIsNone(ready.share_picture(other))
 
     async def test_the_page_is_fit_for_search_and_can_be_reached(self):
         response = await self.client.get('/worlds')

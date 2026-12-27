@@ -45,7 +45,7 @@ ${html.slice(end)}`;
     });
     await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body }));
     await tab.goto('https://game.test/');
-    await tab.waitForFunction(() => Boolean(window.game));
+    await tab.waitForFunction(() => Boolean(window.game?.startGame));
     await tab.evaluate(() => { play(2); game.startGame(); play(60); });
     const finger = await context.newCDPSession(tab);
     const touch = (type, at) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1], id: 1 }] : [] });
