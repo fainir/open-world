@@ -1,0 +1,128 @@
+title: Fighter jet battle
+about: A fighter jet stands beside you. Take off and shoot down the four red enemy planes. When all are down, the next four come.
+picture: A grey fighter jet flies toward four red enemy planes above a green meadow
+place: 4
+typed: let me fly a fighter jet and shoot down enemy planes
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Fighter jet battle</title>
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>FIGHTER JET BATTLE</h1>
+>>>SEARCH
+<<<SEARCH
+  submarine:{pt:'water',ms:35,ac:18,tn:1.8,sz:[4,1.5,1.5],tricks:[{n:'Dive',d:1,ax:'x',ag:.4},flipB,roll,spin]},
+===
+  submarine:{pt:'water',ms:35,ac:18,tn:1.8,sz:[4,1.5,1.5],tricks:[{n:'Dive',d:1,ax:'x',ag:.4},flipB,roll,spin]},
+  fighter:{pt:'air',ms:110,ac:60,tn:2.2,sz:[11,2,7],tricks:[roll,flipB,flipF,spin]},
+>>>SEARCH
+<<<SEARCH
+
+// City vehicles
+===
+
+// ══════════════ FIGHTER JET & ENEMY PLANES ══════════════
+function mkJetFighterMesh(col,sc){
+  const g=new THREE.Group();
+  const skin=new THREE.MeshStandardMaterial({color:col,roughness:.5,metalness:.3});
+  const dark=new THREE.MeshStandardMaterial({color:0x222831,roughness:.4,metalness:.6});
+  const glass=new THREE.MeshStandardMaterial({color:0x66ccff,roughness:.1,metalness:.5});
+  const add=(geo,mat,x,y,z,rz=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.rotation.z=rz;g.add(m);return m};
+  add(new THREE.CylinderGeometry(.45,.35,8,8),skin,-1,1.2,0,Math.PI/2);
+  add(new THREE.ConeGeometry(.45,2.5,8),skin,4.25,1.2,0,-Math.PI/2);
+  add(new THREE.SphereGeometry(.7,8,6),glass,1.5,1.6,0).scale.set(1.6,.7,.9);
+  add(new THREE.BoxGeometry(3.2,.12,7.5),skin,0,1,0);
+  add(new THREE.BoxGeometry(1.2,.1,3),skin,-4.2,1.5,0);
+  add(new THREE.BoxGeometry(1.6,1.8,.12),skin,-4.2,2.3,0);
+  add(new THREE.CylinderGeometry(.45,.55,.7,8),dark,-5.2,1.2,0,Math.PI/2);
+  g.scale.setScalar(sc);
+  return g;
+}
+VFACTORY.fighter=()=>mkJetFighterMesh(0x6d7f8f,1);
+const ENEMY_CX=-450,ENEMY_CZ=1062,enemyPlanes=[];let enemyWait=0;
+function spawnEnemyWave(){
+  const cy=getH(ENEMY_CX,ENEMY_CZ)+42;
+  for(let i=0;i<4;i++){
+    const m=mkJetFighterMesh(0x9a2a2a,3.4);scene.add(m);
+    enemyPlanes.push({mesh:m,a:i*Math.PI/2,cy,hp:90,falling:false,fallV:0,done:false,r:14});
+  }
+}
+function downEnemyPlane(ep){
+  ep.falling=true;ep.fallV=0;score+=500;comboCount++;comboTimer=2;showTip('Enemy plane down! +500');
+}
+function updateEnemyPlanes(dt){
+  if(!enemyPlanes.length){enemyWait+=dt;if(enemyWait>=5){enemyWait=0;spawnEnemyWave()}return}
+  for(let i=enemyPlanes.length-1;i>=0;i--){
+    const ep=enemyPlanes[i],m=ep.mesh;
+    if(ep.falling){
+      ep.fallV+=20*dt;m.position.y-=ep.fallV*dt;m.rotation.z+=dt*5;m.rotation.x+=dt*2;
+      if(Math.random()<dt*25)emit(m.position.clone(),new THREE.Vector3(0,3,0));
+      if(m.position.y<=getH(m.position.x,m.position.z)+1){
+        for(let e=0;e<40;e++)emit(m.position.clone().add(new THREE.Vector3((Math.random()-.5)*8,Math.random()*2,(Math.random()-.5)*8)),new THREE.Vector3((Math.random()-.5)*20,Math.random()*15,(Math.random()-.5)*20));
+        m.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose()});
+        scene.remove(m);enemyPlanes.splice(i,1)}
+      continue}
+    ep.a+=dt*.5;
+    const tx=-Math.sin(ep.a),tz=Math.cos(ep.a);
+    m.position.set(ENEMY_CX+Math.cos(ep.a)*40,ep.cy+Math.sin(ep.a*2)*3,ENEMY_CZ+Math.sin(ep.a)*40);
+    m.rotation.set(0,Math.atan2(-tz,tx),0);
+  }
+}
+// City vehicles
+>>>SEARCH
+<<<SEARCH
+spawnV('snowboard',-CH-90,0,Math.PI);spawnV('snowboard',-CH-120,150,Math.PI);
+===
+spawnV('snowboard',-CH-90,0,Math.PI);spawnV('snowboard',-CH-120,150,Math.PI);
+spawnV('fighter',-455.5,878.5,0);
+spawnEnemyWave();
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+              }}}
+          // Weapon-specific trail colors
+===
+              }}}
+          // ─── Hitscan damage to enemy planes ───
+          const _dn=dir.clone().normalize();
+          for(const ep of enemyPlanes){if(ep.falling)continue;
+            const toE=new THREE.Vector3().subVectors(ep.mesh.position,gunPos);
+            const pjE=toE.dot(_dn);
+            if(pjE>0){const clE=gunPos.clone().add(_dn.clone().multiplyScalar(pjE));
+              if(clE.distanceTo(ep.mesh.position)<ep.r){ep.hp-=w.dmg;
+                for(let e=0;e<4;e++)emit(clE.clone(),new THREE.Vector3((Math.random()-.5)*8,Math.random()*6,(Math.random()-.5)*8));
+                if(ep.hp<=0)downEnemyPlane(ep)}}}
+          // Weapon-specific trail colors
+>>>SEARCH
+<<<SEARCH
+      for(const sh of sharks){const sd=ePos.distanceTo(sh.mesh.position);if(sd<p.blastR){if(!sh.dead){sh.hp-=p.dmg;spawnBlood(sh.mesh.position,6);if(sh.hp<=0){sh.dead=true;sh.mesh.rotation.z=Math.PI;score+=150;comboCount++;comboTimer=2;spawnBlood(sh.mesh.position,12)}}else{spawnBlood(sh.mesh.position,3)}}}
+===
+      for(const sh of sharks){const sd=ePos.distanceTo(sh.mesh.position);if(sd<p.blastR){if(!sh.dead){sh.hp-=p.dmg;spawnBlood(sh.mesh.position,6);if(sh.hp<=0){sh.dead=true;sh.mesh.rotation.z=Math.PI;score+=150;comboCount++;comboTimer=2;spawnBlood(sh.mesh.position,12)}}else{spawnBlood(sh.mesh.position,3)}}}
+      for(const ep of enemyPlanes){if(!ep.falling&&ePos.distanceTo(ep.mesh.position)<p.blastR+ep.r){ep.hp-=p.dmg;if(ep.hp<=0)downEnemyPlane(ep)}}
+>>>SEARCH
+<<<SEARCH
+  // ═══ NPCs & FESTIVAL ═══
+===
+  // ═══ NPCs & FESTIVAL ═══
+  updateEnemyPlanes(dt);
+>>>SEARCH
+<<<SEARCH
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'Walk to the jet and tap ENTER to fly it, then tap SHOOT on the enemy planes!':'Walk to the jet and press E to fly it, then click to shoot the enemy planes!')},1500);
+>>>SEARCH

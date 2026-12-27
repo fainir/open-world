@@ -1,7 +1,7 @@
 title: City on the moon
 about: Grey ground, a black sky full of stars, and the Earth above you. Every jump is high and slow. Collect all ten crystals.
 picture: A player on grey moon ground, glowing crystals all around, the blue Earth in a black sky with stars
-place: 4
+place: 5
 typed: turn it into the moon: grey ground, black sky with stars, the earth in the sky and very low gravity
 typed: put 10 glowing crystals around me to collect and count them
 

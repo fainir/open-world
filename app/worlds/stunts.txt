@@ -1,0 +1,58 @@
+title: Motorbike stunt park
+about: Three motorbikes stand on a wide field of asphalt. Take one, race up a ramp and fly through the orange hoops.
+picture: A motorbike rider in the air behind a yellow ramp, next to a tall orange hoop
+place: 10
+typed: build a stunt park for motorbikes with ramps and loops
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Motorbike stunt park</title>
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>MOTORBIKE STUNT PARK</h1>
+>>>SEARCH
+<<<SEARCH
+function getH(x,z){
+===
+function getH(x,z){
+  if(x>-550&&x<-350&&z>815&&z<1080)return 3.5;
+>>>SEARCH
+<<<SEARCH
+spawnV('car',3200,-1650,Math.PI);spawnV('car',3205,-1660,Math.PI);
+===
+spawnV('car',3200,-1650,Math.PI);spawnV('car',3205,-1660,Math.PI);
+// MOTORBIKE STUNT PARK on the meadow, straight ahead of the start
+const motoPark=new THREE.Group();motoPark.name='motopark';
+const _mpGnd=new THREE.Mesh(new THREE.PlaneGeometry(100,165),new THREE.MeshStandardMaterial({color:0x555555,roughness:.9,side:THREE.DoubleSide}));
+_mpGnd.rotation.x=-Math.PI/2;_mpGnd.position.set(-450,3.6,947.5);motoPark.add(_mpGnd);
+const _mpRingGeo=new THREE.TorusGeometry(6,.35,6,20),_mpPostGeo=new THREE.BoxGeometry(.4,8,.4);
+const _mpRingMat=new THREE.MeshStandardMaterial({color:0xff6600,metalness:.4,roughness:.4}),_mpPostMat=new THREE.MeshStandardMaterial({color:0x444444,metalness:.5});
+for(const mpZ of [915,1035]){
+  const mpRing=new THREE.Mesh(_mpRingGeo,_mpRingMat);mpRing.position.set(-450,11.5,mpZ);motoPark.add(mpRing);
+  for(const mpX of [-456,-444]){const mpPost=new THREE.Mesh(_mpPostGeo,_mpPostMat);mpPost.position.set(mpX,7.5,mpZ);motoPark.add(mpPost)}
+}
+scene.add(motoPark);
+mkRamp(-450,880,Math.PI,1);ramps[ramps.length-1].launch=8;
+mkRamp(-450,990,Math.PI,1);ramps[ramps.length-1].launch=8;
+spawnV('motorcycle',-447,868,Math.PI*1.5);spawnV('motorcycle',-453,905,Math.PI*1.5);spawnV('motorcycle',-447,960,Math.PI*1.5);
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'Motorbike stunt park! Press ENTER by a bike to ride the ramps and loops':'Motorbike stunt park! Press E by a bike to ride the ramps and loops')},1500);
+>>>SEARCH
