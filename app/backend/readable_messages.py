@@ -5,7 +5,8 @@ four rows high. What the game has to say ("Press E ...", "Click to shoot") was d
 phone a long message ran into the counters at the top, the points lay on the pause button, and two
 messages named buttons that are not there: the one that fires is called SHOOT, and there is no F.
 The first hint ("Walk to the dragon and press E to ride it") came 1.5 seconds after loading and only to
-those who had started by then. Now it waits for the start.
+those who had started by then. Now it waits for the start. And on a phone, where a world puts its counters,
+clocks and health bars at the top in the middle, a hint stands below the lowest of them.
 index.html has these lines. The city on the live server and the worlds that visitors saved come from
 older files, so they get them while they are sent, each one only where the game still has the old line.
 """
@@ -26,6 +27,8 @@ PIECES = (
      "  showTip(`${v.type.toUpperCase()} - ${isMobile?'tap ENTER':'press E'} to get out`);"),
     ('setTimeout(()=>{if(locked',
      'void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked'),
+    ("e.textContent=m;e.style.opacity='1';clearTimeout(tipTO)",
+     "e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO)"),
 )
 FIRE = re.compile(r'\b([Tt]ap|[Hh]old|[Pp]ress) FIRE\b')
 
