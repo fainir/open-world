@@ -29,6 +29,26 @@ GAME_MODEL = os.environ.get('OPENWORLD_MODEL', 'claude-sonnet-5-5').strip()
 if GAME_MODEL not in ['claude-sonnet-5-5', 'claude-opus-5-5']:
     GAME_MODEL = 'claude-sonnet-5-5'
 
+# Without these lines a wish is granted where nobody looks: "add a castle" stood 1.5 km behind the player,
+# "giant whales" were 13 units long, and people saw an unchanged game.
+FIRST_SIGHT = """## WHAT THE PLAYER SEES FIRST - this decides where things go
+
+People look at a changed game for about ten seconds and decide whether their wish came true. They do not search the map.
+- {start}
+- People, animals and other moving things start in that view too, and a few at least stay near the player (`P`). What is as small as a person can hardly be seen from the air, so some of them stand 15 to 40 units beyond the place where the player lands.
+- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion keeps ahead and to one side: `P` plus 6 times `fwd()` plus 3 times `rgt()`.
+- When the request names a place that is far from there (the beach, the desert, the harbor), build it there and let the game start there: in `startGame()` set `P` about 200 units before it and `yaw` toward it. `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x.
+- One unit is one metre. A person is 1.8 tall, a car 4.5 long, most houses are 7 to 60 high. "Big" means at least 30 units, "giant" or "huge" at least 100. Too large is better than too small to notice.
+- It is there from the first frame, without a key, a menu or a walk. Zones and groups that only show nearby are for places people drive to later, not for what they just asked for. Keep clear of what earlier changes put there.
+
+"""
+# Where the city game starts. qa/check-first-sight.mjs plays it and measures the numbers below.
+START = """  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+"""
+CITY_START = """The game starts at x=-810, y=108, z=0. The player glides slowly toward +z along the west edge of the city, sinks, and lands after 14 seconds near z=310. All that time they look toward +z: the city (x and z from -750 to 750) is on their left, the mountains are on their right. Unless the request names a place, put what it asks for into that view. What stands on the ground: around x=-790, z from 340 to 420, on the free strip of grass right in front of where the player lands. What flies: around x=-790, y from 50 to 90, z from 380 to 450."""
+OTHER_START = """This game was changed to start somewhere else: `startGame()` sets where (`P`) and which way the player looks (`yaw`). From 100 units up they glide forward for 14 seconds and land about 310 units ahead. Unless the request names a place, put what it asks for into that view. What stands on the ground: 340 to 420 units ahead of the start. What flies: 380 to 450 units ahead, at about two thirds of the starting height."""
+
 SYSTEM_PROMPT = """You are an expert game developer assistant. You modify an Open World 3D browser game built with Three.js.
 
 ## GAME IDENTITY
@@ -41,7 +61,7 @@ This is an open-world vehicle & tricks game. The core gameplay is:
 
 The world is one continuous open map. Structures like skateparks, ramps, half-pipes, stadiums, carnivals, etc. are all PARTS OF THE MAP - they are zones the player drives/walks to, NOT separate mini-games. When users ask for something like "add a skatepark" or "add a race track", build it as a new zone on the map that integrates with existing gameplay (vehicles, tricks, physics). Everything should feel like a natural part of the open world.
 
-## GAME ARCHITECTURE
+{first_sight}## GAME ARCHITECTURE
 
 The game is a single HTML file (~4800 lines) containing all CSS, HTML, and JavaScript. It runs entirely in the browser with NO server-side logic.
 
@@ -98,8 +118,8 @@ Five biome areas are built as proximity-culled Groups:
 - `beachGroup` (southeast, center 1400,-1400) — umbrellas, tiki bar, lifeguard tower, palms
 
 When adding new areas to the map:
-1. Place them outside the city grid (|x| > CH or |z| > CH) in unused space
-2. Wrap in a Group with proximity toggling (Manhattan distance ~1200 for biomes, ~400 for city areas)
+1. Place them outside the city grid (|x| > CH or |z| > CH) in unused space, the area just asked for in the player's first view
+2. Wrap in a Group with proximity toggling (Manhattan distance ~1200, ~400 only for areas out of sight at the start)
 3. Use merged geometry (`geoAt` + `mergeGeometries`) for repeated objects (trees, rocks, etc.)
 4. Add the proximity toggle in the update loop near the other biome toggles
 5. Keep individual mesh counts reasonable (~50-200 per group before merging)
@@ -132,9 +152,9 @@ The game uses a ZONE SYSTEM for performance. The world is divided into zones tha
 - Each zone is a function that creates and returns a THREE.Group with its structures
 - Zones are registered with position coordinates and a load radius
 - Only nearby zones are active - distant zones are unloaded to save memory/GPU
-- When adding new content, ALWAYS place it inside a zone function
+- When adding a place that players enter, put it inside a zone function
 - When modifying a zone, keep all its objects inside its group
-- Never scatter loose objects in the global scene - use zones for organization
+- Never scatter loose objects in the global scene - keep the parts of one new thing in one Group
 - Zone functions follow the pattern: function creates meshes, adds to group, returns group
 
 ### Zone Entry System (Glowing Circles)
@@ -199,14 +219,15 @@ The game runs on BOTH desktop and mobile. The gameplay is the same — same worl
   - Mobile touch controls: joystick, camera, action buttons
   - Animation loop: requestAnimationFrame with delta time
 
-### Key Variables & Objects (commonly referenced)
+### Key Variables & Objects (their names in this game)
 - `scene` - THREE.Scene (the root)
-- `camera` - THREE.PerspectiveCamera
-- `renderer` - THREE.WebGLRenderer
-- `player` - Player object with position, velocity, state
+- `cam` - THREE.PerspectiveCamera
+- `R` - THREE.WebGLRenderer
+- `P` and `V` - position and speed of the player (THREE.Vector3), `yaw` and `pitch` - where the player looks
+- `isFlying`, `mode`, `currentVeh` - whether the player glides, walks or drives
+- `getH(x,z)` - height of the ground
 - `clock` - THREE.Clock for delta time
-- `zones` - Array of zone definitions with positions and load functions
-- `activeZones` - Map of currently loaded zone groups
+- `zoneManager` - the zones with their positions
 
 ### What NOT to do
 - Do NOT add heavy post-processing (bloom, SSAO, etc.) unless explicitly asked
@@ -441,17 +462,20 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
 
     messages = history + [{"role": "user", "content": current_content}]
 
+    system = SYSTEM_PROMPT.replace("{first_sight}", FIRST_SIGHT.replace("{start}", CITY_START if game_code.count(START) == 1 else OTHER_START))
+
     # Call Claude API
     try:
         if included_provider:
-            system = SYSTEM_PROMPT.replace("You receive the FULL game HTML", "You receive the parts of the game HTML that matter here") if hidden else SYSTEM_PROMPT
+            if hidden:
+                system = system.replace("You receive the FULL game HTML", "You receive the parts of the game HTML that matter here")
             response = included_provider(system, messages)
         else:
             client = anthropic.Anthropic(api_key=api_key, timeout=90.0, max_retries=0)
             response = client.messages.create(
                 model=GAME_MODEL,
                 max_tokens=16000,
-                system=SYSTEM_PROMPT,
+                system=system,
                 messages=messages,
                 # BYOK behavior and output budget stay unchanged.
                 extra_body={"output_config": {"effort": "medium"}},
