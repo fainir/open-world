@@ -65,6 +65,7 @@ What changed:
 
 - The page counts while the text is still in the box. Over the limit it says how long the text is, how much one edit can read and what to do, and sends nothing ([375](first-edit/too-long-375.png), [1440](first-edit/too-long-1440.png)).
 - One edit reads up to 16,000 characters. That is no more text than before: every wish used to be sent to Claude twice, once as history and once with the game, and now goes out once.
+- Later the same day an edit began to read only [the parts of the game it needs](focused-edits.md). One edit now reads up to 40,000 characters, and the next point is history.
 - The 768 KiB limit of a request stays. On today's game it leaves 19,057 bytes for a first wish. A changed world leaves less, so earlier messages drop out first, the oldest before the others. When the wish itself still does not fit, the answer says about how many characters to cut, and no try is used up.
 - The conversation Claude gets always starts with the visitor's own words. From the fourth edit in one chat on it used to start with an answer.
 
