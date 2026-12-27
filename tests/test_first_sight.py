@@ -84,6 +84,6 @@ class FirstSight(unittest.TestCase):
         text = self.told(GAME)
         names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.CITY_START + agent.OTHER_START + agent.WALKS + agent.FLIES + agent.OTHER_PLACE))
         self.assertGreater(len(names), 14)
-        for name in names - {'Math', 'fog'}:  # a switch of every Three.js material
+        for name in names - {'Math', 'window', 'fog'}:  # fog: a switch of every Three.js material
             with self.subTest(name=name):
                 self.assertRegex(GAME, rf'(?:\b(?:const|let|var|function)\s+|[,;]\s*){name}\s*[=(,;]|THREE\.{name}\(')
