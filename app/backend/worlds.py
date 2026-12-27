@@ -81,9 +81,10 @@ def _card(world):
     typed = ''.join(f'<li>{escape(line)}</li>' for line in world['typed'])
     return (f'<article class="world"><a class="picture" href="/shared/{slug}">'
             f'<img src="/static/worlds/{slug}.webp" width="640" height="360" alt="{escape(world["picture"])}" loading="lazy"></a>'
-            f'<h2>{title}</h2><p>{escape(world["about"])}</p><p class="typed-by">Typed to make it:</p><ol class="typed">{typed}</ol>'
+            f'<h2>{title}</h2><p>{escape(world["about"])}</p>'
             f'<p class="go"><a class="button" href="/shared/{slug}">Play<span class="for-readers"> {title}</span></a>'
-            f'<a href="/remix/{slug}">Change it<span class="for-readers">: {title}</span></a></p></article>')
+            f'<a href="/remix/{slug}">Change it<span class="for-readers">: {title}</span></a></p>'
+            f'<p class="typed-by">Typed to make it:</p><ol class="typed">{typed}</ol></article>')
 
 
 @lru_cache(maxsize=1)

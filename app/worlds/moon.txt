@@ -1,4 +1,4 @@
-title: Moon city
+title: Moon walk
 about: Grey ground, a black sky full of stars, and the Earth above you. Every jump is high and slow. Collect ten crystals, and ten new ones appear.
 picture: A player on grey moon ground, glowing crystals all around, the blue Earth in a black sky with stars
 place: 5
@@ -8,12 +8,12 @@ typed: put 10 glowing crystals around me to collect and count them
 <<<SEARCH
 <title>Open World</title>
 ===
-<title>Moon city</title>
+<title>Moon walk</title>
 >>>SEARCH
 <<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
-<h1>MOON CITY</h1>
+<h1>MOON WALK</h1>
 >>>SEARCH
 <<<SEARCH
 const CS=1500,CH=750,BK=42,ST=12,GRAV=38,WALK_SPD=8,RUN_SPD=22,JFORCE=17;

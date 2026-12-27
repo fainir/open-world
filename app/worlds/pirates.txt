@@ -1,5 +1,5 @@
 title: Pirate ship
-about: A giant pirate ship lies off the beach and fires its cannons. Find the three treasure chests in the sand. Then they are hidden again.
+about: A giant pirate ship stands at the beach and fires its cannons. Find the three treasure chests in the sand, then look for them in new places.
 picture: A pirate ship with three tall masts towers over a small player on a white beach
 place: 7
 typed: put a giant pirate ship at the beach that shoots cannonballs
