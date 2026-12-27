@@ -1,5 +1,5 @@
 title: Football field
-about: Two teams run after the ball. Walk into it to kick it, and every goal you score counts on the board.
+about: Two teams run after the ball. Walk into it to kick it. Your goals are counted at the top of the screen.
 picture: Players in red and blue crowd around a white ball on a green football field
 place: 11
 typed: add a football field with players

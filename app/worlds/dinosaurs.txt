@@ -1,6 +1,6 @@
 title: Dinosaur valley
-about: Dinosaurs as high as houses walk around and roar. Then a T-rex hunts you, and a clock counts how long you survive.
-picture: A T-rex and two green dinosaurs as high as houses on a meadow, with a tiny player in front of them
+about: Dinosaurs as tall as houses walk around and roar. A T-rex hunts you, and a clock counts how long you survive.
+picture: A T-rex and two green dinosaurs as tall as houses on a meadow, with a tiny player in front of them
 place: 3
 typed: add big dinosaurs that walk around and roar
 typed: let a T-rex chase me and count how long I survive
