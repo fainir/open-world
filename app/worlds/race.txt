@@ -1,0 +1,150 @@
+title: Race day
+about: Get into the race car and drive three laps against three rivals. Two big ramps stand on the track, and a clock takes your best lap.
+picture: A blue race car on a black track drives toward a checkpoint and a big yellow ramp, snowy mountains behind
+place: 5
+typed: add a race track on the grass with three rival cars, checkpoints and a lap timer
+typed: put big ramps on the track
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Race day</title>
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>RACE DAY</h1>
+>>>SEARCH
+<<<SEARCH
+function getH(x,z){
+===
+function getH(x,z){
+  if(x>-570&&x<-310&&z>815&&z<1030)return 3.5;
+>>>SEARCH
+<<<SEARCH
+  window._f1Curve=curve;window._f1RX=RX;window._f1RZ=RZ;
+===
+  window._f1Curve=curve;window._f1RX=RX;window._f1RZ=RZ;
+})();
+
+// ══════════════ MEADOW RACE OVAL (3 rival cars, checkpoint gates, lap timer) ══════════════
+const updateMeadowRace=(function buildMeadowRace(){
+  const MCX=-440,MCZ=922,MA=60,MB=52,MN=32,MY=3.6;
+  const mTrkM=new THREE.MeshStandardMaterial({color:0x2a2a2a,roughness:.5,side:THREE.DoubleSide});
+  const mEdgeM=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide});
+  const mPts=[];
+  for(let i=0;i<MN;i++){const a=-Math.PI/2+Math.PI*2*i/MN;mPts.push(new THREE.Vector3(MCX+MA*Math.cos(a),0,MCZ+MB*Math.sin(a)))}
+  const mCurve=new THREE.CatmullRomCurve3(mPts,true);
+  const mLen=mCurve.getLength();
+  const mGrp=new THREE.Group();scene.add(mGrp);
+  function mStrip(width,off,yOff,mat){
+    const verts=[],idxs=[],N=160;
+    for(let i=0;i<=N;i++){
+      const t=i/N,pt=mCurve.getPointAt(t),tan=mCurve.getTangentAt(t).normalize();
+      const nx=-tan.z,nz=tan.x;
+      verts.push(pt.x+nx*(off+width/2),yOff,pt.z+nz*(off+width/2),pt.x+nx*(off-width/2),yOff,pt.z+nz*(off-width/2));
+      if(i<N){const b=i*2;idxs.push(b,b+1,b+2,b+1,b+3,b+2)}
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+    geo.setIndex(idxs);geo.computeVertexNormals();
+    return new THREE.Mesh(geo,mat);
+  }
+  mGrp.add(mStrip(10,0,MY,mTrkM));
+  mGrp.add(mStrip(.4,4.8,MY+.05,mEdgeM));
+  mGrp.add(mStrip(.4,-4.8,MY+.05,mEdgeM));
+  // Checkpoint gates: gate 0 is the yellow start/finish gate
+  const mGates=[];
+  for(let g=0;g<4;g++){
+    const pt=mCurve.getPointAt(g/4),tan=mCurve.getTangentAt(g/4).normalize();
+    const gate=new THREE.Group();gate.position.set(pt.x,MY,pt.z);gate.rotation.y=Math.atan2(-tan.x,-tan.z);
+    for(const s of[-6,6]){const pole=cyl(.12,.12,4.5,0xffffff);pole.position.set(s,2.25,0);gate.add(pole)}
+    const banner=box(12,.7,.2,g===0?0xffdd00:g===2?0xff6644:0x44aaff);banner.position.set(0,4.4,0);gate.add(banner);
+    mGrp.add(gate);mGates.push(pt);
+  }
+  // Three rival cars
+  function mCar(color){
+    const c=new THREE.Group();
+    const body=box(1.6,.5,2.6,color);body.position.y=.45;c.add(body);
+    const cab=box(1.25,.42,1.3,0x151522);cab.position.set(0,.9,-.15);c.add(cab);
+    for(const wx of[-.8,.8])for(const wz of[-.9,.9]){const w=cyl(.35,.35,.25,0x111111);w.rotation.z=Math.PI/2;w.position.set(wx,.35,wz);c.add(w)}
+    return c;
+  }
+  const mRivals=[[0xff3333,18,30],[0x33ff66,26,34],[0xffcc00,34,38]].map(([col,d0,v])=>{const car=mCar(col);mGrp.add(car);return{car,d0,v,s:0,trav:0}});
+  function mPlace(r){const u=r.s/mLen,pt=mCurve.getPointAt(u),tan=mCurve.getTangentAt(u).normalize();r.car.position.set(pt.x,Math.max(MY,getSurfaceH(pt.x,pt.z)+.1),pt.z);r.car.rotation.y=Math.atan2(tan.x,tan.z)}
+  const RC={state:'ready',nextG:0,gates:0,laps:0,time:0,lapStart:0,best:0,doneT:0};
+  function mReset(){
+    RC.state='ready';RC.nextG=0;RC.gates=0;RC.laps=0;RC.time=0;RC.lapStart=0;
+    for(const r of mRivals){r.s=mLen-r.d0;r.trav=0;mPlace(r)}
+  }
+  mReset();
+  // Player car on the grid, just behind the start gate
+  const sp=mCurve.getPointAt(1-11/mLen),st=mCurve.getTangentAt(1-11/mLen).normalize();
+  spawnV('car',sp.x,sp.z,Math.atan2(-st.z,st.x),MY);
+  const mHud=document.createElement('div');
+  mHud.style.cssText='position:fixed;top:70px;left:50%;transform:translateX(-50%);color:#fff;font-family:"Courier New",monospace;font-size:1em;background:rgba(0,0,0,0.55);padding:6px 16px;border-radius:8px;z-index:7;display:none;white-space:nowrap;pointer-events:none';
+  document.body.appendChild(mHud);
+  // Two big ramps on the oval (scale 2.5 fills the 10-wide track; launch 8 keeps cars landing ahead)
+  for(const a of[-1.4034,Math.PI/2]){
+    const rx=MCX+MA*Math.cos(a),rz=MCZ+MB*Math.sin(a);
+    const tx=-MA*Math.sin(a),tz=MB*Math.cos(a),tl=Math.hypot(tx,tz);
+    mkRamp(rx,rz,Math.atan2(-tx/tl,-tz/tl),2.5);
+    ramps[ramps.length-1].launch=8;
+  }
+  return function(dt){
+    const near=(P.x-MCX)**2+(P.z-MCZ)**2<40000;
+    if(RC.state==='done'){RC.doneT-=dt;if(RC.doneT<=0)mReset()}
+    if(RC.state==='racing')RC.time+=dt;
+    const g=mGates[RC.nextG];
+    if(RC.state!=='done'&&(P.x-g.x)**2+(P.z-g.z)**2<64){
+      if(RC.state==='ready'){
+        if(RC.nextG===0){RC.state='racing';RC.nextG=1;RC.time=0;RC.lapStart=0;showTip('GO! Three laps, through the gates')}
+      } else {
+        RC.gates++;
+        if(RC.nextG===0){
+          RC.laps++;const lt=RC.time-RC.lapStart;RC.lapStart=RC.time;
+          if(RC.best===0||lt<RC.best)RC.best=lt;
+          if(RC.laps>=3){RC.state='done';RC.doneT=5;showTip(`Race done! ${RC.time.toFixed(1)}s, best lap ${RC.best.toFixed(1)}s`)}
+          else showTip(`Lap ${RC.laps+1} of 3`);
+        }
+        RC.nextG=(RC.nextG+1)%4;
+      }
+    }
+    if(RC.state==='racing'){
+      for(let i=0;i<mRivals.length;i++){const r=mRivals[i];
+        const v=r.v*(1+.08*Math.sin(RC.time*.7+i*2));
+        r.s=(r.s+v*dt)%mLen;r.trav+=v*dt;mPlace(r)}
+    }
+    let pos=1;for(const r of mRivals)if(r.trav-r.d0>RC.gates*mLen/4)pos++;
+    mHud.style.display=near?'block':'none';
+    if(near){
+      const ord=['1st','2nd','3rd','4th'][pos-1];
+      mHud.textContent=RC.state==='ready'?'Drive through the yellow gate to start the race'
+        :RC.state==='racing'?`${ord} | LAP ${Math.min(RC.laps+1,3)}/3 | ${RC.time.toFixed(1)}s${RC.best?' | BEST LAP '+RC.best.toFixed(1)+'s':''}`
+        :`FINISHED ${ord} | ${RC.time.toFixed(1)}s | BEST LAP ${RC.best.toFixed(1)}s | new race in ${Math.ceil(RC.doneT)}s`;
+    }
+  };
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+  if(window._riverMat)window._riverMat.uniforms.time.value=clock.elapsedTime;
+===
+  if(window._riverMat)window._riverMat.uniforms.time.value=clock.elapsedTime;
+  updateMeadowRace(dt);
+>>>SEARCH
+<<<SEARCH
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'Race the oval! Start at the yellow gate':'Race the oval! Start at the yellow gate, B=weapons, V=vehicles')},1500);
+>>>SEARCH

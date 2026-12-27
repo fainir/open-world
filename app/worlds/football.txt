@@ -1,0 +1,98 @@
+title: Football on the meadow
+about: A football field with two teams. Walk into the ball to kick it, and every goal counts on the board.
+picture: A player kicks a white ball toward the goal on a green football field
+place: 9
+typed: add a football field with players
+typed: let me kick the ball into the goal and count my goals
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Football on the meadow</title>
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>FOOTBALL ON THE MEADOW</h1>
+>>>SEARCH
+<<<SEARCH
+function getH(x,z){
+===
+function getH(x,z){
+  if(x>-480&&x<-420&&z>855&&z<985)return 3.5;
+>>>SEARCH
+<<<SEARCH
+
+// ══════════════ INPUT ══════════════
+===
+
+// ══════════════ FOOTBALL PITCH (meadow) ══════════════
+const pitchGrp=new THREE.Group(),pitchLineM=new THREE.MeshStandardMaterial({color:0xf4f4f4,roughness:.8});
+const pitchGrass=new THREE.Mesh(new THREE.PlaneGeometry(60,120),new THREE.MeshStandardMaterial({color:0x2e8b2e,roughness:.9,side:THREE.DoubleSide}));
+pitchGrass.rotation.x=-Math.PI/2;pitchGrass.position.set(-450,3.6,925);pitchGrp.add(pitchGrass);
+const addPitchLine=(x,z,w,d)=>{const l=new THREE.Mesh(new THREE.BoxGeometry(w,.02,d),pitchLineM);l.position.set(x,3.62,z);pitchGrp.add(l)};
+addPitchLine(-450,925,60,.15);addPitchLine(-479.9,925,.15,120);addPitchLine(-420.1,925,.15,120);
+addPitchLine(-450,865.1,60,.15);addPitchLine(-450,984.9,60,.15);
+addPitchLine(-450,881,40,.15);addPitchLine(-450,969,40,.15);
+for(const z of[873,977]){addPitchLine(-470,z,.15,16);addPitchLine(-430,z,.15,16)}
+const pitchCentre=new THREE.Mesh(new THREE.RingGeometry(8.5,8.7,32),pitchLineM);pitchCentre.rotation.x=-Math.PI/2;pitchCentre.position.set(-450,3.62,925);pitchGrp.add(pitchCentre);
+for(const gx of[-453.66,-446.34]){const post=cyl(.06,.06,2.44,0xffffff);post.position.set(gx,4.82,985);pitchGrp.add(post)}
+const pitchBar=box(7.32,.1,.1,0xffffff);pitchBar.position.set(-450,6.04,985);pitchGrp.add(pitchBar);
+const pitchNet=new THREE.Mesh(new THREE.PlaneGeometry(7.32,2.44),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.3,side:THREE.DoubleSide}));pitchNet.position.set(-450,4.82,987);pitchGrp.add(pitchNet);
+const mkPitchPlayer=shirt=>{const g=new THREE.Group();
+  const body=box(.5,.8,.3,shirt);body.position.y=1.19;g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.15,6,5),new THREE.MeshStandardMaterial({color:0xddbb99}));head.position.y=1.74;g.add(head);
+  for(const lx of[-.13,.13]){const leg=box(.18,.8,.18,0x222244);leg.position.set(lx,.4,0);g.add(leg)}
+  return g};
+[[-20,872],[-10,872],[10,872],[20,872],[-20,890],[-10,890],[10,890],[20,890],[-20,944],[-10,944],[10,944],[20,944],[-20,962],[-10,962],[10,962],[20,962]].forEach(([dx,dz],i)=>{const pl=mkPitchPlayer(i<8?0x2255dd:0xdd2222);pl.position.set(-450+dx,3.6,dz);pitchGrp.add(pl)});
+const pitchBall=new THREE.Mesh(new THREE.SphereGeometry(.4,10,8),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}));
+pitchBall.position.set(-444,4,884);pitchGrp.add(pitchBall);
+const pitchBallV=new THREE.Vector2();
+let pitchGoals=0,pitchGoalOn=false,pitchResetT=0;
+const goalEl=document.createElement('div');goalEl.id='goal-count';
+goalEl.style.cssText='position:fixed;top:12%;left:50%;transform:translateX(-50%);color:#fff;font-family:"Courier New",monospace;font-size:1.3em;font-weight:bold;background:rgba(0,0,0,0.6);padding:6px 16px;border-radius:8px;pointer-events:none;z-index:6';
+goalEl.textContent='GOALS: 0';document.getElementById('hud').appendChild(goalEl);
+function showGoalCount(){goalEl.textContent='GOALS: '+pitchGoals;showTip('GOAL! '+pitchGoals+(pitchGoals===1?' goal':' goals')+' so far')}
+scene.add(pitchGrp);
+// ══════════════ INPUT ══════════════
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+
+  // ═══ PARTICLES ═══
+===
+
+  // ═══ FOOTBALL (kick it by walking into it) ═══
+  {const bx=pitchBall.position.x,bz=pitchBall.position.z,ddx=bx-P.x,ddz=bz-P.z,dd=Math.sqrt(ddx*ddx+ddz*ddz);
+    if(dd<0.9&&onGround&&mode==='walk'&&!isFlying&&!currentVeh){
+      const hs=Math.max(hVel.length()*1.2,3.5);
+      if(dd>0.001)pitchBallV.set(ddx/dd*hs,ddz/dd*hs);else pitchBallV.set(-Math.sin(yaw)*hs,-Math.cos(yaw)*hs)}
+    pitchBallV.multiplyScalar(Math.pow(0.985,dt*60));
+    let nbx=bx+pitchBallV.x*dt,nbz=bz+pitchBallV.y*dt;
+    if(nbx<-477||nbx>-423){pitchBallV.x*=-0.6;nbx=clamp(nbx,-477,-423)}
+    const inMouth=nbx>-453.66&&nbx<-446.34;
+    if(nbz<868||(nbz>982&&!inMouth)){pitchBallV.y*=-0.6;nbz=clamp(nbz,868,982)}
+    if(nbz>986.4){pitchBallV.y*=-0.6;nbz=986.4}
+    if(nbz<975)pitchGoalOn=false;
+    if(nbz>985&&inMouth&&!pitchGoalOn){pitchGoalOn=true;pitchGoals++;pitchResetT=3;showGoalCount()}
+    if(pitchResetT>0){pitchResetT-=dt;if(pitchResetT<=0){pitchResetT=0;pitchBallV.set(0,0);nbx=-444;nbz=884}}
+    pitchBall.position.set(nbx,4,nbz);
+    pitchBall.rotation.x+=pitchBallV.y*dt*2.5;pitchBall.rotation.z-=pitchBallV.x*dt*2.5}
+  // ═══ PARTICLES ═══
+>>>SEARCH
+<<<SEARCH
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'Football pitch! Walk into the ball to kick it, tap FIRE to shoot':'Football pitch! Walk into the ball to kick it, B=weapons, V=vehicles')},1500);
+>>>SEARCH

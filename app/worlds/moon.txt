@@ -1,0 +1,110 @@
+title: City on the moon
+about: Grey ground, a black sky full of stars, and the Earth above you. Every jump is high and slow. Collect all ten crystals.
+picture: A player on grey moon ground, glowing crystals all around, the blue Earth in a black sky with stars
+place: 4
+typed: turn it into the moon: grey ground, black sky with stars, the earth in the sky and very low gravity
+typed: put 10 glowing crystals around me to collect and count them
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>City on the moon</title>
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>CITY ON THE MOON</h1>
+>>>SEARCH
+<<<SEARCH
+const CS=1500,CH=750,BK=42,ST=12,GRAV=38,WALK_SPD=8,RUN_SPD=22,JFORCE=17;
+===
+const CS=1500,CH=750,BK=42,ST=12,GRAV=6,WALK_SPD=8,RUN_SPD=22,JFORCE=9;
+>>>SEARCH
+<<<SEARCH
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xb0d4ee,0.00020);
+===
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x000000,0.00020);
+>>>SEARCH
+<<<SEARCH
+skyMesh.renderOrder=-1000;scene.add(skyMesh);
+===
+skyMesh.renderOrder=-1000;scene.add(skyMesh);
+skyMesh.visible=false;scene.background=new THREE.Color(0x000000);
+const moonStarGeo=new THREE.BufferGeometry(),moonStarPos=new Float32Array(1500*3);
+for(let i=0;i<1500;i++){const u=Math.random()*2-1,a=Math.random()*Math.PI*2,s=Math.sqrt(1-u*u);moonStarPos.set([s*Math.cos(a)*5000,u*5000,s*Math.sin(a)*5000],i*3)}
+moonStarGeo.setAttribute('position',new THREE.BufferAttribute(moonStarPos,3));
+const moonStars=new THREE.Points(moonStarGeo,new THREE.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,fog:false}));
+scene.add(moonStars);
+const moonEarth=new THREE.Group();
+const earthMesh=new THREE.Mesh(new THREE.SphereGeometry(400,32,16),new THREE.MeshBasicMaterial({color:0x2a6fbf,fog:false}));
+const cloudMesh=new THREE.Mesh(new THREE.SphereGeometry(408,32,16),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false,fog:false}));
+moonEarth.add(earthMesh,cloudMesh);scene.add(moonEarth);
+>>>SEARCH
+<<<SEARCH
+const terrain=new THREE.Mesh(tG,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}));
+===
+const terrain=new THREE.Mesh(tG,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}));
+terrain.material.vertexColors=false;terrain.material.color.set(0x8c8c8c);
+>>>SEARCH
+<<<SEARCH
+const cityGnd=new THREE.Mesh(new THREE.PlaneGeometry(CS,CS),new THREE.MeshStandardMaterial({map:cTex,roughness:.92}));
+===
+const cityGnd=new THREE.Mesh(new THREE.PlaneGeometry(CS,CS),new THREE.MeshStandardMaterial({map:cTex,roughness:.92}));
+cityGnd.material.map=null;cityGnd.material.color.set(0x8c8c8c);
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+// ══════════════ GAME UPDATE ══════════════
+===
+// ══════════════ GAME UPDATE ══════════════
+// ══════════════ CRYSTALS (collect and count) ══════════════
+const _crGeo=new THREE.OctahedronGeometry(.6,0);
+const _crMat=new THREE.MeshStandardMaterial({color:0x66ffff,emissive:0x22ccff,emissiveIntensity:1.4,roughness:.2});
+const _cr=[],_crSpots=[[-465,871],[-456,871],[-450,871],[-444,871],[-436,871],[-465,880],[-457,880],[-450,880],[-443,880],[-435,880]];
+let _crCount=0;
+const _crHud=document.createElement('div');
+_crHud.style.cssText='position:fixed;top:60px;left:20px;color:#66ffff;font-family:"Courier New",monospace;font-size:1.3em;background:rgba(0,0,0,0.6);padding:8px 14px;border-radius:8px;z-index:7;pointer-events:none';
+document.body.appendChild(_crHud);
+function _crHUD(){_crHud.textContent=`CRYSTALS: ${_crCount}/${_cr.length}`}
+for(const[cx,cz]of _crSpots){
+  const m=new THREE.Mesh(_crGeo,_crMat);
+  m.scale.set(1,1.6,1);m.position.set(cx,getH(cx,cz)+1.6,cz);
+  m.userData.baseY=m.position.y;scene.add(m);_cr.push({mesh:m,got:false})}
+_crHUD();
+function _updateCrystals(dt){
+  const t=clock.elapsedTime;
+  for(const c of _cr){
+    if(c.got)continue;
+    const m=c.mesh;
+    m.rotation.y+=dt*1.5;
+    m.position.y=m.userData.baseY+Math.sin(t*2+m.position.x)*.25;
+    const dx=P.x-m.position.x,dz=P.z-m.position.z;
+    if(dx*dx+dz*dz<6.25&&Math.abs(P.y-m.position.y)<3){
+      c.got=true;m.visible=false;_crCount++;_crHUD();
+      emit(m.position.clone(),new THREE.Vector3(0,1,0));
+      showTip(_crCount===_cr.length?'All 10 crystals collected!':`Crystal ${_crCount}/${_cr.length}!`)}
+  }
+}
+>>>SEARCH
+<<<SEARCH
+  skyMesh.position.copy(cam.position);
+===
+  skyMesh.position.copy(cam.position);moonStars.position.copy(cam.position);moonEarth.position.set(P.x,P.y+900,P.z+3000);
+>>>SEARCH
+<<<SEARCH
+  // ═══ NPCs & FESTIVAL ═══
+===
+  // ═══ NPCs & FESTIVAL ═══
+  _updateCrystals(dt);
+>>>SEARCH

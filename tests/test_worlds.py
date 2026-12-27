@@ -136,7 +136,7 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
                     self.assertIn(f'<li>{line}</li>', response.text)
         self.assertEqual(len(pictures), len(ready.worlds()))
         self.assertEqual({path.stem for path in (STATIC / 'worlds').glob('*')}, {world['slug'] for world in ready.worlds()})
-        store = (await self.client.get('/api/store/versions?limit=50')).json()
+        store = (await self.client.get('/api/store/versions?limit=50')).json()['versions']
         self.assertLessEqual({world['title'] for world in ready.worlds()}, {row['title'] for row in store})
 
     async def test_the_page_is_fit_for_search_and_can_be_reached(self):
