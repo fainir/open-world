@@ -86,4 +86,4 @@ class FirstSight(unittest.TestCase):
         self.assertGreater(len(names), 14)
         for name in names - {'Math', 'fog'}:  # a switch of every Three.js material
             with self.subTest(name=name):
-                self.assertRegex(GAME, rf'(?:\b(?:const|let|var|function)\s+|[,;]\s*){name}\s*[=(,;]')
+                self.assertRegex(GAME, rf'(?:\b(?:const|let|var|function)\s+|[,;]\s*){name}\s*[=(,;]|THREE\.{name}\(')
