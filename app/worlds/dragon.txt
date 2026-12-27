@@ -1,5 +1,5 @@
 title: Ride the dragon
-about: A green dragon waits on the meadow. Climb on, fly over the city, breathe fire, and count the glowing rings you fly through.
+about: A green dragon waits beside you. Climb on, fly over the city, breathe fire, and count the glowing rings you fly through.
 picture: A green dragon flies low over the roofs of a city and breathes a wide cone of fire
 place: 1
 typed: let me ride a big green dragon that flies over the city and breathes fire when i click
@@ -9,6 +9,11 @@ typed: put glowing rings in the sky that i can fly through and count them
 <title>Open World</title>
 ===
 <title>Ride the dragon</title>
+>>>SEARCH
+<<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
 >>>SEARCH
 <<<SEARCH
 <h1>OPEN WORLD</h1>
@@ -94,6 +99,11 @@ spawnV('dragon',-442,886,0,getH(-442,886)+6);
   V.set(0,0,0);
 >>>SEARCH
 <<<SEARCH
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+===
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+>>>SEARCH
+<<<SEARCH
   hoverboard:{y:0.2,pose:'stand'},canoe:{y:0.35,pose:'sit'},snowmobile:{y:0.8,pose:'sit'}
 ===
   hoverboard:{y:0.2,pose:'stand'},canoe:{y:0.35,pose:'sit'},snowmobile:{y:0.8,pose:'sit'},dragon:{y:2.9,pose:'sit'}
@@ -166,7 +176,7 @@ spawnV('dragon',-442,886,0,getH(-442,886)+6);
   hoverboard:'\u{1F6F9}',canoe:'\u{1F6F6}',snowmobile:'\u{2744}',dragon:'\u{1F409}'};
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
 setTimeout(()=>{if(locked)showTip(isMobile?'Walk to the green dragon and tap ENTER to ride it! Hold FIRE to breathe fire':'Walk to the green dragon and press E to ride it! Hold click to breathe fire')},1500);
 >>>SEARCH

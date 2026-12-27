@@ -1,6 +1,6 @@
 title: Giant robot
 about: A robot taller than the houses fires at you. Shoot it until its health bar is empty and it falls. Five seconds later it stands up again.
-picture: A giant grey robot with a glowing orange chest stands on a meadow in front of a small player
+picture: A giant dark blue robot with orange eyes stands on a meadow in front of a small player
 place: 8
 typed: add a giant robot that attacks me
 typed: give the robot a health bar and let me shoot it until it falls
@@ -11,9 +11,120 @@ typed: give the robot a health bar and let me shoot it until it falls
 <title>Giant robot</title>
 >>>SEARCH
 <<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+>>>SEARCH
+<<<SEARCH
 <h1>OPEN WORLD</h1>
 ===
 <h1>GIANT ROBOT</h1>
+>>>SEARCH
+<<<SEARCH
+
+function startGame(){
+===
+
+// ══════════════ GIANT ROBOT (stands on the meadow and shoots) ══════════════
+const ROBOT={x:-410,z:1082,base:getH(-410,1082),hp:700,maxHp:700,alive:true,respawnT:0,fall:0,shotT:2.2};
+const robotG=new THREE.Group();
+const _rbBody=new THREE.MeshStandardMaterial({color:0x667788,metalness:.7,roughness:.35});
+const _rbDark=new THREE.MeshStandardMaterial({color:0x2a3038,metalness:.8,roughness:.3});
+const _rbEyeM=new THREE.MeshStandardMaterial({color:0xff2200,emissive:0xff2200,emissiveIntensity:2});
+function _rbPart(w,h,d,x,y,z,m){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);robotG.add(b)}
+_rbPart(14,40,14,-11,20,0,_rbDark);_rbPart(14,40,14,11,20,0,_rbDark);
+_rbPart(40,50,26,0,65,0,_rbBody);
+_rbPart(10,40,10,-27,62,0,_rbDark);_rbPart(10,40,10,27,62,0,_rbDark);
+_rbPart(22,20,20,0,100,0,_rbBody);
+_rbPart(6,3,1,-5,102,10.5,_rbEyeM);_rbPart(6,3,1,5,102,10.5,_rbEyeM);
+robotG.position.set(ROBOT.x,ROBOT.base,ROBOT.z);robotG.rotation.y=Math.PI;
+scene.add(robotG);
+const _rbShots=[],_rbShotGeo=new THREE.SphereGeometry(1.6,8,6),_rbShotMat=new THREE.MeshBasicMaterial({color:0xff6600});
+for(let i=0;i<8;i++){const m=new THREE.Mesh(_rbShotGeo,_rbShotMat);m.visible=false;scene.add(m);_rbShots.push({m,v:new THREE.Vector3(),life:0})}
+const _rbHud=document.createElement('div');
+_rbHud.style.cssText='position:fixed;top:14px;left:14px;font-size:24px;color:#f35;z-index:6;pointer-events:none;display:none;letter-spacing:4px';
+document.body.appendChild(_rbHud);
+const _rbMsg=document.createElement('div');
+_rbMsg.style.cssText='position:fixed;top:32%;left:5%;width:90%;text-align:center;font-size:34px;color:#fff;text-shadow:0 0 10px #000;z-index:7;pointer-events:none;display:none';
+document.body.appendChild(_rbMsg);
+const _rbBar=document.createElement('div');
+_rbBar.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);width:60%;max-width:420px;z-index:6;pointer-events:none;display:none;text-align:center;font-family:"Courier New",monospace;color:#fff;text-shadow:0 0 6px #000';
+_rbBar.innerHTML='<div style="font-size:13px;letter-spacing:3px;margin-bottom:3px">GIANT ROBOT</div><div style="height:14px;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:4px;overflow:hidden"><div id="rb-hp-fill" style="height:100%;width:100%;background:linear-gradient(90deg,#ff3322,#ffaa33)"></div></div>';
+document.body.appendChild(_rbBar);
+const _rbFill=_rbBar.querySelector('#rb-hp-fill');
+const _rbFlash=document.getElementById('fight-flash');
+let _rbHearts=5,_rbT=0,_rbHitT=-99,_rbMsgT=0,_rbOverT=0;
+const _rbDir=new THREE.Vector3(),_rbTo=new THREE.Vector3();
+function _rbRenderHearts(){_rbHud.textContent='\u2665'.repeat(_rbHearts)}
+function _rbSay(t,secs){_rbMsg.textContent=t;_rbMsg.style.display='block';_rbMsgT=secs}
+function _rbBarSet(){_rbFill.style.width=Math.max(0,ROBOT.hp)/ROBOT.maxHp*100+'%';_rbBar.style.display=(ROBOT.alive&&_rbHud.style.display==='block')?'block':'none'}
+function _rbDamage(n){
+  if(!ROBOT.alive)return;
+  ROBOT.hp-=n;
+  if(ROBOT.hp<=0){ROBOT.hp=0;ROBOT.alive=false;ROBOT.respawnT=5;ROBOT.fall=0;_rbSay('ROBOT DOWN! It comes back in 5 seconds',3)}
+  _rbBarSet();
+}
+function _rbFlashRed(){if(!_rbFlash)return;_rbFlash.style.background='rgba(255,0,0,0.45)';_rbFlash.style.opacity='1';setTimeout(()=>{_rbFlash.style.opacity='0'},200)}
+function _rbPlayerStart(){
+  if(currentVeh){const v=currentVeh;dismountVehicle();v.mesh.position.set(v.x,v.y,v.z);v.mesh.rotation.y=v.ry;v.speed=0}
+  P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;pitch=-0.1;isFlying=false;mode='walk';
+  V.set(0,0,0);hVel.set(0,0);onGround=true;
+}
+function _rbReset(){
+  _rbHearts=5;_rbRenderHearts();_rbPlayerStart();
+  ROBOT.hp=ROBOT.maxHp;ROBOT.alive=true;ROBOT.fall=0;robotG.rotation.x=0;_rbBarSet();
+  for(const s of _rbShots){s.life=0;s.m.visible=false}
+  _rbT=0;_rbHitT=-99;ROBOT.shotT=2.2;
+}
+function robotStart(){_rbHud.style.display='block';_rbHearts=5;_rbRenderHearts();_rbT=0;_rbHitT=-99;_rbBarSet()}
+function _rbHurt(){
+  if(_rbOverT>0||_rbT<4||_rbT-_rbHitT<2)return;
+  _rbHitT=_rbT;_rbHearts--;_rbFlashRed();_rbRenderHearts();
+  if(_rbHearts<=0){_rbOverT=3;_rbSay('The robot got you! Starting again...',3)}
+}
+function _rbFire(){
+  const s=_rbShots.find(q=>q.life<=0);if(!s)return;
+  const ox=ROBOT.x,oy=ROBOT.base+72,oz=ROBOT.z-14;
+  const dx=P.x-ox,dy=P.y+1-oy,dz=P.z-oz,L=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;
+  s.v.set(dx/L*60,dy/L*60,dz/L*60);
+  s.m.position.set(ox,oy,oz);s.m.visible=true;s.life=7;
+}
+function updateRobot(dt){
+  if(_rbMsgT>0){_rbMsgT-=dt;if(_rbMsgT<=0)_rbMsg.style.display='none'}
+  if(_rbOverT>0){_rbOverT-=dt;if(_rbOverT<=0){_rbOverT=0;_rbReset()}return}
+  _rbT+=dt;
+  if(!ROBOT.alive){
+    ROBOT.fall=Math.min(1,ROBOT.fall+dt*1.5);robotG.rotation.x=-ROBOT.fall*Math.PI/2;
+    ROBOT.respawnT-=dt;
+    if(ROBOT.respawnT<=0){ROBOT.alive=true;ROBOT.hp=ROBOT.maxHp;ROBOT.fall=0;robotG.rotation.x=0;_rbBarSet()}
+  }else{
+    ROBOT.shotT-=dt;
+    if(ROBOT.shotT<=0&&_rbT>2){_rbFire();ROBOT.shotT=2.2}
+    const cw=WEAPONS[currentWeapon];
+    if((shooting||keys['mouse0'])&&cw.type==='hitscan'&&!menuOpen&&!wpnMenuOpen&&!charMenuOpen){
+      cam.getWorldDirection(_rbDir);
+      _rbTo.set(ROBOT.x,ROBOT.base+60,ROBOT.z).sub(cam.position);
+      const t=_rbTo.dot(_rbDir);
+      if(t>0&&_rbTo.lengthSq()-t*t<34*34){
+        _rbDamage(cw.dmg*cw.fireRate*dt);
+      }
+    }
+  }
+  for(const s of _rbShots){
+    if(s.life<=0)continue;
+    s.life-=dt;
+    if(s.life<=0){s.m.visible=false;continue}
+    s.m.position.addScaledVector(s.v,dt);
+    const hx=s.m.position.x-P.x,hy=s.m.position.y-(P.y+1),hz=s.m.position.z-P.z;
+    if(hx*hx+hz*hz<6&&Math.abs(hy)<1.6){s.life=0;s.m.visible=false;_rbHurt()}
+  }
+  if(ROBOT.alive)for(const p of projectiles){
+    const q=p.mesh.position;
+    if(!p._rbHit&&Math.abs(q.x-ROBOT.x)<34&&Math.abs(q.z-ROBOT.z)<18&&q.y>ROBOT.base&&q.y<ROBOT.base+110){p._rbHit=true;_rbDamage(p.dmg)}
+  }
+}
+
+function startGame(){
 >>>SEARCH
 <<<SEARCH
   P.set(-CH-60,getH(-CH-60,0)+100,0);
@@ -25,126 +136,21 @@ typed: give the robot a health bar and let me shoot it until it falls
   P.set(-450,getH(-450,862)+1,862);
   yaw=Math.PI; pitch=-0.1;
   isFlying=false;mode='walk';
-  V.set(0,0,0);
+  V.set(0,0,0);robotStart();
 >>>SEARCH
 <<<SEARCH
-// ══════════════ LOOP ══════════════
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
 ===
-// ══════════════ LOOP ══════════════
-// ══════════════ GIANT ROBOT (stands on the meadow and shoots at the player) ══════════════
-const ROBOT_SPAWN=new THREE.Vector3(-410,0,1062);
-const robotG=new THREE.Group();
-const _rbMetal=new THREE.MeshStandardMaterial({color:0x7a8694,metalness:.7,roughness:.35});
-const _rbDark=new THREE.MeshStandardMaterial({color:0x2a3038,metalness:.6,roughness:.5});
-const _rbGlow=new THREE.MeshStandardMaterial({color:0xff2222,emissive:0xff1100,emissiveIntensity:1.6});
-function _rbBox(w,h,d,x,y,z,m){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);robotG.add(b)}
-// front faces +z in local space; the group is turned to face the player
-_rbBox(16,4,20,-9,2,3,_rbDark);_rbBox(16,4,20,9,2,3,_rbDark);
-_rbBox(12,38,14,-9,21,0,_rbMetal);_rbBox(12,38,14,9,21,0,_rbMetal);
-_rbBox(34,10,20,0,45,0,_rbDark);
-_rbBox(40,38,22,0,69,0,_rbMetal);
-_rbBox(14,12,1,0,72,11.5,_rbGlow);
-_rbBox(10,38,10,-28,69,0,_rbMetal);_rbBox(10,38,10,28,69,0,_rbMetal);
-_rbBox(12,12,14,-26,88,0,_rbDark);_rbBox(12,12,14,26,88,0,_rbDark);
-_rbBox(18,12,16,0,94,0,_rbMetal);
-_rbBox(14,3,1,0,95,8.5,_rbGlow);
-const _rbBoltGeo=new THREE.SphereGeometry(.5,8,6);
-const _rbBoltMat=new THREE.MeshStandardMaterial({color:0xff3300,emissive:0xff2200,emissiveIntensity:2});
-const _rbBolts=[];
-for(let i=0;i<8;i++){const m=new THREE.Mesh(_rbBoltGeo,_rbBoltMat);m.visible=false;scene.add(m);_rbBolts.push({m,v:new THREE.Vector3(),life:0})}
-const _rbHeartBox=document.createElement('div');
-_rbHeartBox.style.cssText='position:fixed;top:14px;left:14px;font-size:24px;color:#ff3344;z-index:6;pointer-events:none;text-shadow:0 0 6px rgba(0,0,0,.6);display:none';
-document.body.appendChild(_rbHeartBox);
-const _rbBanner=document.createElement('div');
-_rbBanner.style.cssText='position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font-size:40px;font-weight:900;color:#fff;text-shadow:0 0 14px #f00,0 2px 4px #000;z-index:7;pointer-events:none;opacity:0;text-align:center;white-space:nowrap';
-document.body.appendChild(_rbBanner);
-const _rbBarWrap=document.createElement('div');
-_rbBarWrap.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);width:260px;max-width:50%;z-index:6;pointer-events:none;display:none;font-family:"Courier New",monospace;font-size:12px;letter-spacing:.1em;color:#fff;text-align:center;text-shadow:0 0 6px #000,0 1px 2px #000';
-_rbBarWrap.innerHTML='<div>GIANT ROBOT</div><div style="height:14px;border:2px solid #fff;border-radius:8px;background:rgba(0,0,0,.55);overflow:hidden;margin-top:3px"><div id="rb-bar-fill" style="height:100%;width:100%;background:linear-gradient(90deg,#ff2222,#ffaa22)"></div></div>';
-document.body.appendChild(_rbBarWrap);
-const _rbBarFill=_rbBarWrap.querySelector('#rb-bar-fill');
-const _rbFlashEl=document.getElementById('fight-flash');
-const _rbOrg=new THREE.Vector3(),_rbTgt=new THREE.Vector3();
-let _rbHearts=5,_rbHP=600,_rbDead=false,_rbDeadT=0,_rbFall=0,_rbFireT=2,_rbHitCD=0,_rbFlashT=0,_rbBannerT=0,_rbResetT=0,_rbRide=null,_rbShown=false;
-function _rbDrawHearts(){_rbHeartBox.textContent='\u2764'.repeat(_rbHearts)+'\u2661'.repeat(5-_rbHearts)}
-function _rbSay(msg,secs){_rbBanner.textContent=msg;_rbBanner.style.opacity='1';_rbBannerT=secs}
-function _rbLoseHeart(){
-  _rbHearts--;
-  _rbFlashEl.style.background='rgba(255,0,0,.45)';_rbFlashEl.style.opacity='1';_rbFlashT=.2;
-  if(_rbHearts<=0){_rbHearts=0;_rbRide=currentVeh;_rbResetT=3;_rbSay('THE ROBOT WON - STARTING OVER',3)}
-  _rbDrawHearts();
-}
-function _rbResetPlayer(){
-  const v=_rbRide;_rbRide=null;
-  if(v){v.occupied=false;v.speed=0;if(v.home){v.x=v.home[0];v.y=v.home[1];v.z=v.home[2];v.ry=v.home[3];v.mesh.position.set(v.x,v.y,v.z);v.mesh.rotation.y=v.ry}}
-  currentVeh=null;mode='walk';isFlying=false;onGround=true;climbing=false;climbBldg=null;
-  charG.visible=true;
-  P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;pitch=-0.1;
-  V.set(0,0,0);hVel.set(0,0);
-}
-function _rbResetRobot(){
-  _rbHP=600;_rbDead=false;_rbFall=0;_rbFireT=2;
-  robotG.rotation.set(0,Math.PI,0);
-  for(const b of _rbBolts){b.life=0;b.m.visible=false}
-}
-function updateGiantRobot(dt){
-  if(!_rbShown){_rbShown=true;_rbHeartBox.style.display='block';_rbBarWrap.style.display='block'}
-  _rbBarFill.style.width=(Math.max(0,_rbHP)/600*100).toFixed(1)+'%';
-  if(_rbHitCD>0)_rbHitCD-=dt;
-  if(_rbFlashT>0){_rbFlashT-=dt;if(_rbFlashT<=0)_rbFlashEl.style.opacity='0'}
-  if(_rbBannerT>0){_rbBannerT-=dt;if(_rbBannerT<=0)_rbBanner.style.opacity='0'}
-  if(_rbResetT>0){_rbResetT-=dt;if(_rbResetT<=0){_rbHearts=5;_rbDrawHearts();_rbResetPlayer();_rbResetRobot();_rbHitCD=0}}
-  const _live=_rbResetT<=0&&!zoneManager.activeZone;
-  if(_rbDead){
-    _rbFall=Math.min(1,_rbFall+dt*1.2);
-    robotG.rotation.set(-_rbFall*Math.PI/2,Math.PI,0);
-    _rbDeadT-=dt;if(_rbDeadT<=0)_rbResetRobot();
-  }else if(_rbResetT<=0){
-    _rbFireT-=dt;
-    if(_rbFireT<=0){
-      _rbFireT=2.4;
-      const b=_rbBolts.find(q=>q.life<=0);
-      if(b){
-        const o=robotG.localToWorld(_rbOrg.set(0,72,12.5));
-        b.m.position.copy(o);
-        b.v.copy(_rbTgt.set(P.x,P.y+1,P.z)).sub(o).normalize().multiplyScalar(55);
-        b.life=6;b.m.visible=true;
-      }
-    }
-  }
-  for(const b of _rbBolts){
-    if(b.life<=0)continue;
-    b.life-=dt;
-    b.m.position.addScaledVector(b.v,dt);
-    if(b.life<=0){b.m.visible=false;continue}
-    if(_live&&b.m.position.distanceTo(_rbTgt.set(P.x,P.y+1,P.z))<2.5){
-      b.life=0;b.m.visible=false;
-      if(_rbHitCD<=0){_rbHitCD=2;_rbLoseHeart()}
-    }
-  }
-  if((shooting||keys['mouse0'])&&_live&&!_rbDead&&locked&&!gamePaused){
-    const f=fwd(),dx=robotG.position.x-P.x,dz=robotG.position.z-P.z,d=Math.hypot(dx,dz);
-    if(d>0&&(f.x*dx+f.z*dz)/d>Math.cos(Math.atan(22/d)+.05)){
-      _rbHP-=150*dt;
-      if(_rbHP<=0){_rbHP=0;_rbDead=true;_rbDeadT=5;_rbFall=0;_rbSay('ROBOT DESTROYED! It rebuilds in 5 seconds',3)}
-    }
-  }
-}
-robotG.position.set(ROBOT_SPAWN.x,getH(ROBOT_SPAWN.x,ROBOT_SPAWN.z),ROBOT_SPAWN.z);
-robotG.rotation.y=Math.PI;scene.add(robotG);
-for(const v of vehicles)v.home=[v.mesh.position.x,v.mesh.position.y,v.mesh.position.z,v.mesh.rotation.y];
-_rbDrawHearts();
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
 >>>SEARCH
 <<<SEARCH
-  }
-  if(_auraType==='rainbow'&&_auraLight.intensity>0){const _t=performance.now()*0.003;_auraLight.color.setHSL(_t%1,1,0.5)}
+  updateNPCs(dt);
 ===
-  }
-  if(locked&&!gamePaused&&!menuOpen&&!wpnMenuOpen&&!charMenuOpen)updateGiantRobot(dt);
-  if(_auraType==='rainbow'&&_auraLight.intensity>0){const _t=performance.now()*0.003;_auraLight.color.setHSL(_t%1,1,0.5)}
+  updateNPCs(dt);
+  updateRobot(dt);
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
-setTimeout(()=>{if(locked)showTip(isMobile?'A giant robot is attacking! Tap SHOOT to fire':'A giant robot is attacking! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'A giant robot ahead shoots at you! Dodge with the stick, tap SHOOT until its health bar at the top is empty':'A giant robot ahead shoots at you! Dodge with WASD, click to shoot until its health bar at the top is empty')},1500);
 >>>SEARCH

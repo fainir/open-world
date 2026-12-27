@@ -1,14 +1,19 @@
 title: Stunt park
-about: Three motorbikes stand on a wide field of asphalt. Take one, race up a ramp and fly through the orange hoops for points.
-picture: A motorbike rider in the air after a yellow ramp, on the way to a tall orange hoop
+about: A motorbike waits on the meadow. Take a ramp at full speed (Shift, on a phone BOOST) and jump through the burning hoop behind it. Every hoop gives you points.
+picture: A player on a red motorbike flies through the air toward burning hoops above a green meadow
 place: 10
-typed: build a stunt park for motorbikes with ramps and loops
+typed: build a stunt park for motorbikes: big ramps with a burning hoop behind each one that i can jump through
 typed: count every hoop i jump through and give me points
 
 <<<SEARCH
 <title>Open World</title>
 ===
 <title>Stunt park</title>
+>>>SEARCH
+<<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
 >>>SEARCH
 <<<SEARCH
 <h1>OPEN WORLD</h1>
@@ -19,26 +24,33 @@ typed: count every hoop i jump through and give me points
 function getH(x,z){
 ===
 function getH(x,z){
-  if(x>-550&&x<-350&&z>815&&z<1080)return 3.5;
+  if(x>-550&&x<-350&&z>815&&z<1095)return 3.5;
 >>>SEARCH
 <<<SEARCH
-spawnV('car',3200,-1650,Math.PI);spawnV('car',3205,-1660,Math.PI);
+spawnV('snowboard',-CH-90,0,Math.PI);spawnV('snowboard',-CH-120,150,Math.PI);
 ===
-spawnV('car',3200,-1650,Math.PI);spawnV('car',3205,-1660,Math.PI);
-// MOTORBIKE STUNT PARK on the meadow, straight ahead of the start
-const motoHoops=[];let hoopCount=0;const motoPark=new THREE.Group();motoPark.name='motopark';
-const _mpGnd=new THREE.Mesh(new THREE.PlaneGeometry(100,165),new THREE.MeshStandardMaterial({color:0x555555,roughness:.9,side:THREE.DoubleSide}));
-_mpGnd.rotation.x=-Math.PI/2;_mpGnd.position.set(-450,3.6,947.5);motoPark.add(_mpGnd);
-const _mpRingGeo=new THREE.TorusGeometry(6,.35,6,20),_mpPostGeo=new THREE.BoxGeometry(.4,8,.4);
-const _mpRingMat=new THREE.MeshStandardMaterial({color:0xff6600,metalness:.4,roughness:.4}),_mpPostMat=new THREE.MeshStandardMaterial({color:0x444444,metalness:.5});
-for(const mpZ of [915,1035]){
-  const mpRing=new THREE.Mesh(_mpRingGeo,_mpRingMat);mpRing.position.set(-450,11.5,mpZ);motoPark.add(mpRing);motoHoops.push({x:-450,z:mpZ,y:11.5,side:0,t:-10});
-  for(const mpX of [-456,-444]){const mpPost=new THREE.Mesh(_mpPostGeo,_mpPostMat);mpPost.position.set(mpX,7.5,mpZ);motoPark.add(mpPost)}
+spawnV('snowboard',-CH-90,0,Math.PI);spawnV('snowboard',-CH-120,150,Math.PI);
+// ══════════════ MEADOW STUNT PARK (big ramps with burning hoops) ══════════════
+const stuntHoops=[];
+let hoopCount=0;
+const hoopCountEl=document.createElement('div');hoopCountEl.textContent='HOOPS: 0';
+hoopCountEl.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#ffcc44;font-family:"Courier New",monospace;font-size:20px;font-weight:bold;text-shadow:0 0 6px #000;pointer-events:none';
+document.getElementById('hud').appendChild(hoopCountEl);
+const _hoopMat=new THREE.MeshStandardMaterial({color:0xff7722,emissive:0xff5500,emissiveIntensity:1.5});
+const _flameMat=new THREE.MeshStandardMaterial({color:0xffaa22,emissive:0xff4400,emissiveIntensity:2.5});
+const _flameGeo=new THREE.ConeGeometry(.6,1.8,5);
+function mkStuntPark(rx,rz){
+  mkRamp(rx,rz,Math.PI,2);ramps[ramps.length-1].launch=8;
+  const hx=rx,hz=rz+6+44,hy=getH(hx,hz)+11,ry=Math.PI;
+  const g=new THREE.Group();g.position.set(hx,hy,hz);g.rotation.y=ry;
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(3.2,.3,6,16),_hoopMat));
+  for(let i=0;i<10;i++){const a=i/10*Math.PI*2;
+    const f=new THREE.Mesh(_flameGeo,_flameMat);f.position.set(Math.cos(a)*3.2,Math.sin(a)*3.2,0);f.rotation.z=a-Math.PI/2;g.add(f)}
+  scene.add(g);
+  stuntHoops.push({x:hx,y:hy,z:hz,dx:-Math.sin(ry),dz:-Math.cos(ry),sx:Math.cos(ry),sz:-Math.sin(ry),pa:-999,done:false});
 }
-scene.add(motoPark);
-mkRamp(-450,880,Math.PI,1);ramps[ramps.length-1].launch=8;
-mkRamp(-450,990,Math.PI,1);ramps[ramps.length-1].launch=8;
-spawnV('motorcycle',-447,868,Math.PI*1.5);spawnV('motorcycle',-453,905,Math.PI*1.5);spawnV('motorcycle',-447,960,Math.PI*1.5);
+mkStuntPark(-472,905);mkStuntPark(-428,905);
+spawnV('motorcycle',-447,868,Math.PI*1.5);
 >>>SEARCH
 <<<SEARCH
   P.set(-CH-60,getH(-CH-60,0)+100,0);
@@ -53,19 +65,28 @@ spawnV('motorcycle',-447,868,Math.PI*1.5);spawnV('motorcycle',-453,905,Math.PI*1
   V.set(0,0,0);
 >>>SEARCH
 <<<SEARCH
-  pGeo.attributes.position.needsUpdate=true;pGeo.attributes.size.needsUpdate=true;
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
 ===
-  pGeo.attributes.position.needsUpdate=true;pGeo.attributes.size.needsUpdate=true;
-
-  // ═══ MOTO HOOPS: points for every hoop passed through ═══
-  for(const hp of motoHoops){
-    const side=P.z>hp.z?1:-1,hx=P.x-hp.x,hy=P.y+.5-hp.y;
-    if(hp.side!==0&&side!==hp.side&&hx*hx+hy*hy<30&&clock.elapsedTime-hp.t>1){
-      hp.t=clock.elapsedTime;hoopCount++;score+=50;showTip(`HOOP! +50 pts (${hoopCount} so far)`)}
-    hp.side=side}
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+
+  if(festivalData){
 ===
-setTimeout(()=>{if(locked)showTip(isMobile?'Motorbike stunt park! Press ENTER by a bike to ride the ramps and loops':'Motorbike stunt park! Press E by a bike to ride the ramps and loops')},1500);
+
+  // Stunt park: riding through a burning hoop scores
+  for(const h of stuntHoops){
+    const dx=P.x-h.x,dz=P.z-h.z,al=dx*h.dx+dz*h.dz;
+    if(h.pa<0&&al>=0){
+      const side=dx*h.sx+dz*h.sz,dy=P.y-h.y;
+      if(side*side+dy*dy<9&&clock.elapsedTime-(h.lt||-9)>1){h.lt=clock.elapsedTime;hoopCount++;score+=100;hoopCountEl.textContent='HOOPS: '+hoopCount;showTip('Through the fire! +100 ('+hoopCount+' hoops)')}
+    }
+    h.pa=al;
+  }
+  if(festivalData){
+>>>SEARCH
+<<<SEARCH
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'Stunt park! Tap ENTER on the bike and ride through the fire':'Stunt park! Press E on the bike and ride up the ramps through the fire')},1500);
 >>>SEARCH

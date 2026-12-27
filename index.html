@@ -62,7 +62,7 @@ canvas{display:block}
 .ctrl-key .ci{font-size:1.1em;margin-right:1px}
 #vehicle-prompt{position:fixed;bottom:calc(var(--key-help,140px) + 12px);width:max-content;left:50%;transform:translateX(-50%);font-size:1.3em;font-weight:bold;color:#fff;font-family:'Courier New',monospace;opacity:0;transition:opacity 0.3s;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 0 12px rgba(0,0,0,0.8)}
 #tip{position:fixed;bottom:calc(var(--key-help,140px) + 46px);left:50%;width:max-content;max-width:calc(100% - 48px);text-align:center;transform:translateX(-50%);font-size:1.25em;font-weight:bold;color:#fff;opacity:0;font-family:'Courier New',monospace;transition:opacity 1s;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000,0 0 12px rgba(0,0,0,0.8)}
-.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
 .mobile #vehicle-prompt,.mobile #zone-prompt{max-width:calc(100% - 330px);text-align:center}
 .mobile #vehicle-prompt{bottom:max(76px,calc(var(--key-help,0px) + 12px))}
 .mobile.playing #score{top:64px;right:16px}
@@ -9308,7 +9308,7 @@ document.getElementById('pause-screen').addEventListener('touchstart',e=>{e.prev
 // Mobile pause button
 document.getElementById('btn-pause').addEventListener('touchstart',e=>{e.stopPropagation();e.preventDefault();togglePause()},{passive:false});
 
-let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
 
 // colBldg, isOnWater, isOnSnow moved to before buildings section
 
@@ -11072,7 +11072,7 @@ function animate(){requestAnimationFrame(animate);const dt=clock.getDelta();
 animate();
 
 window.addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 
 // ══════════════ MOBILE TOUCH CONTROLS ══════════════
 if(isMobile){

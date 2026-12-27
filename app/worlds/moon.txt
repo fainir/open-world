@@ -1,6 +1,6 @@
 title: Moon walk
 about: Grey ground, a black sky full of stars, and the Earth above you. Every jump is high and slow. Collect ten crystals, and ten new ones appear.
-picture: A player on grey moon ground, glowing crystals all around, the blue Earth in a black sky with stars
+picture: A player on grey moon ground between glowing crystals, the blue Earth in a black sky with stars
 place: 5
 typed: turn it into the moon: grey ground, black sky with stars, the earth in the sky and very low gravity
 typed: put 10 glowing crystals around me to collect and count them
@@ -9,6 +9,11 @@ typed: put 10 glowing crystals around me to collect and count them
 <title>Open World</title>
 ===
 <title>Moon walk</title>
+>>>SEARCH
+<<<SEARCH
+.mobile #tip{top:72px;bottom:auto;max-width:calc(100% - 330px)}
+===
+.mobile #tip{top:60px;bottom:auto;max-width:calc(100% - 330px)}
 >>>SEARCH
 <<<SEARCH
 <h1>OPEN WORLD</h1>
@@ -53,45 +58,6 @@ const cityGnd=new THREE.Mesh(new THREE.PlaneGeometry(CS,CS),new THREE.MeshStanda
 cityGnd.material.map=null;cityGnd.material.color.set(0x8c8c8c);
 >>>SEARCH
 <<<SEARCH
-
-function startGame(){
-===
-
-// ══════════════ CRYSTALS (collect and count) ══════════════
-const mcryGeo=new THREE.OctahedronGeometry(.8,0);
-const mcryMat=new THREE.MeshStandardMaterial({color:0x66eeff,emissive:0x2ad4ff,emissiveIntensity:1.6,roughness:.2});
-const mcryList=[];
-for(let i=0;i<10;i++){const m=new THREE.Mesh(mcryGeo,mcryMat);m.visible=false;scene.add(m);mcryList.push({mesh:m,x:0,y:0,z:0,got:false,ph:i*.7})}
-let mcryCount=0,mcryWait=0;
-const mcryHud=document.createElement('div');
-mcryHud.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#bff6ff;font-family:"Courier New",monospace;font-size:1.3em;font-weight:bold;text-shadow:0 0 8px #33ccff;z-index:7;pointer-events:none';
-hud.appendChild(mcryHud);
-function mcryShowCount(){mcryHud.textContent='CRYSTALS: '+mcryCount+' / 10'}
-function mcryLayout(bx,bz,yw){
-  const fx=-Math.sin(yw),fz=-Math.cos(yw),lx=-Math.cos(yw),lz=Math.sin(yw);
-  mcryList.forEach((c,i)=>{
-    const row=Math.floor(i/2),side=i%2?1:-1,d=8+row*4.5,lat=side*(3+row*1.5);
-    c.x=bx+fx*d+lx*lat;c.z=bz+fz*d+lz*lat;c.y=getH(c.x,c.z)+1;
-    c.got=false;c.mesh.position.set(c.x,c.y,c.z);c.mesh.visible=true});
-  mcryCount=0;mcryShowCount();
-}
-mcryLayout(-450,862,Math.PI);
-function mcryUpdate(dt){
-  if(mcryWait>0){mcryWait-=dt;if(mcryWait<=0){mcryLayout(P.x,P.z,yaw);showTip('New crystals appeared around you!')}return}
-  const t=clock.elapsedTime;
-  for(const c of mcryList){if(c.got)continue;
-    c.mesh.rotation.y+=dt*1.5;
-    c.mesh.position.y=c.y+Math.sin(t*2+c.ph)*.25;
-    const dx=P.x-c.x,dz=P.z-c.z;
-    if(dx*dx+dz*dz<4&&Math.abs(P.y-c.y)<3){
-      c.got=true;c.mesh.visible=false;mcryCount++;mcryShowCount();
-      if(mcryCount<10)showTip('Crystal '+mcryCount+' of 10!');
-      else{mcryWait=5;showTip('All 10 crystals found! New ones in 5 seconds')}}
-  }
-}
-function startGame(){
->>>SEARCH
-<<<SEARCH
   P.set(-CH-60,getH(-CH-60,0)+100,0);
   yaw=Math.PI; pitch=-0.1;
   isFlying=true;mode='walk';
@@ -104,15 +70,62 @@ function startGame(){
   V.set(0,0,0);
 >>>SEARCH
 <<<SEARCH
-
-  const tH=getH(P.x,P.z),sH=getSurfaceH(P.x,P.z),gH=Math.max(tH,sH);
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
 ===
-
-  mcryUpdate(dt);
-  const tH=getH(P.x,P.z),sH=getSurfaceH(P.x,P.z),gH=Math.max(tH,sH);
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
 >>>SEARCH
 <<<SEARCH
   skyMesh.position.copy(cam.position);
 ===
   skyMesh.position.copy(cam.position);moonStars.position.copy(cam.position);moonEarth.position.set(P.x,P.y+900,P.z+3000);
+>>>SEARCH
+<<<SEARCH
+
+  // ═══ HUD ═══
+===
+
+  // ═══ CRYSTALS ═══
+  if(crystalItems.length){
+    const ct=clock.elapsedTime;
+    crystalMat.emissiveIntensity=1+Math.sin(ct*3)*.4;
+    for(const c of crystalItems){
+      if(c.got)continue;
+      c.m.rotation.y+=dt*1.5;c.m.position.y=c.y+Math.sin(ct*2+c.ph)*.2;
+      const dx=P.x-c.m.position.x,dy=P.y+1-c.m.position.y,dz=P.z-c.m.position.z;
+      if(dx*dx+dy*dy+dz*dz<4){c.got=true;c.m.visible=false;crystalCount++;
+        crystalHudEl.textContent=`CRYSTALS: ${crystalCount}/10`;
+        showTip(crystalCount<10?`Crystal ${crystalCount} of 10!`:'All 10 crystals! New ones appear in 5 seconds');
+        if(crystalCount>=10)crystalResetT=5}}
+    if(crystalResetT>0){crystalResetT-=dt;if(crystalResetT<=0){crystalResetT=0;placeCrystals()}}
+  }
+  // ═══ HUD ═══
+>>>SEARCH
+<<<SEARCH
+
+// ══════════════ LOOP ══════════════
+===
+
+// ══════════════ CRYSTALS (collect 10) ══════════════
+const crystalGroup=new THREE.Group();scene.add(crystalGroup);
+const crystalGeo=new THREE.OctahedronGeometry(0.9,0),crystalMat=new THREE.MeshStandardMaterial({color:0x44e8ff,emissive:0x22ccff,emissiveIntensity:1,roughness:.2,metalness:.1});
+let crystalItems=[],crystalCount=0,crystalResetT=0;
+const crystalHudEl=document.createElement('div');
+crystalHudEl.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#fff;font-family:"Courier New",monospace;font-size:1.3em;background:rgba(0,0,0,0.6);padding:6px 16px;border-radius:8px;z-index:7;pointer-events:none';
+hud.appendChild(crystalHudEl);
+function placeCrystals(){
+  for(const c of crystalItems)crystalGroup.remove(c.m);
+  crystalItems=[];crystalCount=0;crystalHudEl.textContent='CRYSTALS: 0/10';
+  for(let i=0;i<5;i++)for(const sd of[-1,1]){
+    const x=-450+sd*(4+i*2)+(Math.random()-.5)*2,z=862+7+i*5+(Math.random()-.5)*2;
+    const m=new THREE.Mesh(crystalGeo,crystalMat);m.scale.set(1,1.4,1);
+    const y=getH(x,z)+1.3;m.position.set(x,y,z);crystalGroup.add(m);
+    crystalItems.push({m,y,ph:Math.random()*6.28,got:false})}
+}
+placeCrystals();
+// ══════════════ LOOP ══════════════
+>>>SEARCH
+<<<SEARCH
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'Collect the 10 glowing crystals in front of you! Walk into them with the joystick':'Collect the 10 glowing crystals in front of you! Walk into them with WASD')},1500);
 >>>SEARCH
