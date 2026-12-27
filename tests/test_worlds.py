@@ -13,6 +13,8 @@ import httpx
 from app.backend import main, worlds as ready
 from app.backend.database import SessionLocal, init_db
 from app.backend.models import ChatSession, GameVersion, User
+from app.backend.readable_messages import readable_messages
+from app.backend.upright_phone import steered_upright
 
 CITY = Path('index.html').read_text(encoding='utf-8')
 STATIC = Path('app/static')
@@ -30,6 +32,14 @@ class WorldFiles(unittest.TestCase):
                 self.assertIn(f"<h1>{world['title'].upper()}</h1>", html)
                 self.assertTrue(html.rstrip().endswith('</html>'))
                 self.assertNotRegex(html, r'<<<SEARCH|>>>SEARCH')
+
+    def test_no_world_puts_an_old_line_of_the_city_back(self):
+        # The server repairs older games while it sends them. index.html has these repairs, and so has every world:
+        # the offline packages for game portals are built without the server.
+        for world in ready.worlds():
+            with self.subTest(world=world['slug']):
+                html = ready.build_world(world, CITY)
+                self.assertTrue(readable_messages(steered_upright(html)) == html)
 
     def test_the_words_of_a_world_are_fit_for_the_page(self):
         found = ready.worlds()

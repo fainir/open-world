@@ -99,11 +99,6 @@ spawnV('dragon',-442,886,0,getH(-442,886)+6);
   V.set(0,0,0);
 >>>SEARCH
 <<<SEARCH
-let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
-===
-let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
->>>SEARCH
-<<<SEARCH
   hoverboard:{y:0.2,pose:'stand'},canoe:{y:0.35,pose:'sit'},snowmobile:{y:0.8,pose:'sit'}
 ===
   hoverboard:{y:0.2,pose:'stand'},canoe:{y:0.35,pose:'sit'},snowmobile:{y:0.8,pose:'sit'},dragon:{y:2.9,pose:'sit'}
@@ -178,5 +173,5 @@ let tipTO;function showTip(m){const e=document.getElementById('tip');e.textConte
 <<<SEARCH
 void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
-setTimeout(()=>{if(locked)showTip(isMobile?'Walk to the green dragon and tap ENTER to ride it! Hold FIRE to breathe fire':'Walk to the green dragon and press E to ride it! Hold click to breathe fire')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Walk to the green dragon and tap ENTER to ride it! Hold SHOOT to breathe fire':'Walk to the green dragon and press E to ride it! Hold click to breathe fire')},1500);
 >>>SEARCH
