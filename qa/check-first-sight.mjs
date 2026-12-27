@@ -1,7 +1,8 @@
 // Is it true what app/backend/agent.py tells the model about the start of the game, about directions, sizes and places?
 // node qa/check-first-sight.mjs <Playwright entry> [game file]. Needs python3, no server, and sends nothing but Three.js requests.
 // The city on the live server is an older build than index.html, so check a copy of that file too before a release.
-// Every number is read out of the text and measured in the game. What a model makes of the text is not checked here.
+// The numbers are read out of the text and measured in the game, in the smallest usual window: 1024 pixels wide with the chat
+// open beside the game. Not checked: advice (what counts as big, where to put a wish) and what a model makes of the text.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -22,38 +23,45 @@ const numbers = (text, pattern) => (text.match(pattern) ?? assert.fail(`agent.py
 const turn = words => ({ 'yaw=0': 0, 'yaw=Math.PI': Math.PI, 'yaw=Math.PI/2': Math.PI / 2, 'yaw=-Math.PI/2': -Math.PI / 2 }[words] ?? assert.fail(`no such direction: ${words}`));
 
 const [startX, startY, startZ, seconds, landZ] = numbers(told.CITY_START, /glides from x=(-?\d+), y=(\d+), z=(-?\d+) .*? after (\d+) seconds near z=(\d+)/);
-const [flyX, flyLow, flyHigh, flyFrom, flyTo] = numbers(told.CITY_START, /What flies is around x=(-?\d+), y from (\d+) to (\d+), z from (\d+) to (\d+)/);
-const [otherSeconds, otherLands, otherNear, otherFrom, otherTo, otherLow, otherHigh] = numbers(told.OTHER_START, /for (\d+) seconds and land about (\d+) units ahead: .*? near side (\d+) units .*? is (\d+) to (\d+) ahead and (\d+) to (\d+) above/);
-const [smallNear, smallFar] = numbers(told.FIRST_SIGHT, /Small things .*? stand (\d+) to (\d+) units ahead/);
+const [otherHigh, otherSeconds, otherLands, otherNear, flyFrom, flyTo, flyLow, flyHigh] = numbers(told.OTHER_START, /in the air, (\d+) units up, .*? for (\d+) seconds and land about (\d+) units ahead: .*? near side (\d+) units .*? is (\d+) to (\d+) ahead and (\d+) to (\d+) above/);
+const [smallNear, smallFar] = numbers(told.FIRST_SIGHT, /Small things .*? are (\d+) to (\d+) units ahead/);
+const [skyNear, skyFar, skyLow, skyHigh] = numbers(told.FIRST_SIGHT, /What flies on its own .*? is (\d+) to (\d+) units ahead and (\d+) to (\d+) above the ground/);
+const [oneAhead, oneAside] = numbers(told.FIRST_SIGHT, /put one (\d+) units ahead and (\d+) to the side/);
+const vehicle = told.FIRST_SIGHT.match(/`spawnV\('(\w+)',x,z,ry\)`\. With `ry` = `yaw` \+ `Math\.PI\/2`/)[1];
+assert.match(told.FIRST_SIGHT, /nothing reaches farther than half of its distance ahead/);
 const [houseNear] = numbers(told.FIRST_SIGHT, /at least (\d+) units ahead, at least as far as it is wide, and at least twice as far as it is high/);
 const [flat] = numbers(told.FIRST_SIGHT, /Something flat .*? begins (\d+) units ahead/);
 const [least] = numbers(told.FIRST_SIGHT, /one and a half times its length but at least (\d+) units/);
 const [person, car, houseLow, houseHigh] = numbers(told.FIRST_SIGHT, /person is ([\d.]+) tall, a car ([\d.]+) long, most houses are (\d+) to (\d+) high/);
-const [crowd, vanish] = numbers(told.FIRST_SIGHT, /at most (\d+) more people, and those more than (\d+) units/);
+const [crowd, vanish] = numbers(told.FIRST_SIGHT, /only (\d+) more are made, and those more than (\d+) units/);
+const [groundX1, groundX2, groundZ1, groundZ2, meadowHigh, beachHigh, desertHigh] = numbers(told.FIRST_SIGHT, /`if\(x>(-?\d+)&&x<(-?\d+)&&z>(\d+)&&z<(\d+)\)return ([\d.]+);` \(elsewhere with the height ([\d.]+) on the beach, ([\d.]+) in the desert\)/);
+const [higher] = numbers(told.FIRST_SIGHT, /lies ([\d.]+) higher/);
 const side = /`rgt\(\)` points to the player's (LEFT|RIGHT)/.exec(told.FIRST_SIGHT)[1];
 const ways = [...told.FIRST_SIGHT.matchAll(/`(yaw=0|-?Math\.PI(?:\/2)?)` (?:looks )?toward ([+-][xz])/g)].map(([, yaw, way]) => [turn(yaw.startsWith('yaw') ? yaw : `yaw=${yaw}`), way]);
 assert.equal(ways.length, 4, 'four directions are named');
-assert.deepEqual([otherSeconds, otherLands, otherFrom, otherTo, otherLow, otherHigh], [seconds, landZ, flyFrom, flyTo, flyLow, flyHigh], 'the general rule has the measured numbers of the city');
+assert.deepEqual([otherSeconds, otherLands], [seconds, landZ], 'the general rule has the measured numbers of the city');
 
 // Each place: where the player stands, where they look, and the free ground ahead.
 const place = (name, line) => {
   const [, x, z, yaw] = line.match(/x=(-?\d+), z=(-?\d+) with `(yaw=[^`]+)`/), [x1, x2, z1, z2] = numbers(line, /ahead: .*?x from (-?\d+) to (-?\d+), z from (-?\d+) to (-?\d+)/);
   return { name, x: +x, z: +z, yaw: turn(yaw), free: [Math.min(x1, x2), Math.max(x1, x2), Math.min(z1, z2), Math.max(z1, z2)] };
 };
-const places = [place('the meadow', told.CITY_START.match(/^3\..*$/m)[0]), ...['The beach', 'The desert', 'The middle of the city'].map(name => place(name, told.PLACES.match(new RegExp(`^- ${name}: .*$`, 'm'))[0]))];
-const sides = [...told.CITY_START.matchAll(/(?:both sides, |and )x? ?from (-?\d+) to (-?\d+)/g)].map(m => [Math.min(+m[1], +m[2]), Math.max(+m[1], +m[2])]);
+const places = [...told.PLACES.matchAll(/^- The (.*?)(?: \(.*?\))?: start at .*$/gm)].map(([line, name]) => place(`the ${name}`, line));
+assert.deepEqual(places.map(p => p.name), ['the meadow', 'the beach', 'the sea', 'the desert', 'the middle of the city']);
+const [treeX, treeZ] = numbers(told.PLACES, /but for one tree at x=(-?\d+), z=(-?\d+)/);
+const sea = places[2], [surface, deepest] = numbers(told.PLACES, /surface is at y=(-?[\d.]+), the ground up to (\d+) units lower/);
+const [tall, tallX, tallZ] = numbers(told.PLACES, /taller than (\d+), keep the start in the air and stand it at x=(-?\d+), z=(-?\d+)/);
 assert.equal(told.ON_FOOT, `  P.set(${places[0].x},getH(${places[0].x},${places[0].z})+1,${places[0].z});\n  yaw=Math.PI; pitch=-0.1;\n  isFlying=false;mode='walk';\n  V.set(0,0,0);\n`, 'the lines to copy have the numbers of the meadow');
 assert.equal(places[0].yaw, Math.PI);
 
 const html = await readFile(game, 'utf8');
 assert.equal(html.split(told.START).length, 2, 'the lines to replace stand in the game once');
-const end = html.lastIndexOf('</script>');
-const body = `${html.slice(0, end)}
-window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')}},get yaw(){return yaw},set yaw(v){yaw=v}};R.render=()=>{};
-${html.slice(end)}`;
+const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
+window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')}},get yaw(){return yaw},set yaw(v){yaw=v}};R.render=()=>{};
+${html.slice(end)}`; };
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
-  const tab = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const tab = await browser.newPage({ viewport: { width: 724, height: 680 } });
   await tab.addInitScript(() => {
     let time = 0, waiting = [];
     performance.now = () => time;
@@ -64,7 +72,7 @@ try {
       const { cam, THREE } = game; cam.updateMatrixWorld();
       const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion).multiplyScalar(wide / 2), at = new THREE.Vector3(x, foot, z);
       const [low, top, left, far] = [at, at.clone().setY(foot + tall), at.clone().sub(right), at.clone().add(right)].map(p => p.clone().project(cam));
-      return { inside: low.z < 1 && Math.abs(low.y) < 1 && Math.abs(top.y) < 1 && Math.abs(left.x) < 1 && Math.abs(far.x) < 1, left: low.x < 0, pixels: Math.round((top.y - low.y) * 360) };
+      return { inside: low.z < 1 && Math.abs(low.y) < 1 && Math.abs(top.y) < 1 && Math.abs(left.x) < 1 && Math.abs(far.x) < 1, left: low.x < 0, pixels: Math.round((top.y - low.y) * innerHeight / 2) };
     };
     // How many things the graphics chip has to draw for this picture. A phone feels it above 2,000.
     window.drawn = () => {
@@ -74,35 +82,38 @@ try {
       return n;
     };
   });
+  let body = page(html);
   await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body }));
   await tab.goto('https://game.test/');
   await tab.waitForFunction(() => Boolean(window.game));
 
   // Before the start, while everything still stands where it was built: is the ground free that the text calls free?
-  const ground = await tab.evaluate(areas => {
+  const ground = await tab.evaluate(([areas, surface, deepest]) => {
     const { scene, getH, colBldg, THREE } = game, ray = new THREE.Raycaster(), box = new THREE.Box3(), all = [];
     scene.updateMatrixWorld();
     scene.traverse(o => {
       if (!o.isMesh || !o.geometry) return;
       if (o.isInstancedMesh) { o.computeBoundingBox(); box.copy(o.boundingBox); } else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox); }
-      all.push([o, box.applyMatrix4(o.matrixWorld).clone()]);
+      box.applyMatrix4(o.matrixWorld);
+      if (box.max.x - box.min.x < 3000) all.push([o, box.clone()]); // the sea itself and the ground stand in nobody's way
     });
-    return areas.map(([x0, x1, z0, z1]) => {
+    return areas.map(([x0, x1, z0, z1, wet]) => {
       const near = all.filter(([, b]) => b.max.x > x0 && b.min.x < x1 && b.max.z > z0 && b.min.z < z1 && b.min.y < 90).map(([o]) => o), on = [], heights = [];
       for (let x = x0; x <= x1; x += 4) for (let z = z0; z <= z1; z += 4) {
         const h = getH(x, z); heights.push(h);
         ray.set(new THREE.Vector3(x, h + 45, z), new THREE.Vector3(0, -1, 0)); ray.far = 43.5; // whatever is higher than a person's hip and lower than 45
-        if (h < -.8 || colBldg(x, z, 1) || ray.intersectObjects(near, false).length) on.push([x, z]);
+        if ((wet ? h > surface || h < surface - deepest : h < surface) || colBldg(x, z, 1) || ray.intersectObjects(near, false).length) on.push([x, z]);
       }
       return { on, rise: +(Math.max(...heights) - Math.min(...heights)).toFixed(1) };
     });
-  }, [...places.map(p => p.free), ...sides.map(([a, b]) => [a, b, places[0].free[2], places[0].free[3]])]);
-  [...places.map(p => p.name), 'the meadow, one side', 'the meadow, other side'].forEach((name, i) => {
+  }, [places.map(p => [...p.free, p === sea]), surface, deepest]);
+  const isTree = ([x, z]) => Math.hypot(x - treeX, z - treeZ) < 5;
+  assert.ok(ground[0].on.some(isTree), 'the one tree on the meadow is where the text says');
+  ground[0].on = ground[0].on.filter(at => !isTree(at));
+  places.forEach(({ name }, i) => {
     console.log(`${name}: ${ground[i].on.length ? `NOT free at ${JSON.stringify(ground[i].on.slice(0, 5))}` : 'free'}, rises by ${ground[i].rise}`);
-    assert.deepEqual(ground[i].on, [], `${name}: the ground is as free as the text says`);
+    assert.deepEqual(ground[i].on, [], `${name}: the ground is as free, and as dry or wet, as the text says`);
   });
-  assert.equal(ground.length, 6);
-  assert.ok(ground[0].rise < 4, 'the meadow is nearly level');
 
   await tab.evaluate(() => { play(2); game.startGame(); });
   const where = () => tab.evaluate(() => ({ x: game.P.x, y: game.P.y, z: game.P.z, high: game.P.y - game.getH(game.P.x, game.P.z) }));
@@ -115,61 +126,76 @@ try {
   }, [least, side]);
 
   const start = await where();
-  assert.ok(Math.hypot(start.x - startX, start.y - startY, start.z - startZ) < 5, 'the start is where the text says');
+  assert.ok(Math.hypot(start.x - startX, start.y - startY, start.z - startZ) < 5 && Math.abs(start.high - otherHigh) < 10, 'the start is where the text says, and as high');
   const views = [];
   let landed, usual;
   for (let second = 1; second <= 30 && !landed; second++) {
-    views.push({ second, ...await tab.evaluate(([flyX, flyY, flyZ]) => {
+    views.push({ second, ...await tab.evaluate(([flyX, flyUp, flyZ, tallX, tallZ]) => {
       play(60);
-      return { z: Math.round(game.P.z), high: game.P.y - game.getH(game.P.x, game.P.z), whale: seen(flyX, flyY - 15, flyZ, 30), friends: friends([2, 14, 30]) };
-    }, [flyX, (flyLow + flyHigh) / 2, (flyFrom + flyTo) / 2]) });
+      const { P, getH } = game, x = P.x + 20, z = P.z + 60;
+      return { high: P.y - getH(P.x, P.z), whale: seen(flyX, getH(flyX, flyZ) + flyUp - 15, flyZ, 30), giant: seen(tallX, getH(tallX, tallZ), tallZ, 100, 40), friends: friends([2, 14, 30]),
+        person: seen(x, getH(x, z), z, 1.9), city: seen(P.x + 500, 0, P.z + 300, 30).left, mountains: seen(P.x - 500, 0, P.z + 300, 30).left };
+    }, [startX + 20, (flyLow + flyHigh) / 2, startZ + (flyFrom + flyTo) / 2, tallX, tallZ]) });
     if (second === 3) usual = await tab.evaluate(() => drawn());
     if (views.at(-1).high < 3) landed = { ...await where(), second };
   }
-  console.log(`in the air: ${views.map(v => `${v.second} s ${v.whale.inside ? v.whale.pixels + ' px' : 'NOT in view'}`).join(', ')}; ${usual} things to draw`);
+  console.log(`in the air: ${views.map(v => `${v.second} s ${v.whale.inside ? v.whale.pixels + ' px' : 'NOT in view'}`).join(', ')}; a giant of the city in view ${views.filter(v => v.giant.inside).length} of ${views.length} s; ${usual} things to draw`);
   assert.ok(landed, 'the player lands within half a minute');
   assert.ok(Math.abs(landed.second - seconds) <= 2 && Math.abs(landed.z - landZ) <= 20, 'the landing is when and where the text says');
   assert.ok(otherNear > landed.z - startZ && otherNear < landed.z - startZ + 60, 'what stands on the ground is just beyond the landing');
   assert.ok(views.filter(v => v.whale.inside).length >= views.length - 3, 'what flies at the recommended place is in view nearly all the time');
+  assert.ok(views.slice(2).every(v => v.giant.inside), 'something tall in the city is in view from the third second to the landing');
   assert.ok(views.every(v => v.friends), 'a companion of any size is in view all the time, on the side the text names');
+  assert.ok(views.slice(1, 4).every(v => v.city && !v.mountains), 'the city is on the left and the mountains are on the right');
+  assert.ok(views[1].person.pixels < 10, 'a person cannot be seen from up there');
 
   for (const { name, x, z, yaw, free } of places) {
-    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, flat]) => {
+    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, sky, one]) => {
       const { P, getH, fwd, rgt } = game; game.stand(x, z, yaw);
       const ahead = (far, aside = 0) => { const at = new game.THREE.Vector3(x, 0, z).addScaledVector(fwd(), far).addScaledVector(rgt(), aside); return [at.x, getH(at.x, at.z), at.z]; };
       const inside = ([x, , z]) => x >= free[0] && x <= free[1] && z >= free[2] && z <= free[3];
-      const gap = Math.hypot(...[0, 1].map(i => Math.max(free[2 * i] - [x, z][i], [x, z][i] - free[2 * i + 1], 0))), house = Math.max(houseNear, gap), out = { small: [], house: 0, castle: 0, friends: 0 };
+      const gap = Math.hypot(...[0, 1].map(i => Math.max(free[2 * i] - [x, z][i], [x, z][i] - free[2 * i + 1], 0))), house = Math.max(houseNear, gap), out = { small: [], house: 0, castle: 0, sky: 0, friends: 0 };
       for (let s = 1; s <= 14; s++) {
         play(60); if (s < 3) continue; // the camera flies here from the title picture
-        out.small.push(...small.flatMap(far => [-.45, .45].map(part => { const [a, b, c] = ahead(far, far * part), v = seen(a, b, c, 1.7); return v.inside ? v.pixels : 0; })));
+        out.small.push(...small.flatMap(far => [-.5, .5].map(part => { const [a, b, c] = ahead(far, far * part), v = seen(a, b, c, 1.7); return v.inside ? v.pixels : 0; })));
         out.house += seen(...ahead(house), 15, 15).inside; out.castle += seen(...ahead(70), 35, 70).inside; out.friends += friends([2, 14]);
+        out.sky += sky.every(([far, up]) => { const [a, b, c] = ahead(far); return seen(a, b + up - 15, c, 30, 60).inside; });
       }
-      // A field of 40 by 80 on a level base: how much of the picture lies between its first and its last line?
-      const field = []; for (let far = flat; far <= flat + 80; far += 4) for (const aside of [-20, 0, 20]) field.push(ahead(far, aside)[1]);
-      const line = far => { const [a, , c] = ahead(far); return new game.THREE.Vector3(a, Math.max(...field), c).project(game.cam).y; };
-      return { ...out, field: Math.round((line(flat + 80) - line(flat)) * 360), small: Math.min(...out.small), house: out.house, gap, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), wet: getH(x, z) < -.8, drawn: drawn() };
-    }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, flat]);
-    console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, companions ${r.friends}, a field is ${r.field} px deep; ${r.drawn} things to draw`);
-    assert.ok(!r.blocked && !r.wet && r.moved < 3 && r.high < 3, `${name}: the player stands on free, dry ground`);
-    assert.ok(r.small > 15, `${name}: people and animals are in view on both sides`);
-    assert.deepEqual([r.house, r.castle, r.friends], [12, 12, 12], `${name}: a house, a castle and companions are in view`);
-    assert.ok(r.field > 50, `${name}: a field is seen from its edge`);
+      Object.assign(out, { small: Math.min(...out.small), gap, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), ground: getH(x, z), drawn: drawn() });
+      // One of the things the game has already: in view, near enough for E, and it drives off the way the player looks.
+      const [a, , c] = ahead(...one.at); game.spawnV(one.type, a, c, yaw + Math.PI / 2); play(2);
+      const thing = game.nearestVehicle(), shown = seen(a, thing?.mesh.position.y ?? 0, c, 1); out.one = [thing?.type, shown.inside];
+      if (thing) { game.mountVehicle(thing); play(30); out.turned = Math.abs(game.yaw - yaw); game.keys.KeyW = true; play(120); game.keys.KeyW = false; out.drove = (P.x - a) * fwd().x + (P.z - c) * fwd().z; game.dismountVehicle(); }
+      game.stand(x, z, yaw); play(30); game.keys.KeyW = true; play(300); game.keys.KeyW = false; out.walked = Math.hypot(P.x - x, P.z - z); play(60);
+      return out;
+    }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, [[skyNear, skyLow], [skyNear, skyHigh], [skyFar, skyLow], [skyFar, skyHigh]], { type: name === 'the sea' ? 'boat' : vehicle, at: [oneAhead, oneAside] }]);
+    console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, whales ${r.sky}, companions ${r.friends}; ${r.one} beside the player drives ${r.drove?.toFixed(0)} in 2 s; walks ${r.walked.toFixed(0)} in 5 s; ${r.drawn} things to draw`);
+    assert.ok(!r.blocked && r.moved < 3 && r.high < 3, `${name}: the player stands on free ground`);
+    assert.ok(name === 'the sea' ? Math.abs(r.ground - surface) < 1 : r.ground > surface && r.walked > 25, `${name}: the player stands at the edge of the water there, and on firm, dry ground everywhere else`);
+    assert.ok(r.small > 15, `${name}: people and animals are in view on both sides, as far to the side as the text allows`);
+    assert.deepEqual([r.house, r.castle, r.sky, r.friends], [12, 12, 12, 12], `${name}: a house, a castle, whales and companions are in view`);
+    assert.ok(r.one[1] && r.turned < .1 && r.drove > 5, `${name}: a vehicle where the text puts it is in view, E works at once, and it drives straight ahead`);
     assert.ok(r.onFree && r.gap < 40, `${name}: the free ground begins near the player and where a house may stand`);
     assert.ok(r.drawn < 1.3 * usual, `${name}: the picture is about as light as the usual start`);
   }
 
-  const facts = await tab.evaluate(vanish => {
+  const facts = await tab.evaluate(([vanish, meadow]) => {
     const size = o => new game.THREE.Box3().setFromObject(o).getSize(new game.THREE.Vector3()), old = game.yaw;
     const ways = [0, Math.PI, Math.PI / 2, -Math.PI / 2].map(yaw => { game.yaw = yaw; const f = game.fwd(); return [yaw, Math.abs(f.x) > Math.abs(f.z) ? (f.x > 0 ? '+x' : '-x') : (f.z > 0 ? '+z' : '-z')]; });
     game.yaw = old;
     const stay = away => { game.npcs.length = 0; for (let i = 0; i < 5; i++) game.spawnNPC('festivalGoer', game.P.x + away, game.P.z, 0); const made = game.npcs.slice(); play(1); return made.filter(n => game.npcs.includes(n)).length; };
     const houses = game.bldgs.map(b => b.h ?? b.height).filter(Boolean), car = size(game.mkCar());
-    return { ways, near: stay(vanish - 20), far: stay(vanish + 20), houses, car: Math.max(car.x, car.z), person: size(game.charG).y };
-  }, vanish);
+    // Do people walk away? Ten of them, 15 units ahead of a player on the meadow.
+    game.stand(meadow.x, meadow.z, meadow.yaw); play(30); game.npcs.length = 0; for (let i = 0; i < 10; i++) game.spawnNPC('pedestrian', meadow.x - 5 + i, meadow.z + 15, 0);
+    const people = game.npcs.slice(), left = () => people.filter(n => Math.hypot(n.x - meadow.x, n.z - meadow.z - 15) > 12).length; play(900);
+    return { ways, near: stay(vanish - 20), far: stay(vanish + 20), houses, car: Math.max(car.x, car.z), person: size(game.charG).y, own: size(game.mkNPCMesh(3, false)).y, walkedAway: left() };
+  }, [vanish, places[0]]);
   const usualHouses = facts.houses.filter(h => h >= houseLow && h <= houseHigh).length / facts.houses.length;
   console.log(JSON.stringify({ ...facts, houses: `${facts.houses.length}, ${Math.round(100 * usualHouses)}% from ${houseLow} to ${houseHigh}` }));
   for (const [yaw, way] of ways) assert.ok(facts.ways.some(([y, w]) => y === yaw && w === way), `yaw ${yaw} looks toward ${way}`);
   assert.deepEqual([facts.near, facts.far], [5, 0], `people from spawnNPC vanish beyond ${vanish} units`);
+  assert.ok(facts.walkedAway > 5, 'people from spawnNPC walk away');
+  assert.ok(facts.own > 1.5 && facts.own < 2, 'mkNPCMesh makes a person');
   assert.ok(usualHouses > .7, 'most houses are as high as the text says');
   assert.ok(Math.abs(facts.car - car) < .2 && Math.abs(facts.person - person) < .2, 'a car and a person are as big as the text says');
 
@@ -178,7 +204,30 @@ try {
   await tab.waitForFunction(() => Boolean(window.game));
   const more = await tab.evaluate(([x, z]) => { const before = game.npcs.length; for (let i = 0; i < 60; i++) game.spawnNPC('festivalGoer', x + i % 9, z + 20, 0); return game.npcs.length - before; }, [places[0].x, places[0].z]);
   assert.equal(more, crowd, 'spawnNPC makes as many people as the text says');
-  console.log('Everything the text says about the start, the places, directions and sizes is true for this game.');
+
+  // Level ground from a new first line in getH: the player stands on it, and no grass comes through the field.
+  const first = 'function getH(x,z){\n', levels = [[places[0], [groundX1, groundX2, groundZ1, groundZ2], meadowHigh], ...[[places[1], beachHigh], [places[3], desertHigh]].map(([p, high]) => {
+    const ahead = [-Math.sin(p.yaw), -Math.cos(p.yaw)].map(Math.round), ends = i => [p.x, p.z][i] + ahead[i] * -7, far = i => [p.x, p.z][i] + ahead[i] * 90, wide = i => ahead[i] ? 0 : 30;
+    return [p, [0, 1].flatMap(i => [Math.min(ends(i), far(i)) - wide(i), Math.max(ends(i), far(i)) + wide(i)]), high];
+  })];
+  assert.equal(html.split(first).length, 2, 'the line that the text asks to add has its place once');
+  body = page(html.replace(first, first + levels.map(([, [a, b, c, d], high]) => `  if(x>${a}&&x<${b}&&z>${c}&&z<${d})return ${high};\n`).join('')));
+  await tab.reload();
+  await tab.waitForFunction(() => Boolean(window.game));
+  await tab.evaluate(() => { play(2); game.startGame(); play(60); });
+  for (const [{ name, x, z, yaw }, [a, b, c, d], high] of levels) {
+    const r = await tab.evaluate(([x, z, yaw, a, b, c, d, high, higher, flat]) => {
+      const { THREE, P, terrain, fwd } = game, ray = new THREE.Raycaster(), top = high + higher; let grass = -1e9; terrain.updateMatrixWorld();
+      for (let i = a + 1; i < b; i += 4) for (let j = c + 1; j < d; j += 4) { ray.set(new THREE.Vector3(i, 200, j), new THREE.Vector3(0, -1, 0)); grass = Math.max(grass, ray.intersectObject(terrain, false)[0].point.y); }
+      game.stand(x, z, yaw); play(180);
+      const line = far => new THREE.Vector3(x + fwd().x * far, top, z + fwd().z * far).project(game.cam).y;
+      return { stands: P.y - high, grass: grass - top, field: Math.round((line(flat + 80) - line(flat)) * innerHeight / 2) };
+    }, [x, z, yaw, a, b, c, d, high, higher, flat]);
+    console.log(`level ground at ${name}: the player stands ${r.stands.toFixed(2)} above it, the grass ends ${(-r.grass).toFixed(2)} under a field, which is ${r.field} px deep`);
+    assert.ok(Math.abs(r.stands) < .05 && r.grass < 0, `${name}: the ground is level, for the player and in the picture`);
+    assert.ok(r.field > 50, `${name}: a field is seen from its edge`);
+  }
+  console.log('The places, distances, directions and sizes that this check reads out of the text are true for this game.');
 } finally {
   await browser.close();
 }

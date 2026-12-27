@@ -39,15 +39,17 @@ People look at a changed game for about ten seconds and decide whether their wis
 {start}
 
 Where in front of the player:
-- Small things (people, animals, cars, ramps) stand 6 to 30 units ahead, to the left and right of the middle, because the player covers the middle. The near side of a house, a tower or a castle is at least 30 units ahead, at least as far as it is wide, and at least twice as far as it is high. Its front faces the player. Something flat (a field, a track, a pool, a road) begins 3 units ahead, because from farther away nobody sees it. When an earlier change built something there, the new thing stands beside it, not behind it.
-- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT.
+- Small things (people, animals, cars, ramps, birds) are 6 to 30 units ahead, to the left and right of the middle, because the player covers the middle. The near side of a house, a tower or a castle is at least 30 units ahead, at least as far as it is wide, and at least twice as far as it is high. Its front faces the player. Something flat (a field, a track, a pool, a road) begins 3 units ahead, because from farther away nobody sees it. What flies on its own (whales, UFOs, airships) is 150 to 250 units ahead and 30 to 60 above the ground.
+- To the side nothing reaches farther than half of its distance ahead, because a small window shows no more. When an earlier change built something there, the new thing stands beside it or nearer, not behind it.
+- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT. What chases the player stops 3 units in front of them, because closer it covers them.
 - `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x.
-- A change to something the game has already (all cars, the horses, a weapon) is seen only when one of it is there: put one 8 units ahead, a vehicle with `spawnV('car',x,z,ry)`, or let the player hold it.
-- Zones and groups that only show nearby are for places people drive to later, not for what they just asked for.
+- A change to something the game has already (all cars, the horses, a weapon) is seen only when one of it is there: put one 6 units ahead and 3 to the side, a vehicle with `spawnV('car',x,z,ry)`. With `ry` = `yaw` + `Math.PI/2` it drives off straight ahead. Or let the player hold it.
+- People from `spawnNPC` walk away to the city, only 25 more are made, and those more than 250 units from the player vanish. People who stay and larger crowds are your own Groups, for example from `mkNPCMesh(n,false)`.
+- A place that players enter (a zone) also has its house outside, in front of the player like any other house, with the door toward them.
 
 How big:
 - One unit is one metre. A person is 1.9 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor.
-- Take heights from `getH`. The ground is never quite level: give what is flat or wide a level base, as high as the highest ground under it. `spawnNPC` makes at most 25 more people, and those more than 250 units away from the player vanish: build a larger crowd as your own Groups.
+- Take heights from `getH`. The ground is never quite level. For something flat, make it level, under the player too, with a new first line in `getH`, on the meadow `if(x>-480&&x<-420&&z>855&&z<985)return 3.5;` (elsewhere with the height 1 on the beach, 11 in the desert). Then the player and cars stand on it. The flat thing lies 0.1 higher.
 
 """
 # The lines that start the city game, and the lines that start it on foot on the meadow.
@@ -62,25 +64,27 @@ ON_FOOT = """  P.set(-450,getH(-450,862)+1,862);
   isFlying=false;mode='walk';
   V.set(0,0,0);
 """
-PLACES = """- The beach: start at x=850, z=-265 with `yaw=0`. Free sand ahead: x from 806 to 880, z from -290 to -455.
+PLACES = """- The meadow: start at x=-450, z=862 with `yaw=Math.PI`. Free grass ahead: x from -500 to -400, z from 865 to 1300, but for one tree at x=-476, z=989.
+- The beach: start at x=785, z=-460 with `yaw=0`. Free sand ahead: x from 765 to 840, z from -465 to -700. The sea is on the right.
+- The sea (boats, fish, sharks): start at x=860, z=-620 with `yaw=-Math.PI/2`, at the edge of the water. Water ahead: x from 866 to 1100, z from -700 to -540. Its surface is at y=-0.8, the ground up to 4 units lower.
 - The desert: start at x=-160, z=-960 with `yaw=Math.PI/2`. Free ahead: x from -165 to -300, z from -1010 to -905.
-- The middle of the city: start at x=-418, z=75 with `yaw=Math.PI/2`. Free ahead: an empty block, x from -456 to -486, z from 60 to 90.
+- The middle of the city: start at x=-418, z=75 with `yaw=Math.PI/2`. Free ahead: an empty block, x from -456 to -486, z from 60 to 90. For something in the city that is taller than 20, keep the start in the air and stand it at x=-730, z=520.
 - Another place: on free ground, looking away from the city, because the whole city in the picture is slow on phones."""
 CITY_START = """The game starts in the air: the player glides from x=-810, y=108, z=0 slowly toward +z along the west edge of the city (x and z from -750 to 750), with the city on the left and the mountains on the right, and lands after 14 seconds near z=320. From up there people and cars cannot be seen and a castle is a small spot. So most wishes need another start. Take the first line that fits:
-1. The request changes the whole world (night, snow, the colour of the houses), or it is about something that flies by itself: keep the start. What flies is around x=-790, y from 50 to 90, z from 380 to 450.
-2. It names a place: build it there and let the game start there on foot (list below).
-3. Everything else, also what the player looks like, wears, holds or rides: let the game start on foot on the meadow at x=-450, z=862 with `yaw=Math.PI`. Free grass ahead: x from -500 to -400, z from 865 to 985, and more on both sides, x from -385 to -315 and from -575 to -530.
+1. The request names a place (list below), or something that belongs in water: build it there and let the game start there on foot.
+2. It changes only the whole world (night, snow, the colour of the houses), only the sound or the screen (music, a score, a menu) or only how the player flies (wings, a jetpack, a faster glider), or it brings something that flies along with the player: keep the start.
+3. Everything else, also when only a part of the request belongs here (night with zombies), and also what the player looks like, wears, holds or rides: build it on the meadow and let the game start there on foot.
 
 To start on foot, replace these five lines in `startGame()`
 """ + START + """with these four, here with the numbers of the meadow:
 """ + ON_FOOT + """
-Places a request can name:
+Places:
 """ + PLACES
-OTHER_START = """An earlier change moved the start of this game. Read in `startGame()` where the player starts (`P`), which way they look (`yaw`) and whether they fly, and leave it like that. Put what the request asks for into what they see then. After a start in the air, 100 units up, they glide forward for 14 seconds and land about 320 units ahead: what stands on the ground has its near side 350 units ahead of the start, what flies is 380 to 450 ahead and 50 to 90 above the ground there."""
+OTHER_START = """An earlier change moved the start of this game. Read in `startGame()` where the player starts (`P`), which way they look (`yaw`) and whether they fly. Leave it like that, and put what the request asks for into what they see then, beside what stands there already. After a start in the air, 100 units up, they glide forward for 14 seconds and land about 320 units ahead: what stands on the ground has its near side 350 units ahead of the start, what flies is 380 to 450 ahead and 50 to 90 above the ground there."""
 OTHER_PLACE = """
-Only when the request names another place, build it there and let the game start there on foot, with `P.set(x,getH(x,z)+1,z)`, `isFlying=false` and `V.set(0,0,0)`:
+Let the game start on foot at one of the places below only when the request names it, when it is about something in water or about the houses of the city, or when the player starts in the air and the request is about something small on the ground. Use `P.set(x,getH(x,z)+1,z)`, `isFlying=false` and `V.set(0,0,0)`:
 """ + PLACES
-MOVED_LATER = re.compile(r"\b[PV]\.(?:set\b|copy\b|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter)\w*\(")
+MOVED_LATER = re.compile(r"\b[PV]\.(?:set\w*|copy|add\w*|sub\w*|lerp\w*|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter(?!Full)|goTo|teleport|moveTo|spawnAt)\w*\(")
 
 
 def first_sight(code):
@@ -143,7 +147,7 @@ Many repeated static objects are merged into single draw calls using `mergeGeome
 Large structure clusters are wrapped in THREE.Groups with visibility toggling:
 - **Festival area** (75 meshes): `festivalGroup` — visible when Manhattan distance < 400 from (0, 850)
 - **Sports complex** (210 meshes): `sportsGroup` — visible when Manhattan distance < 400 from (380, 850)
-- When adding large new areas (20+ meshes), wrap them in a Group and add proximity toggling in the update loop
+- When adding large new areas (20+ meshes) far from where the player starts, wrap them in a Group and add proximity toggling in the update loop
 - Vehicles spawned in these areas must be placed OUTSIDE the group so they remain visible when driven away
 
 #### Map Expansion & Biome System
@@ -195,7 +199,7 @@ The game uses a ZONE SYSTEM for performance. The world is divided into zones tha
 - Each zone is a function that creates and returns a THREE.Group with its structures
 - Zones are registered with position coordinates and a load radius
 - Only nearby zones are active - distant zones are unloaded to save memory/GPU
-- When adding a place that players enter, put it inside a zone function
+- When adding a place that players enter, put its inside into a zone function. Its house stands outside, where people see it
 - When modifying a zone, keep all its objects inside its group
 - Never scatter loose objects in the global scene - keep the parts of one new thing in one Group
 - Zone functions follow the pattern: function creates meshes, adds to group, returns group

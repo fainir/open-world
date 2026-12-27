@@ -22,7 +22,7 @@ MARK = '//// HIDDEN '
 HIDDEN = re.compile(r'^[ \t]*//// HIDDEN (\d+)\b.*$', re.MULTILINE)
 
 # Sections nearly every change reads or extends.
-ALWAYS = {'PAGE HEAD', 'PAGE', 'IMPORTS', 'UTILS', 'CONSTANTS', 'PHYSICS TUNING', 'STATE', 'RENDERER', 'SKY', 'LIGHTING', 'COLLISION',
+ALWAYS = {'PAGE HEAD', 'PAGE', 'IMPORTS', 'UTILS', 'CONSTANTS', 'PHYSICS TUNING', 'STATE', 'RENDERER', 'SKY', 'LIGHTING', 'TERRAIN', 'COLLISION',
           'VEHICLE DEFINITIONS', 'SPAWN VEHICLES', 'NPC SPAWNS', 'GAME UPDATE', 'WALKING', 'CAMERA', 'INPUT', 'HUD', 'LOOP',
           'CHARACTER', 'PARTICLES', 'ZIPLINE NETWORK RIDE'}
 # A wish with one of these words is about the page around the game: the whole stylesheet comes along.
@@ -134,10 +134,12 @@ def focus(code, request, earlier='', base='', limit=LIMIT):
                     piece = 0
             added.append(longest)
         left = BUILT
+        # One new line counts too, such as a ramp put somewhere. Not in a world from an older city, where many parts differ a little.
+        least = 20 if sum(map(bool, added)) <= 20 else 200
         for i in sorted(range(len(parts)), key=lambda i: -added[i]):
             if added[i]:
                 score[i] = 2 * score[i] + 1  # code that an earlier edit added: "make it bigger" is about that
-            if added[i] > 200 and len(texts[i]) <= left:
+            if added[i] >= least and len(texts[i]) <= left:
                 built.add(i)
                 left -= len(texts[i])
 
