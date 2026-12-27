@@ -299,6 +299,7 @@ The game runs on BOTH desktop and mobile. The gameplay is the same — same worl
 - Do NOT break the zone loading system
 - Do NOT add synchronous delays or blocking operations
 - Do NOT use `document.write` or other DOM-clobbering methods
+- Do NOT use a helper that is defined inside another function, such as `emM` or `mkStage`: outside of it the game stops with an error and stays black. Write your own under a new name
 
 ## RULES
 1. You receive the FULL game HTML and a user request
@@ -490,7 +491,8 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
         current_text += (
             ("\nThe current_game_code block holds the exact original source of the parts this request may need, in their "
              "original order. A line that starts with //// HIDDEN stands for lines you cannot see and lists what they define: "
-             "those names exist and you can use them. Never search for code that is not shown, and never remove or repeat a "
+             "those names exist and you can use them. A name that you only see used, in an indented line, belongs to one function: "
+             "write your own instead. Never search for code that is not shown, and never remove or repeat a "
              "//// HIDDEN line. " if hidden else "\nThe current_game_code block is the exact original source. ") +
             "Copy SEARCH text literally, "
             "including indentation and comments; use enough context to occur exactly once inside that block. "

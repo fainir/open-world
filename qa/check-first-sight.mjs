@@ -209,7 +209,7 @@ try {
       const thing = game.nearestVehicle(), shown = seen(a, thing?.mesh.position.y ?? 0, c, 1); out.one = [thing?.type, shown.inside];
       if (thing) { game.mountVehicle(thing); play(30); out.turned = Math.abs(game.yaw - yaw); game.keys.KeyW = true; play(120); game.keys.KeyW = false; out.drove = (P.x - a) * fwd().x + (P.z - c) * fwd().z; game.dismountVehicle(); }
       game.stand(x, z, yaw); play(30); game.keys.KeyW = true; play(300); game.keys.KeyW = false; out.walked = Math.hypot(P.x - x, P.z - z); play(60);
-      game.stand(x, z, yaw); play(30); game.keys.KeyW = game.keys.ShiftLeft = true; play(60); game.keys.KeyW = game.keys.ShiftLeft = false; out.ran = Math.hypot(P.x - x, P.z - z); play(60);
+      game.stand(x, z, yaw); play(30); game.keys.KeyW = game.keys.ShiftLeft = true; play(60); const [ranX, ranZ] = [P.x, P.z]; play(60); game.keys.KeyW = game.keys.ShiftLeft = false; out.ran = Math.hypot(P.x - ranX, P.z - ranZ); play(60); // the first second is for getting up to speed
       return out;
     }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, [[skyNear, skyLow], [skyNear, skyHigh], [skyFar, skyLow], [skyFar, skyHigh]], { type: name === 'the sea' ? 'boat' : vehicle, at: [oneAhead, oneAside] }, around, radius, aside,
       [bigLong, giantLong].map(long => [long, 1.5 * long, Math.min(1.5 * long * parts[part], +bigAside)]), planet, planetBig, [[.8, person, zombieAhead, zombieAside], [chaserHigh / 2, chaserHigh, 2 * chaserHigh, chaserHigh], [chaserHigh / 2, chaserHigh, chaserStarts, chaserAside]]]);
