@@ -72,18 +72,21 @@ PLACES = """- The meadow: start at x=-450, z=862 with `yaw=Math.PI`. Free grass 
 - Another place: on free ground, looking away from the city, because the whole city in the picture is slow on phones."""
 CITY_START = """The game starts in the air: the player glides from x=-810, y=108, z=0 slowly toward +z along the west edge of the city (x and z from -750 to 750), with the city on the left and the mountains on the right, and lands after 14 seconds near z=320. From up there people and cars are too small to notice and a castle is a small spot. So most wishes need another start. Take the first line that fits:
 1. The request names a place (list below), or something that belongs in water: build it there and let the game start there on foot.
-2. It changes only the whole world (night, snow, the colour of the houses), only the sound or the screen (music, a score, a menu) or only how the player flies (wings, a jetpack, a faster glider), or it brings something that flies along with the player: keep the start.
-3. Everything else, also when only a part of the request belongs here (night with zombies), and also what the player looks like, wears, holds or rides: build it on the meadow and let the game start there on foot.
+2. It changes only the whole world (night, snow, the colour of the houses), only the sound or the screen (music, a score, a menu) or only how the player glides (faster, longer), or it brings something that flies along with the player: keep the start.
+3. Everything else, also when only a part of the request belongs here (night with zombies), and also what the player looks like, wears (a jetpack, wings), holds or rides: build it on the meadow and let the game start there on foot, because from the air the player is too small to show it.
 
 To start on foot, replace these five lines in `startGame()`
 """ + START + """with these four, here with the numbers of the meadow:
 """ + ON_FOOT + """
 Places:
 """ + PLACES
-OTHER_START = """An earlier change moved the start of this game. Read in `startGame()` where the player starts (`P`), which way they look (`yaw`) and whether they fly. Leave it like that, and put what the request asks for into what they see then, beside what stands there already. After a start in the air, 100 units up, they glide forward for 14 seconds and land about 320 units ahead: what stands on the ground has its near side 350 units ahead of the start, what flies is 380 to 450 ahead and 50 to 90 above the ground there."""
+OTHER_START = """An earlier change moved the start of this game. Read in `startGame()` where the player starts (`P`) and which way they look (`yaw`). Leave it like that, and put what the request asks for into what they see then, beside what stands there already. """
+WALKS = """They start on foot, so all distances below count from there."""
+FLIES = """When they start in the air, 100 units up, they glide forward for 14 seconds and land about 320 units ahead: what stands on the ground has its near side 350 units ahead of the start, what flies is 380 to 450 ahead and 50 to 90 above the ground there."""
 OTHER_PLACE = """
-Let the game start on foot at one of the places below only when the request names it, when it is about something in water or about the houses of the city, or when the player starts in the air and the request is about something small on the ground. Use `P.set(x,getH(x,z)+1,z)`, `isFlying=false` and `V.set(0,0,0)`:
+Let the game start on foot at one of the places below only when the request names it, when it is about something in water or about the houses of the city%s. Use `P.set(x,getH(x,z)+1,z)`, `isFlying=false` and `V.set(0,0,0)`:
 """ + PLACES
+SMALL = ", or when it is about something small on the ground"
 MOVED_LATER = re.compile(r"\b[PV]\.(?:set\w*|copy|add\w*|sub\w*|lerp\w*|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter(?!Full)|goTo|teleport|moveTo|spawnAt)\w*\(")
 
 
@@ -94,7 +97,11 @@ def first_sight(code):
         later = code[code.index(START) + len(START):]
         if not MOVED_LATER.search(later[:later.find("\n}")]):
             return FIRST_SIGHT.replace("{start}", CITY_START)
-    return FIRST_SIGHT.replace("{start}", OTHER_START + (OTHER_PLACE if city else ""))
+    _, _, start = code.partition("function startGame(")
+    says = re.findall(r"\bisFlying\s*=(?!=)\s*(\w+)", start[:start.find("\n}")])
+    walks = says[-1:] == ["false"]
+    place = OTHER_PLACE % ("" if walks else SMALL) if city else ""
+    return FIRST_SIGHT.replace("{start}", OTHER_START + (WALKS if walks else FLIES) + place)
 
 
 SYSTEM_PROMPT = """You are an expert game developer assistant. You modify an Open World 3D browser game built with Three.js.

@@ -16,14 +16,14 @@ known = {}
 def value(n):
     return known[n.id] if isinstance(n, ast.Name) else value(n.left) + value(n.right) if isinstance(n, ast.BinOp) else n.value
 for n in ast.parse(open(sys.argv[1], encoding='utf-8').read()).body:
-    if isinstance(n, ast.Assign) and n.targets[0].id in ('FIRST_SIGHT', 'START', 'ON_FOOT', 'PLACES', 'CITY_START', 'OTHER_START', 'OTHER_PLACE'):
+    if isinstance(n, ast.Assign) and n.targets[0].id in ('FIRST_SIGHT', 'START', 'ON_FOOT', 'PLACES', 'CITY_START', 'FLIES'):
         known[n.targets[0].id] = value(n.value)
 print(json.dumps(known))`, fileURLToPath(new URL('../app/backend/agent.py', import.meta.url))], { encoding: 'utf8' }));
 const numbers = (text, pattern) => (text.match(pattern) ?? assert.fail(`agent.py no longer says: ${pattern}`)).slice(1).map(Number);
 const turn = words => ({ 'yaw=0': 0, 'yaw=Math.PI': Math.PI, 'yaw=Math.PI/2': Math.PI / 2, 'yaw=-Math.PI/2': -Math.PI / 2 }[words] ?? assert.fail(`no such direction: ${words}`));
 
 const [startX, startY, startZ, seconds, landZ] = numbers(told.CITY_START, /glides from x=(-?\d+), y=(\d+), z=(-?\d+) .*? after (\d+) seconds near z=(\d+)/);
-const [otherHigh, otherSeconds, otherLands, otherNear, flyFrom, flyTo, flyLow, flyHigh] = numbers(told.OTHER_START, /in the air, (\d+) units up, .*? for (\d+) seconds and land about (\d+) units ahead: .*? near side (\d+) units .*? is (\d+) to (\d+) ahead and (\d+) to (\d+) above/);
+const [otherHigh, otherSeconds, otherLands, otherNear, flyFrom, flyTo, flyLow, flyHigh] = numbers(told.FLIES, /in the air, (\d+) units up, .*? for (\d+) seconds and land about (\d+) units ahead: .*? near side (\d+) units .*? is (\d+) to (\d+) ahead and (\d+) to (\d+) above/);
 const [smallNear, smallFar] = numbers(told.FIRST_SIGHT, /Small things .*? are (\d+) to (\d+) units ahead/);
 const [skyNear, skyFar, skyLow, skyHigh] = numbers(told.FIRST_SIGHT, /What flies on its own .*? is (\d+) to (\d+) units ahead and (\d+) to (\d+) above the ground/);
 const [oneAhead, oneAside] = numbers(told.FIRST_SIGHT, /put one (\d+) units ahead and (\d+) to the side/);

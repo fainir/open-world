@@ -118,6 +118,9 @@ SHARED_PAGE_STYLE = (
 )
 
 
+FLIGHT_TIP = "if(locked)showTip(isMobile?'Flying from the mountains!"
+
+
 def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False):
     html = Path(path).read_text(encoding='utf-8')
     city = guide and is_known_city(html)
@@ -128,6 +131,8 @@ def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False
           if(d.share_slug)window.location.href='/shared/'+d.share_slug;
           else showTip('No published games yet!');
         }).catch(()=>showTip('No published games yet!'));"""
+    # A changed game may start on foot, and then nobody is flying.
+    html = html.replace(FLIGHT_TIP, FLIGHT_TIP.replace('locked', 'locked&&isFlying'), 1)
     html = html.replace(legacy_store, "if(parent===window)location.href='/';else parent.postMessage({type:'ow-open-store'},'*');")
     return HTMLResponse('<!doctype html>' + head + EPHEMERAL_STORAGE + html, headers={
         "Content-Security-Policy": GAME_CSP,

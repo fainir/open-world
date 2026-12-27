@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from app.backend import agent
 from app.backend.focus import focus
+from app.backend.game_security import game_response
 from app.backend.included_ai import IncludedError
 
 GAME = (Path(__file__).parents[1] / 'index.html').read_text(encoding='utf-8')
@@ -60,9 +61,20 @@ class FirstSight(unittest.TestCase):
                                  ('higher up', weapon, weapon + '  P.y+=300;\n')):
             with self.subTest(change=change):
                 self.assertEqual(GAME.count(old), 1)
-                self.assertIn(agent.OTHER_START, agent.first_sight(GAME.replace(old, new)))
+                text = agent.first_sight(GAME.replace(old, new))
+                self.assertIn(agent.OTHER_START, text)
+                self.assertEqual((agent.WALKS in text, agent.FLIES in text, agent.SMALL in text), (True, False, False) if change.startswith('on foot') else (False, True, True))
         for change in ('  playMusic();\n', "  showTip('Welcome');\n", '  if(P.y===0)yaw==1;\n'):
             self.assertIn(agent.CITY_START, agent.first_sight(GAME.replace(weapon, weapon + change)), change)
+
+    def test_only_a_player_who_flies_is_told_that_they_fly(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, 'game.html')
+            for game in (GAME, MOVED):
+                file.write_text(game, encoding='utf-8')
+                sent = game_response(file).body.decode()
+                self.assertEqual(sent.count("if(locked&&isFlying)showTip(isMobile?'Flying from the mountains!"), 1)
+                self.assertEqual(sent.count('Flying from the mountains!'), GAME.count('Flying from the mountains!'))
 
     def test_a_changed_world_is_not_told_that_it_is_the_whole_game(self):
         self.assertIn('You receive the parts of the game HTML that matter here', self.told(GAME))
@@ -70,7 +82,7 @@ class FirstSight(unittest.TestCase):
 
     def test_every_name_in_the_text_exists_in_the_game(self):
         text = self.told(GAME)
-        names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.CITY_START + agent.OTHER_START + agent.OTHER_PLACE))
+        names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.CITY_START + agent.OTHER_START + agent.WALKS + agent.FLIES + agent.OTHER_PLACE))
         self.assertGreater(len(names), 14)
         for name in names - {'Math'}:
             with self.subTest(name=name):
