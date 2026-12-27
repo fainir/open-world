@@ -46,15 +46,18 @@ async function toggleGameFullscreen(){
   }catch{}
 }
 document.getElementById('btn-fs').addEventListener('click',toggleGameFullscreen);
+{ // X is the same as a click and the SHOOT button: a world's own robot or snowman looks at these, not at the key.
+const holdFire=on=>{shooting=keys['mouse0']=keys._keyboardShoot=keys['_shooting']=on};
 document.addEventListener('keydown',event=>{
   if(!gameStarted||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return;
   if(event.code==='KeyG'){
     event.preventDefault();void toggleGameFullscreen();
   }
-  if(event.code==='KeyX'&&!gamePaused&&!menuOpen&&!wpnMenuOpen&&!charMenuOpen)keys._keyboardShoot=keys['_shooting']=true;
+  if(event.code==='KeyX'&&!gamePaused&&!menuOpen&&!wpnMenuOpen&&!charMenuOpen)holdFire(true);
 });
-document.addEventListener('keyup',event=>{if(event.code==='KeyX')keys._keyboardShoot=keys['_shooting']=false;});
-window.addEventListener('blur',()=>{keys._keyboardShoot=keys['_shooting']=false;});
+document.addEventListener('keyup',event=>{if(event.code==='KeyX')holdFire(false)});
+window.addEventListener('blur',()=>holdFire(false));
+}
 """
 
 STARTUP = '''<style>
