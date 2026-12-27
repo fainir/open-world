@@ -57,7 +57,7 @@ assert.equal(places[0].yaw, Math.PI);
 const html = await readFile(game, 'utf8');
 assert.equal(html.split(told.START).length, 2, 'the lines to replace stand in the game once');
 const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
-window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,sharks,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')}},get yaw(){return yaw},set yaw(v){yaw=v}};R.render=()=>{};
+window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,sharks,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')};if(typeof hVel!=='undefined')hVel.set(0,0)},get yaw(){return yaw},set yaw(v){yaw=v}};R.render=()=>{};
 ${html.slice(end)}`; };
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
@@ -172,7 +172,7 @@ try {
       return out;
     }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, [[skyNear, skyLow], [skyNear, skyHigh], [skyFar, skyLow], [skyFar, skyHigh]], { type: name === 'the sea' ? 'boat' : vehicle, at: [oneAhead, oneAside] }]);
     console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, whales ${r.sky}, companions ${r.friends}; ${r.one} beside the player drives ${r.drove?.toFixed(0)} in 2 s; walks ${r.walked.toFixed(0)} in 5 s; ${r.drawn} things to draw`);
-    assert.ok(!r.blocked && r.moved < 3 && r.high < 3, `${name}: the player stands on free ground`);
+    assert.ok(!r.blocked && r.moved < 3 && r.high < 3, `${name}: the player stands on free ground (moved ${r.moved.toFixed(1)}, ${r.high.toFixed(1)} above the ground)`);
     assert.ok(name === 'the sea' ? Math.abs(r.ground - surface) < 1 : r.ground > surface && r.walked > 25, `${name}: the player stands at the edge of the water there, and on firm, dry ground everywhere else`);
     assert.ok(r.small > 15, `${name}: people and animals are in view on both sides, as far to the side as the text allows`);
     assert.deepEqual([r.house, r.castle, r.sky, r.friends], [12, 12, 12, 12], `${name}: a house, a castle, whales and companions are in view`);
