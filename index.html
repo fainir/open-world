@@ -11072,7 +11072,7 @@ function animate(){requestAnimationFrame(animate);const dt=clock.getDelta();
 animate();
 
 window.addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 
 // ══════════════ MOBILE TOUCH CONTROLS ══════════════
 if(isMobile){

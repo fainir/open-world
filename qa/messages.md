@@ -10,6 +10,7 @@ Measured on 2026-12-27 in Chrome on `index.html` and on a copy of the city file 
 | Phone: a long message | on the hint for a vehicle, on a counter at the top and on the full screen button | under the counter, in the middle |
 | Phone: points | on the pause button | under it |
 | Words | "CAR - F to exit" on a phone, "Tap FIRE" for a button that is called SHOOT | "tap ENTER to get out", "press E to get out", "Tap SHOOT" |
+| The first hint of a world ("Walk to the green dragon and press E to ride it!") | only for somebody who pressed start within 1.5 seconds of loading | 1.5 seconds after the start |
 
 ![Before and now](messages.jpg)
 

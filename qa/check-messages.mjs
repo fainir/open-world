@@ -1,4 +1,5 @@
-// Can everything the game says be read? The key help, messages, hints, points and buttons must not lie on each other.
+// Can everything the game says be read? The key help, messages, hints, points and buttons must not lie on each other,
+// and the first hint must come after the start, not after the page has loaded.
 // node qa/check-messages.mjs <Playwright entry> [game file] [folder for pictures]. Needs no server and sends nothing but Three.js requests.
 // The city on the live server is an older build than index.html, so check a copy of that file too before a release.
 // LOOK=1 lists what covers what and goes on.
@@ -45,7 +46,13 @@ ${html.slice(end)}`;
     await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body }));
     await tab.goto('https://game.test/');
     await tab.waitForFunction(() => Boolean(window.game));
-    await tab.evaluate(() => { play(2); game.startGame(); play(30); game.stand(); play(30); });
+    // Somebody reads the start screen first and presses start after two seconds. (On the home page the guide speaks instead.)
+    const reads = page !== 'home' && ['computer', 'phone'].includes(name);
+    await tab.evaluate(() => play(2));
+    if (reads) await tab.waitForTimeout(2000);
+    await tab.evaluate(() => { game.startGame(); play(30); });
+    if (reads) await tab.waitForFunction(() => document.getElementById('tip').textContent.length > 20, null, { polling: 100, timeout: 5000 }).catch(() => assert.fail(`${page}, ${name}: the first hint never came`));
+    await tab.evaluate(() => { game.stand(); play(30); });
     await tab.waitForTimeout(300); // the browser reports the height of the key help
     const seen = await tab.evaluate(says => {
       game.showTip(says.tip);
@@ -73,7 +80,7 @@ ${html.slice(end)}`;
     if (!process.env.LOOK) { assert.deepEqual(wrong, [], `${page}, ${name}`); assert.deepEqual(errors, []); }
     await context.close();
   }
-  if (!process.env.LOOK) console.log('Every message, hint and number can be read, and none of them lies on a button.');
+  if (!process.env.LOOK) console.log('Every message, hint and number can be read, none of them lies on a button, and the first hint waits for the start.');
 } finally {
   await browser.close();
   await rm(folder, { recursive: true, force: true });
