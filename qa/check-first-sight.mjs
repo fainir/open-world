@@ -30,7 +30,12 @@ const [around, radius] = numbers(told.FIRST_SIGHT, /goes around a point (\d+) un
 const [skyNear, skyFar, skyLow, skyHigh] = numbers(told.FIRST_SIGHT, /What flies on its own .*? is (\d+) to (\d+) units ahead and (\d+) to (\d+) above the ground/);
 const [oneAhead, oneAside] = numbers(told.FIRST_SIGHT, /put one (\d+) units ahead and (\d+) to the side/);
 const vehicle = told.FIRST_SIGHT.match(/`spawnV\('(\w+)',x,z,ry\)`\. With `ry` = `yaw` \+ `Math\.PI\/2`/)[1];
-assert.match(told.FIRST_SIGHT, /nothing reaches farther than half of its distance ahead/);
+const [aside] = numbers(told.FIRST_SIGHT, /nothing reaches farther than ([\d.]+) times its distance ahead/);
+const parts = { 'a third': 1 / 3, 'a quarter': 1 / 4, half: 1 / 2 };
+const [, part, bigAside] = told.FIRST_SIGHT.match(/Big things .*? are twice as far ahead as they are long or high, .*? by (a third|a quarter|half) of that distance but at most (\d+) units, and turn their long side/);
+const [bigLong, giantLong] = numbers(told.FIRST_SIGHT, /at least (\d+) units when it is "big" and at least (\d+) when it is "giant"/);
+const [chaserHigh, zombieStops] = numbers(told.FIRST_SIGHT, /What chases the player is at most (\d+) units high and stops in front of them at twice its height, a zombie at (\d+) units/);
+const [planetSmall, planetBig, planetFar, planetUp] = numbers(told.FIRST_SIGHT.replace(/(\d),(\d{3})/g, '$1$2'), /a radius of (\d+) to (\d+), `fog:false`, and in the loop always (\d+) units from the player in the direction they look at the start and (\d+) above them/);
 const [houseNear] = numbers(told.FIRST_SIGHT, /is (\d+) units ahead, or as far as it is wide, or twice as far as it is high, whichever is the most/);
 const [flat] = numbers(told.FIRST_SIGHT, /Something flat .*? begins (\d+) units ahead/);
 const [least] = numbers(told.FIRST_SIGHT, /one and a half times its length but at least (\d+) units/);
@@ -76,6 +81,19 @@ try {
       const [low, top, left, far] = [at, at.clone().setY(foot + tall), at.clone().sub(right), at.clone().add(right)].map(p => p.clone().project(cam));
       return { inside: low.z < 1 && Math.abs(low.y) < 1 && Math.abs(top.y) < 1 && Math.abs(left.x) < 1 && Math.abs(far.x) < 1, left: low.x < 0, pixels: Math.round((top.y - low.y) * innerHeight / 2) };
     };
+    // Which part of a big thing is in the picture and not behind the player? Ahead and aside as the text says, its long side to the player, a third as high as long.
+    window.partSeen = (long, far, aside) => {
+      const { P, cam, fwd, rgt, getH, charG, THREE } = game, ray = new THREE.Raycaster(), foot = P.clone().addScaledVector(fwd(), far).addScaledVector(rgt(), aside); let free = 0;
+      cam.updateMatrixWorld(); charG.updateMatrixWorld(true); foot.y = Math.max(getH(foot.x, foot.z), -.8);
+      for (let i = 0; i < 20; i++) for (let j = 0; j < 5; j++) {
+        const at = foot.clone().addScaledVector(rgt(), long * ((i + .5) / 20 - .5)); at.y += long / 3 * (j + .5) / 5;
+        const drawn = at.clone().project(cam); ray.set(cam.position, at.sub(cam.position).normalize());
+        free += Math.abs(drawn.x) < 1 && Math.abs(drawn.y) < 1 && !ray.intersectObject(charG, true).length;
+      }
+      return free / 100;
+    };
+    // A ball in the sky: is all of it in the picture?
+    window.ball = (far, up, radius) => { const { P, fwd } = game, at = P.clone().addScaledVector(fwd(), far); return seen(at.x, P.y + up - radius, at.z, 2 * radius, 2 * radius).inside; };
     // How many things the graphics chip has to draw for this picture. A phone feels it above 2,000.
     window.drawn = () => {
       const { cam, scene, THREE } = game; cam.updateMatrixWorld(); scene.updateMatrixWorld();
@@ -133,12 +151,12 @@ try {
   const views = [];
   let landed, usual;
   for (let second = 1; second <= 30 && !landed; second++) {
-    views.push({ second, ...await tab.evaluate(([flyX, flyUp, flyZ, tallX, tallZ]) => {
+    views.push({ second, ...await tab.evaluate(([flyX, flyUp, flyZ, tallX, tallZ, planetFar, planetUp, planetBig]) => {
       play(60);
       const { P, getH } = game, x = P.x + 20, z = P.z + 60;
       return { high: P.y - getH(P.x, P.z), whale: seen(flyX, getH(flyX, flyZ) + flyUp - 15, flyZ, 30), giant: seen(tallX, getH(tallX, tallZ), tallZ, 100, 40), friends: friends([2, 14, 30]),
-        person: seen(x, getH(x, z), z, 1.9), city: seen(P.x + 500, 0, P.z + 300, 30).left, mountains: seen(P.x - 500, 0, P.z + 300, 30).left };
-    }, [startX + 20, (flyLow + flyHigh) / 2, startZ + (flyFrom + flyTo) / 2, tallX, tallZ]) });
+        moon: ball(planetFar, planetUp, planetBig), person: seen(x, getH(x, z), z, 1.9), city: seen(P.x + 500, 0, P.z + 300, 30).left, mountains: seen(P.x - 500, 0, P.z + 300, 30).left };
+    }, [startX + 20, (flyLow + flyHigh) / 2, startZ + (flyFrom + flyTo) / 2, tallX, tallZ, planetFar, planetUp, planetBig]) });
     if (second === 3) usual = await tab.evaluate(() => drawn());
     if (views.at(-1).high < 3) landed = { ...await where(), second };
   }
@@ -147,6 +165,7 @@ try {
   assert.ok(Math.abs(landed.second - seconds) <= 2 && Math.abs(landed.z - landZ) <= 20, 'the landing is when and where the text says');
   assert.ok(otherNear > landed.z - startZ && otherNear < landed.z - startZ + 60, 'what stands on the ground is just beyond the landing');
   assert.ok(views.filter(v => v.whale.inside).length >= views.length - 3, 'what flies at the recommended place is in view nearly all the time');
+  assert.ok(views.slice(1).every(v => v.moon), 'a planet hangs in the picture all the way');
   assert.ok(views.slice(2).every(v => v.giant.inside), 'something tall in the city is in view from the third second to the landing');
   const lost = views.slice(1).filter(v => v.friends.length); // in the first second the camera still flies here from the title picture
   assert.deepEqual(lost.map(v => [v.second, v.friends]), [], 'a companion of any size is in view from the second second on, on the side the text names');
@@ -154,34 +173,39 @@ try {
   assert.ok(views.every(v => !v.person.inside || v.person.pixels < 15) && views.slice(0, 6).every(v => !v.person.inside || v.person.pixels < 10), 'a person is too small to notice from up there');
 
   for (const { name, x, z, yaw, free } of places) {
-    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, sky, one, around, radius]) => {
+    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, sky, one, around, radius, aside, bigs, planet, chaser]) => {
       const { P, getH, fwd, rgt } = game; game.stand(x, z, yaw);
       const ahead = (far, aside = 0) => { const at = new game.THREE.Vector3(x, 0, z).addScaledVector(fwd(), far).addScaledVector(rgt(), aside); return [at.x, getH(at.x, at.z), at.z]; };
       const inside = ([x, , z]) => x >= free[0] && x <= free[1] && z >= free[2] && z <= free[3];
-      const gap = Math.hypot(...[0, 1].map(i => Math.max(free[2 * i] - [x, z][i], [x, z][i] - free[2 * i + 1], 0))), house = Math.max(houseNear, gap), out = { small: [], house: 0, castle: 0, sky: 0, friends: 0, circle: 0, beside: 0 };
+      const gap = Math.hypot(...[0, 1].map(i => Math.max(free[2 * i] - [x, z][i], [x, z][i] - free[2 * i + 1], 0))), house = Math.max(houseNear, gap), out = { small: [], house: 0, castle: 0, sky: 0, friends: 0, circle: 0, beside: 0, planet: 0, chaser: 0, big: [] };
       const edge = ([a, b, c]) => Math.abs(new game.THREE.Vector3(a, b + 1, c).project(game.cam).x);
       for (let s = 1; s <= 14; s++) {
         play(60); if (s < 3) continue; // the camera flies here from the title picture
-        out.small.push(...small.flatMap(far => [-.5, .5].map(part => { const [a, b, c] = ahead(far, far * part), v = seen(a, b, c, 1.7); return v.inside ? v.pixels : 0; })));
+        out.small.push(...small.flatMap(far => [-aside, aside].map(part => { const [a, b, c] = ahead(far, far * part), v = seen(a, b, c, 1.7); return v.inside ? v.pixels : 0; })));
         out.house += seen(...ahead(house), 15, 15).inside; out.castle += seen(...ahead(70), 35, 70).inside; out.friends += !friends([2, 14]).length;
         out.beside += edge(ahead(small[0], small[0] / 2 - .3)) > edge(ahead(0, .45)); // half a player wide; nearer than that, the player covers it
         out.circle += [0, 1, 2, 3, 4, 5, 6, 7].every(i => { const [a, b, c] = ahead(around + radius * Math.cos(i * Math.PI / 4), radius * Math.sin(i * Math.PI / 4)); return seen(a, b, c, 1.7, 4).inside; });
+        out.big.push(...bigs.map(([long, far, right]) => partSeen(long, far, right))); out.planet += ball(...planet);
+        out.chaser += chaser.every(high => { const [a, b, c] = ahead(2 * high); return seen(a, b, c, high).inside; });
         out.sky += sky.every(([far, up]) => { const [a, b, c] = ahead(far); return seen(a, b + up - 15, c, 30, 60).inside; });
       }
-      Object.assign(out, { small: Math.min(...out.small), gap, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), ground: getH(x, z), drawn: drawn() });
+      Object.assign(out, { small: Math.min(...out.small), big: Math.min(...out.big), gap, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), ground: getH(x, z), drawn: drawn() });
       // One of the things the game has already: in view, near enough for E, and it drives off the way the player looks.
       const [a, , c] = ahead(...one.at); game.spawnV(one.type, a, c, yaw + Math.PI / 2); play(2);
       const thing = game.nearestVehicle(), shown = seen(a, thing?.mesh.position.y ?? 0, c, 1); out.one = [thing?.type, shown.inside];
       if (thing) { game.mountVehicle(thing); play(30); out.turned = Math.abs(game.yaw - yaw); game.keys.KeyW = true; play(120); game.keys.KeyW = false; out.drove = (P.x - a) * fwd().x + (P.z - c) * fwd().z; game.dismountVehicle(); }
       game.stand(x, z, yaw); play(30); game.keys.KeyW = true; play(300); game.keys.KeyW = false; out.walked = Math.hypot(P.x - x, P.z - z); play(60);
       return out;
-    }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, [[skyNear, skyLow], [skyNear, skyHigh], [skyFar, skyLow], [skyFar, skyHigh]], { type: name === 'the sea' ? 'boat' : vehicle, at: [oneAhead, oneAside] }, around, radius]);
-    console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, whales ${r.sky}, companions ${r.friends}, a small circle ${r.circle}, the nearest person not covered ${r.beside}; ${r.one} beside the player drives ${r.drove?.toFixed(0)} in 2 s; walks ${r.walked.toFixed(0)} in 5 s; ${r.drawn} things to draw`);
+    }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, [[skyNear, skyLow], [skyNear, skyHigh], [skyFar, skyLow], [skyFar, skyHigh]], { type: name === 'the sea' ? 'boat' : vehicle, at: [oneAhead, oneAside] }, around, radius, aside,
+      [bigLong, giantLong].map(long => [long, 2 * long, Math.min(2 * long * parts[part], +bigAside)]), [planetFar, planetUp, planetBig], [zombieStops / 2, chaserHigh]]);
+    console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, whales ${r.sky}, companions ${r.friends}, a small circle ${r.circle}, the nearest person not covered ${r.beside}, a planet ${r.planet}, all of what chases them ${r.chaser}, ${Math.round(100 * r.big)}% of a ship; ${r.one} beside the player drives ${r.drove?.toFixed(0)} in 2 s; walks ${r.walked.toFixed(0)} in 5 s; ${r.drawn} things to draw`);
     assert.ok(!r.blocked && r.moved < 3 && r.high < 3, `${name}: the player stands on free ground (moved ${r.moved.toFixed(1)}, ${r.high.toFixed(1)} above the ground)`);
     assert.ok(name === 'the sea' ? Math.abs(r.ground - surface) < 1 : r.ground > surface && r.walked > 25, `${name}: the player stands at the edge of the water there, and on firm, dry ground everywhere else`);
     assert.ok(r.small > 15, `${name}: people and animals are in view on both sides, as far to the side as the text allows`);
     assert.deepEqual([r.house, r.castle, r.sky, r.friends, r.circle], [12, 12, 12, 12, 12], `${name}: a house, a castle, whales, companions and something small that goes in a circle are in view`);
     assert.equal(r.beside, 12, `${name}: the player does not cover something small at the nearest distance`);
+    assert.deepEqual([r.planet, r.chaser], [12, 12], `${name}: a planet, and what chases the player from its feet to its head, are in view`);
+    assert.ok(r.big > .6, `${name}: most of a big thing is seen beside the player`);
     assert.ok(r.one[1] && r.turned < .1 && r.drove > 5, `${name}: a vehicle where the text puts it is in view, E works at once, and it drives straight ahead`);
     assert.ok(r.onFree && r.gap < 40, `${name}: the free ground begins near the player and where a house may stand`);
     assert.ok(r.drawn < 1.3 * usual, `${name}: the picture is about as light as the usual start`);
