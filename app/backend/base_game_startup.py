@@ -67,7 +67,7 @@ STARTUP = '''<style>
 #ow-base-touch{display:none}
 @media(pointer:coarse){
   #overlay .controls{display:none}
-  #overlay #ow-base-touch{display:block;max-width:34em;margin:12px 24px 0;color:#d5dcea;line-height:1.5;text-align:center}
+  #overlay #ow-base-touch{display:block;max-width:34em;margin:12px 24px 0;padding:10px 16px;border-radius:12px;background:#050a14b8;color:#d5dcea;line-height:1.5;text-align:center}
 }
 @media(orientation:landscape){#ow-base-touch span{display:none}}
 #overlay .ow-base-action{min-height:44px;padding:8px 16px;border:1px solid #8396af;

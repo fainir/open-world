@@ -12,19 +12,40 @@ const [entry, evidence = 'qa/quick-start', game = 'index.html'] = process.argv.s
 const { chromium } = await import(pathToFileURL(entry).href);
 const folder = await mkdtemp(join(tmpdir(), 'ow-quick-'));
 await mkdir(evidence, { recursive: true });
-// The four pages the server would send: the city and a changed world, before and after.
+// A world somebody made: it does several things just once, in the first round of its loop, and paints by class name.
+const own = [['let introTime=0;\n', `
+const mirror=new THREE.WebGLCubeRenderTarget(64),mirrorEye=new THREE.CubeCamera(1,2000,mirror);scene.add(mirrorEye);
+const ball=new THREE.Mesh(new THREE.SphereGeometry(20,24,16),new THREE.MeshBasicMaterial({envMap:mirror.texture,fog:false}));
+ball.position.set(-780,95,70);scene.add(ball);mirrorEye.position.copy(ball.position);
+const map=new THREE.WebGLRenderTarget(128,128),mapEye=new THREE.OrthographicCamera(-900,900,900,-900,1,1500);mapEye.position.set(0,700,0);mapEye.lookAt(0,0,0);
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:map.texture,fog:false,side:THREE.DoubleSide}));
+sign.position.set(-840,95,70);scene.add(sign);
+let gold=0;scene.traverse(o=>{if(o.constructor.name==='Mesh'&&o.material.color&&gold++%3===0)o.material=new THREE.MeshLambertMaterial({color:0xffc820})});
+let once=false,introTime=0;
+`], ['  R.render(scene,cam)}\nanimate();\n', `  if(!once){once=true;ball.visible=sign.visible=false;mirrorEye.update(R,scene);R.setRenderTarget(map);R.render(scene,mapEye);R.setRenderTarget(null);
+    ball.visible=sign.visible=true;const plain=R.render.bind(R);R.render=(...all)=>{R.toneMappingExposure=.6;plain(...all)}}
+  R.render(scene,cam)}
+animate();
+`]];
+// The six pages the server would send: the city, a changed world and that one, before and after.
 execFileSync(process.env.PYTHON || 'python3', ['-c', `
-import sys
+import json, sys
 from pathlib import Path
 from app.backend import base_game_startup, game_security
+text = Path(sys.argv[2]).read_text(encoding='utf-8')
+for known, more in json.loads(sys.argv[3]):
+    assert text.count(known) == 1, known
+    text = text.replace(known, more)
+own = Path(sys.argv[1], 'made.html')
+own.write_text(text, encoding='utf-8')
 def pages(name):
-    for page, options in (('city', dict(base_demo=True, autoplay=True, guide=True)), ('world', {})):
-        Path(sys.argv[1], page + '-' + name + '.html').write_bytes(game_security.game_response(sys.argv[2], **options).body)
+    for page, file, options in (('city', sys.argv[2], dict(base_demo=True, autoplay=True, guide=True)), ('world', sys.argv[2], {}), ('own', own, {})):
+        Path(sys.argv[1], page + '-' + name + '.html').write_bytes(game_security.game_response(file, **options).body)
 pages('after')
 base_game_startup.LARGE_FIRST = ''
-game_security.with_quick_start = lambda html: html
+game_security.with_quick_start = lambda html, **_: html
 pages('before')
-`, folder, game]);
+`, folder, game, JSON.stringify(own)]);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 function sameNumbersAndClock() {
@@ -75,7 +96,7 @@ async function play(page, name, steps) {
   const seen = [await tab.evaluate(lookAtTheWorld)];
   let done = 0;
   for (const step of steps) {
-    if (page === 'world' && done === steps[0]) await tab.keyboard.press('Enter'); // its own start screen
+    if (page !== 'city' && done === steps[0]) await tab.keyboard.press('Enter'); // its own start screen
     await tab.evaluate(count => { while (count--) check.step(); }, step - done);
     done = step;
     seen.push(await tab.evaluate(lookAtTheWorld));
@@ -85,15 +106,15 @@ async function play(page, name, steps) {
   return seen;
 }
 
-// Milliseconds until the city is on the screen, on a phone screen with a processor six times slower than this one.
-async function firstPicture(name) {
+// Milliseconds until the game is on the screen, on a phone screen with a processor six times slower than this one.
+async function firstPicture(page, name) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const tab = await context.newPage(), slow = await context.newCDPSession(tab);
   await tab.addInitScript(() => {
     const ask = requestAnimationFrame;
     window.requestAnimationFrame = step => ask(time => { step(time); if (step.name === 'animate') window.drawn ??= performance.now(); });
   });
-  const body = await readFile(join(folder, `city-${name}.html`), 'utf8');
+  const body = await readFile(join(folder, `${page}-${name}.html`), 'utf8');
   await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body }));
   await slow.send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await tab.goto('https://game.test/', { waitUntil: 'load' });
@@ -104,7 +125,7 @@ async function firstPicture(name) {
 }
 
 try {
-  for (const [page, steps] of [['city', [1, 3, 30, 200]], ['world', [5, 30, 200]]]) {
+  for (const [page, steps] of [['city', [1, 3, 30, 200]], ['world', [5, 30, 200]], ['own', [5, 30, 200]]]) {
     const before = await play(page, 'before', steps), after = await play(page, 'after', steps);
     for (const [n, step] of [0, ...steps].entries()) {
       const [a, b] = [before[n], after[n]];
@@ -112,20 +133,23 @@ try {
       assert.equal(b.camera, a.camera);
       assert.equal(b.player, a.player);
       if (step) assert.equal(b.numbers, a.numbers, 'the game used the same random numbers');
-      if (step >= 30 || page === 'world') {
+      if (step >= 30 || page !== 'city') {
         assert.equal(b.waiting, 0, 'nothing is still left out');
         if (step) assert.equal(b.picture, a.picture, `${page}: the same picture, step ${step}`);
+        if (page === 'own' && step === 30) await writeFile(join(evidence, 'a-world-somebody-made.jpg'), Buffer.from(b.picture.split(',')[1], 'base64'));
       }
       if (page === 'city' && step === 1) for (const [name, one] of [['before', a], ['after', b]]) await writeFile(join(evidence, `first-picture-${name}.jpg`), Buffer.from(one.picture.split(',')[1], 'base64'));
       console.log(`${page}, step ${step}: ${a.things.length} things the same, ${b.waiting} of them follow later, ${b.picture === a.picture ? 'same picture' : 'picture not yet complete'}`);
     }
   }
   console.log('The quicker start is the same game.');
-  const times = { before: [], after: [] };
-  for (let round = 0; round < 3; round++) for (const name of ['before', 'after']) times[name].push(await firstPicture(name));
-  const [before, after] = Object.values(times).map(list => Math.round(list.sort((a, b) => a - b)[1]));
-  console.log(`First picture on a slow phone: ${before} ms before, ${after} ms now (middle one of three).`);
-  assert.ok(after < before * .75, 'the start is clearly quicker');
+  for (const [page, share] of [['city', .75], ['world', 1]]) {
+    const times = { before: [], after: [] };
+    for (let round = 0; round < 3; round++) for (const name of ['before', 'after']) times[name].push(await firstPicture(page, name));
+    const [before, after] = Object.values(times).map(list => Math.round(list.sort((a, b) => a - b)[1]));
+    console.log(`First picture of the ${page} on a slow phone: ${before} ms before, ${after} ms now (middle one of three).`);
+    assert.ok(after < before * share, `the ${page} starts quicker`);
+  }
 } finally {
   await browser.close();
   await rm(folder, { recursive: true, force: true });
