@@ -10,10 +10,12 @@ import re
 from collections import Counter
 
 LIMIT = 155_000  # characters, request and history included; about 1.83 of them make a token
-LEAST = 100_000  # of them always belong to the game
+LEAST = 100_000  # of them always belong to the game, also next to a very long request
 LONGEST = 90     # lines; a longer section is split where a new function or class starts
-RULE = re.compile(r'^\s*//\s*[=═─*-]{3,}\s*(.*?)\s*[=═─*-]*\s*$')
+# Every pattern here runs over text that a visitor or a model wrote: none may go back over a long run of blanks.
+RULE = re.compile(r'^\s*//\s*[=═─*-]{3,}\s*((?:.*[^\s=═─*-])?)')
 NAME = re.compile(r'^(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)')
+SELECTOR = re.compile(r'[#.][A-Za-z][\w-]*')
 WORD = re.compile(r'[A-Z]{2,}(?=s?(?![a-z]))|[A-Z]?[a-z]+|[A-Z]+(?![a-z])')
 MARK = '//// HIDDEN '
 HIDDEN = re.compile(r'^[ \t]*//// HIDDEN (\d+)\b.*$', re.MULTILINE)
@@ -22,6 +24,9 @@ HIDDEN = re.compile(r'^[ \t]*//// HIDDEN (\d+)\b.*$', re.MULTILINE)
 ALWAYS = {'PAGE HEAD', 'PAGE', 'UTILS', 'CONSTANTS', 'PHYSICS TUNING', 'STATE', 'RENDERER', 'SKY', 'LIGHTING', 'COLLISION',
           'VEHICLE DEFINITIONS', 'SPAWN VEHICLES', 'NPC SPAWNS', 'GAME UPDATE', 'WALKING', 'CAMERA', 'INPUT', 'HUD', 'LOOP',
           'CHARACTER', 'PARTICLES', 'ZIPLINE NETWORK RIDE'}
+# A wish with one of these words is about the page around the game: the whole stylesheet comes along.
+SCREEN = set('''bar button counter css display font hud icon interface joystick label menu message minimap overlay panel phone popup
+score screen text timer title'''.split())
 COMMON = set('''the and are but can could does for from game games give has have into its just let like make makes more not one
 open other our out over please put should some than that their them then there these they this too use very want was what when
 where which will with world would you your add adds added also all any about after again around because been before being big
@@ -69,7 +74,7 @@ def _parts(lines):
         if not script:
             for sign, title in (('<style', 'STYLES'), ('</style>', 'PAGE'), ('<script type="module"', 'IMPORTS')):
                 if sign in line:
-                    starts.append((number + (title == 'PAGE'), title))
+                    starts.append((max(starts[-1][0], number + (title == 'PAGE')), title))
                     script = script or title == 'IMPORTS'
         rule = script and RULE.match(line)
         if rule and rule.group(1):
@@ -91,8 +96,8 @@ def _parts(lines):
 
 
 def focus(code, request, earlier='', base='', limit=LIMIT):
-    """The text to show for a request, and the parts it leaves out, by the number on their line."""
-    if len(code) <= limit or MARK in code:
+    """The text to show for a request, and what it leaves out: number -> (the line that stands for it, its code)."""
+    if len(code) <= limit or HIDDEN.search(code):
         return code, {}
     lines = code.split('\n')
     parts = _parts(lines)
@@ -125,26 +130,32 @@ def focus(code, request, earlier='', base='', limit=LIMIT):
     for i, (a, b, _) in enumerate(parts):
         rule = RULE.match(lines[a])
         head = 0 if not rule else 1 if rule.group(1) else 3
-        names = ', '.join([m.group(1) for m in map(NAME.match, lines[a + head:b]) if m][:16])
+        names = [m.group(1) for m in map(NAME.match, lines[a + head:b]) if m]
+        if '<style' in lines[a]:  # say that there is a stylesheet, and for what
+            names = ['<style>', *dict.fromkeys(m.group(0) for m in map(SELECTOR.match, lines[a:b]) if m)]
+        names = ', '.join(names[:16])
         brief.append((lines[a:a + head], f'{MARK}{i}: {b - a - head} lines' + (' with ' + names if names else ''), a + head))
     cost = ['\n'.join(head + [line]) for head, line, _ in brief]
     room = limit - sum(map(len, cost)) - len(cost)
-    always = {i for i, (_, _, title) in enumerate(parts) if title.split(' (')[0] in ALWAYS} | {len(parts) - 1}
+    first = ALWAYS | {'STYLES'} if SCREEN & set(spoken_words(request)) else ALWAYS
+    always = {i for i, (_, _, title) in enumerate(parts) if title.split(' (')[0] in first} | {len(parts) - 1}
     # Room that is left goes to the code most of the game leans on: for a wish in words this file does not know, that is all of it.
     uses = Counter(name for text in texts for name in set(re.findall(r'[A-Za-z_$][\w$]*', text)))
-    lean = [sum(uses[m.group(1)] - 1 for m in map(NAME.match, lines[a:b]) if m) / len(text) for (a, b, _), text in zip(parts, texts)]
+    lean = [sum(uses[m.group(1)] - 1 for m in map(NAME.match, lines[a:b]) if m) / (len(text) or 1) for (a, b, _), text in zip(parts, texts)]
     shown = set()
     for i in sorted(range(len(parts)), key=lambda i: (i not in always, -score[i], -lean[i])):
         more = len(texts[i]) - len(cost[i])
         if more <= max(room, 0):
             shown.add(i)
             room -= more
-    hidden = {i: '\n'.join(lines[brief[i][2]:b]) for i, (_, b, _) in enumerate(parts) if i not in shown and brief[i][2] < b}
-    return '\n'.join(texts[i] if i not in hidden else cost[i] for i in range(len(parts))), hidden
+    hidden = {i: (brief[i][1], '\n'.join(lines[brief[i][2]:b])) for i, (_, b, _) in enumerate(parts) if i not in shown and brief[i][2] < b}
+    view = '\n'.join(texts[i] if i not in hidden else cost[i] for i in range(len(parts)))
+    return (view, hidden) if unfold(view, hidden) == code else (code, {})
 
 
 def unfold(text, hidden):
-    """The whole game again. None when an edit lost, repeated or moved a part it could not see."""
-    if [int(m.group(1)) for m in HIDDEN.finditer(text)] != sorted(hidden):
+    """The whole game again. None when an edit lost, repeated, moved or wrote into a line that stands for a part."""
+    found = [(int(m[1]), m[0].strip()) for m in HIDDEN.finditer(text)]
+    if [number for number, _ in found] != sorted(hidden) or not all(hidden[number][0].startswith(line) for number, line in found):
         return None
-    return HIDDEN.sub(lambda m: hidden[int(m.group(1))], text)
+    return HIDDEN.sub(lambda m: hidden[int(m[1])][1], text)

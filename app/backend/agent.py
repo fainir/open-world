@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.backend.models import GameVersion, ChatMessage, ChatSession
 from app.backend.database import DATA_DIR
-from app.backend.focus import LEAST, LIMIT, focus, spoken_words, unfold
+from app.backend.focus import LEAST, LIMIT, RULE, focus, spoken_words, unfold
 from app.backend.recovery import PUBLICATION_LOCK
 
 _default_versions = os.path.join(os.path.dirname(os.path.dirname(__file__)), "versions")
@@ -301,13 +301,14 @@ PATCH_BLOCK = re.compile(
 PATCH_MARK = re.compile(r"^[ \t]*(?:(?:<<<|>>>)[ \t]*[A-Z]{3,}.*|={3,}[ \t]*|`{3,}\w*[ \t]*)$", re.MULTILINE)
 
 
-def _locate_anchor(code: str, search_text: str) -> Optional[tuple[int, int]]:
+def _locate_anchor(code: str, search_text: str, titles: bool = False) -> Optional[tuple[int, int]]:
     """Return the span of the one place an anchor names, or None.
 
     A copied anchor often differs from the source only in indentation, trailing
     spaces or blank lines. That still names one place, so accept it when exactly
-    one place matches. So does a section title quoted with a word more or less: it
-    is only a comment. Anything ambiguous or missing is refused.
+    one place matches. With titles, so does a section title (// ═══ SKY ═══) quoted
+    with a word more or less: it is only a comment, and no code runs across it.
+    Anything ambiguous or missing is refused.
     """
     words = search_text.split()
     if not words:
@@ -318,10 +319,13 @@ def _locate_anchor(code: str, search_text: str) -> Optional[tuple[int, int]]:
     if search_text in code:
         return None
     matches = list(islice(re.finditer(r"\s+".join(map(re.escape, words)), code), 2))
-    if not matches and words[0] == "//" and "\n" not in search_text.strip():
-        said = set(spoken_words(search_text))
-        titles = [(line.span(), set(spoken_words(line[0]))) for line in re.finditer(r"^[ \t]*// .*$", code, re.MULTILINE)]
-        near = [span for span, title in titles if len(said & title) > 1 and (said <= title or title <= said) and len(said ^ title) < 3]
+    if titles and not matches and RULE.match(search_text) and "\n" not in search_text.strip():
+        said, numbers, near = set(spoken_words(search_text)), re.findall(r"\d+", search_text), []
+        for line in re.finditer(r"^[ \t]*//.*$", code, re.MULTILINE):
+            if RULE.match(line[0]) and re.findall(r"\d+", line[0]) == numbers:
+                title = set(spoken_words(line[0]))
+                if len(said & title) > 1 and (said <= title or title <= said) and len(said ^ title) < 3:
+                    near.append(line.span())
         return near[0] if len(near) == 1 else None
     return matches[0].span() if len(matches) == 1 else None
 
@@ -386,7 +390,7 @@ def run_agent(
             base = f.read()
         game_code_for_prompt, hidden = focus(
             game_code, user_message, " ".join(m["content"] for m in history if m["role"] == "user"), base,
-            room - sum(len(m["content"].encode()) for m in history))
+            max(LEAST, room - sum(len(m["content"].encode()) for m in history)))
 
     # Build the current message
     current_text = f"""Here is the current game code:
@@ -466,7 +470,7 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
     response_text = "".join(block.text for block in response.content if block.type == "text")
 
     # Apply SEARCH/REPLACE patches to the text Claude saw, then put the parts it did not see back
-    original = new_code = game_code_for_prompt if hidden else game_code
+    new_code = game_code_for_prompt if hidden else game_code
     patches = PATCH_BLOCK.findall(response_text)
     if len(patches) != len(PATCH_START.findall(response_text)):
         return {"error": "The proposed edit was not complete. No game changes were saved."}
@@ -477,21 +481,21 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
         for search_text, replace_text in patches:
             if PATCH_MARK.search(replace_text):
                 return {"error": "The proposed edit was not complete. No game changes were saved."}
-            place = _locate_anchor(new_code, search_text)
+            place = _locate_anchor(new_code, search_text, titles=bool(included_provider))
             if not place:
                 return {"error": "The proposed edit did not match uniquely. No game changes were saved."}
             new_code = new_code[: place[0]] + replace_text + new_code[place[1] :]
-        if new_code == original:
-            # None of the patches matched - try the fallback
+        if hidden:
+            new_code = unfold(new_code, hidden)
+            if new_code is None:
+                return {"error": "The proposed edit was not complete. No game changes were saved."}
+        if new_code == game_code:
             return {
                 "error": None,
                 "message": "The AI suggested changes but they couldn't be applied (search text not found). Please try rephrasing your request.",
                 "description": "Changes could not be applied.",
                 "suggestions": [],
             }
-        new_code = unfold(new_code, hidden)
-        if new_code is None:
-            return {"error": "The proposed edit was not complete. No game changes were saved."}
     else:
         # Fallback: check if response contains full game code
         code_match = re.search(
