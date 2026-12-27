@@ -47,7 +47,7 @@ from app.backend.accounts import export_account, delete_account, account_action
 from app.backend import contact_delivery
 from app.backend import included_ai
 from app.backend.island_design import router as island_design_router
-from app.backend.worlds import add_worlds, worlds, worlds_page
+from app.backend.worlds import add_worlds, share_picture, worlds, worlds_page
 from app.backend.agent import (
     run_agent,
     GAME_MODEL,
@@ -1517,7 +1517,7 @@ def shared_page(share_slug: str, db: Session = Depends(get_db)):
     """A shared game with the Made with, Remix and Share bar; the game runs in its opaque frame."""
     version = _shared_version(db, share_slug)
     # Only this explicitly shared version's public title and description reach the page and card.
-    return shared_page_response(version.share_slug, version.publish_title, version.description)
+    return shared_page_response(version.share_slug, version.publish_title, version.description, share_picture(version.share_slug))
 
 
 @app.get("/remix/{share_slug}")
