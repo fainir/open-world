@@ -10,7 +10,8 @@ from app.backend import agent
 from app.backend.included_ai import IncludedError
 
 GAME = (Path(__file__).parents[1] / 'index.html').read_text(encoding='utf-8')
-MOVED = GAME.replace(agent.START, '  P.set(CH-190,getH(CH-190,-120)+100,-120);\n  yaw=-Math.PI/2; pitch=-0.1;\n')
+MOVED = GAME.replace(agent.START, agent.ON_FOOT)
+BIGGER = GAME.replace('CH=750,', 'CH=1500,')
 
 
 class FirstSight(unittest.TestCase):
@@ -33,25 +34,29 @@ class FirstSight(unittest.TestCase):
         self.assertNotEqual(MOVED, GAME)
         for own_key in (False, True):
             with self.subTest(own_key=own_key):
-                city, moved = self.told(GAME, own_key), self.told(MOVED, own_key)
+                city, moved, bigger = self.told(GAME, own_key), self.told(MOVED, own_key), self.told(BIGGER, own_key)
                 self.assertIn(agent.CITY_START, city)
                 self.assertNotIn(agent.OTHER_START, city)
                 self.assertIn(agent.OTHER_START, moved)
                 self.assertNotIn(agent.CITY_START, moved)
-                for text in (city, moved):
+                self.assertIn(agent.PLACES, moved)
+                # In a city of another size the measured places lie somewhere else.
+                self.assertIn(agent.OTHER_START, bigger)
+                self.assertNotIn(agent.PLACES, bigger)
+                for text in (city, moved, bigger):
                     self.assertEqual(text.count('## WHAT THE PLAYER SEES FIRST'), 1)
                     self.assertNotRegex(text, r'\{(first_sight|start)\}')
 
     def test_a_start_that_an_earlier_change_moved_in_another_way_gets_the_general_rule_too(self):
         weapon = "  currentWeapon='minigun';\n"
-        for change, old, new in (('a bigger city', 'CH=750,', 'CH=1500,'), ('on foot', "isFlying=true;mode='walk';\n  const ff", "isFlying=false;mode='walk';\n  const ff"),
+        for change, old, new in (('on foot', "isFlying=true;mode='walk';\n  const ff", "isFlying=false;mode='walk';\n  const ff"),
                                  ('on foot, in a later line', weapon, weapon + '  isFlying=false;\n'), ('in a car', weapon, weapon + '  mountVehicle(vehicles[0]);\n'),
                                  ('higher up', weapon, weapon + '  P.y+=300;\n')):
             with self.subTest(change=change):
                 self.assertEqual(GAME.count(old), 1)
-                self.assertFalse(agent.starts_like_the_city(GAME.replace(old, new)))
+                self.assertIn(agent.OTHER_START, agent.first_sight(GAME.replace(old, new)))
         for change in ('  playMusic();\n', "  showTip('Welcome');\n", '  if(P.y===0)yaw==1;\n'):
-            self.assertTrue(agent.starts_like_the_city(GAME.replace(weapon, weapon + change)), change)
+            self.assertIn(agent.CITY_START, agent.first_sight(GAME.replace(weapon, weapon + change)), change)
 
     def test_a_changed_world_is_not_told_that_it_is_the_whole_game(self):
         self.assertIn('You receive the parts of the game HTML that matter here', self.told(GAME))
@@ -59,7 +64,7 @@ class FirstSight(unittest.TestCase):
 
     def test_every_name_in_the_text_exists_in_the_game(self):
         text = self.told(GAME)
-        names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.OTHER_START))
+        names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.CITY_START + agent.OTHER_START + agent.OTHER_PLACE))
         self.assertGreater(len(names), 14)
         for name in names - {'Math'}:
             with self.subTest(name=name):

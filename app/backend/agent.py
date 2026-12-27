@@ -30,36 +30,66 @@ if GAME_MODEL not in ['claude-sonnet-5-5', 'claude-opus-5-5']:
     GAME_MODEL = 'claude-sonnet-5-5'
 
 # Without these lines a wish is granted where nobody looks: "add a castle" stood 1.5 km behind the player,
-# "giant whales" were 13 units long, and people saw an unchanged game.
+# "giant whales" were 17 units long, and people saw an unchanged game.
+# qa/check-first-sight.mjs plays the game and measures every number and direction in these texts.
 FIRST_SIGHT = """## WHAT THE PLAYER SEES FIRST - this decides where things go
 
-People look at a changed game for about ten seconds and decide whether their wish came true. They do not search the map.
-- {start}
-- People, animals and other moving things start in that view too, and a few at least stay near the player (`P`). What is as small as a person can hardly be seen from the air, so some of them stand 15 to 40 units beyond the place where the player lands. Build those as your own Groups: people from `spawnNPC` vanish when they are more than 250 units away from the player.
-- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion is there from the first frame, also while the player is still in the air, and keeps ahead and to one side: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT.
-- When the request names a place far from there (the beach, the desert, the hills, the middle of the city), build it there and let the game start there on foot, 50 units before its near side: in `startGame()` use `P.set(x,getH(x,z)+1,z)`, `isFlying=false`, `V.set(0,0,0)` and turn `yaw` toward it. `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x. In the city stand on a street: streets run at x or z = 12 plus any multiple of 42, houses fill the blocks between them.
-- One unit is one metre. A person is 1.7 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor.
-- It is there from the first frame, without a key, a menu or a walk. Zones and groups that only show nearby are for places people drive to later, not for what they just asked for.
+People look at a changed game for about ten seconds and decide whether their wish came true. They do not search the map, press a key or walk somewhere. So what they asked for is right in front of the player from the first frame.
+
+{start}
+
+Where in front of the player:
+- Small things (people, animals, cars, ramps) stand 6 to 30 units ahead, to the left and right of the middle, because the player covers the middle. The near side of a house, a tower or a castle is at least 30 units ahead, at least as far as it is wide, and at least twice as far as it is high. Its front faces the player. When an earlier change built something there, the new thing stands beside it, not behind it.
+- The camera follows behind the player, so what walks or flies behind the player is never seen. A companion keeps ahead and to one side from the first frame on: ahead (`fwd()`) by one and a half times its length but at least 6 units, to the side (`rgt()`) by half of that. `rgt()` points to the player's LEFT.
+- `yaw=0` looks toward -z, `Math.PI` toward +z, `Math.PI/2` toward -x, `-Math.PI/2` toward +x.
+- Zones and groups that only show nearby are for places people drive to later, not for what they just asked for.
+
+How big:
+- One unit is one metre. A person is 1.9 tall, a car 2.6 long, most houses are 7 to 60 high. What stands or flies on its own measures at least 30 units when it is "big" and at least 100 when it is "giant" or "huge". Too large is better than too small to notice. When the player, or what they hold or ride, grows, move the camera back by the same factor.
+- Take heights from `getH`, and give flat things on a slope a level base. `spawnNPC` makes at most 25 more people, and those more than 250 units away from the player vanish: build a larger crowd as your own Groups.
 
 """
-# Where the city game starts. qa/check-first-sight.mjs plays it and measures what the texts here say.
+# The lines that start the city game, and the lines that start it on foot on the meadow.
 START = """  P.set(-CH-60,getH(-CH-60,0)+100,0);
   yaw=Math.PI; pitch=-0.1;
   isFlying=true;mode='walk';
   const ff=fwd();
   V.set(ff.x*60,8,ff.z*60);
 """
+ON_FOOT = """  P.set(-450,getH(-450,790)+1,790);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+"""
+PLACES = """- The beach: start at x=850, z=-265 with `yaw=0`. Free sand ahead: x from 806 to 880, z from -290 to -455.
+- The desert: start at x=-340, z=-1420 with `yaw=Math.PI/2`. Free ahead: x from -355 to -500, z from -1510 to -1330.
+- The middle of the city: start at x=-418, z=75 with `yaw=Math.PI/2`. Free ahead: an empty block, x from -456 to -486, z from 60 to 90.
+- Another place: on free ground, looking away from the city, because the whole city in the picture is slow on phones."""
+CITY_START = """The game starts in the air: the player glides from x=-810, y=108, z=0 slowly toward +z along the west edge of the city (x and z from -750 to 750), with the city on the left and the mountains on the right, and lands after 14 seconds near z=320. From up there people and cars cannot be seen and a castle is a small spot. So most wishes need another start. Take the first line that fits:
+1. The request changes the whole world (night, snow, the colour of the houses), or something that flies by itself: keep the start. What flies is around x=-790, y from 50 to 90, z from 380 to 450.
+2. It names a place: build it there and let the game start there on foot (list below).
+3. Everything else, also what the player looks like, wears, holds or rides: let the game start on foot on the meadow at x=-450, z=790 with `yaw=Math.PI`. Free level grass ahead: x from -500 to -400, z from 805 to 985, and more on both sides, x from -385 to -315 and from -575 to -530.
+
+To start on foot, replace these five lines in `startGame()`
+""" + START + """with these four, here with the numbers of the meadow:
+""" + ON_FOOT + """
+Places a request can name:
+""" + PLACES
+OTHER_START = """An earlier change moved the start of this game. Read in `startGame()` where the player starts (`P`), which way they look (`yaw`) and whether they fly, and leave it like that. Put what the request asks for into what they see then. After a start in the air, 100 units up, they glide forward for 14 seconds and land about 320 units ahead: what stands on the ground has its near side 350 units ahead of the start, what flies is 380 to 450 ahead and 50 to 90 above the ground there."""
+OTHER_PLACE = """
+Only when the request names another place, build it there and let the game start there on foot, with `P.set(x,getH(x,z)+1,z)`, `isFlying=false` and `V.set(0,0,0)`:
+""" + PLACES
 MOVED_LATER = re.compile(r"\b[PV]\.(?:set\b|copy\b|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter)\w*\(")
-CITY_START = """The game starts at x=-810, y=108, z=0. The player glides slowly toward +z along the west edge of the city, sinks, and lands after 14 seconds near z=320. All that time they look toward +z: the city (x and z from -750 to 750) is on their left, the mountains are on their right. Unless the request names a place, put what it asks for into that view. What stands on the ground: around x=-790, its near side at z=350 or a little farther, on the free strip of grass right in front of where the player lands. The strip slopes from 1 high at x=-755 to 15 at x=-825: take heights from `getH` and give flat things a level base. When an earlier change already built something there, go on along the strip, which is free up to z=760. What flies: around x=-790, y from 50 to 90, z from 380 to 450."""
-OTHER_START = """This game was changed so that it starts in another place or in another way. Read in `startGame()` where the player starts (`P`), which way they look (`yaw`) and whether they fly. Unless the request names a place, put what it asks for into what they see then. After a start in the air, 100 units up, they glide forward for 14 seconds and land about 320 units ahead: what stands on the ground has its near side 350 units ahead of the start or a little farther, what flies is 380 to 450 ahead and 50 to 90 above the ground there. After a start on foot or in a vehicle everything stands 40 to 80 units ahead. Take heights from `getH`. When an earlier change already built something there, put the new thing next to it."""
 
 
-def starts_like_the_city(code):
-    """Is the start still the one that CITY_START describes? A bigger city or a later line in startGame() moves it."""
-    if code.count(START) != 1 or not re.search(r"\bCH=750\b", code):
-        return False
-    later = code[code.index(START) + len(START):]
-    return not MOVED_LATER.search(later[:later.find("\n}")])
+def first_sight(code):
+    """What the model is told about the start of this game. A bigger city or a later line in startGame() moves the start too."""
+    city = re.search(r"\bCH=750\b", code)
+    if city and code.count(START) == 1:
+        later = code[code.index(START) + len(START):]
+        if not MOVED_LATER.search(later[:later.find("\n}")]):
+            return FIRST_SIGHT.replace("{start}", CITY_START)
+    return FIRST_SIGHT.replace("{start}", OTHER_START + (OTHER_PLACE if city else ""))
 
 
 SYSTEM_PROMPT = """You are an expert game developer assistant. You modify an Open World 3D browser game built with Three.js.
@@ -474,7 +504,7 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
 
     messages = history + [{"role": "user", "content": current_content}]
 
-    system = SYSTEM_PROMPT.replace("{first_sight}", FIRST_SIGHT.replace("{start}", CITY_START if starts_like_the_city(game_code) else OTHER_START))
+    system = SYSTEM_PROMPT.replace("{first_sight}", first_sight(game_code))
 
     # Call Claude API
     try:
