@@ -2,8 +2,6 @@
 
 from pathlib import Path
 
-from app.backend.quick_start import LARGE_FIRST
-
 PROMPT = '<div class="click">Click or press anything to start</div>'
 MODULE = '<script type="module">'
 START_GAME = 'function startGame(){\n'
@@ -197,5 +195,5 @@ def with_base_startup(html: str, *, autoplay: bool = False, guide: bool = False)
                             "el.classList.remove('active');if(onUp){if(zoneManager.activeZone)releaseFrame=requestAnimationFrame(onUp);else onUp();}", 1)
         html = html.replace("el.classList.remove('active');if(onUp)onUp()",
                             "cancelAnimationFrame(releaseFrame);el.classList.remove('active');if(onUp)onUp()", 1)
-        ready = script + '\n' + ready + 'cityPlayGuide.update();\n' + LARGE_FIRST
+        ready = script + '\n' + ready + 'cityPlayGuide.update();\n'
     return html.replace(MODULE_END, ready + MODULE_END, 1)

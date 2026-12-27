@@ -4,6 +4,9 @@ Every step looks for one exact text of the city game and is left out when that t
 exactly once, so a game that is built differently is sent as it is. What could change a world that
 somebody made their own is done for the city alone.
 """
+import hashlib
+from pathlib import Path
+
 THREE = 'https://cdn.jsdelivr.net/npm/three@0.160.0/'
 FULL = THREE + 'build/three.module.js'
 SMALL = THREE + 'build/three.module.min.js'
@@ -15,6 +18,7 @@ IMPORTS = ('<script type="importmap">\n'
            '{"imports":{"three":"' + FULL + '","three/addons/":"' + THREE + 'examples/jsm/"}}\n'
            '</script>\n')
 HEAD = '<head>\n'
+END = '</script>\n</body>\n</html>'
 FIRST_SCRIPT_THAT_LOADS = '<script type="module"'
 
 # clone() builds a whole new default shape first, for a sphere 561 points, and throws it away.
@@ -52,6 +56,22 @@ LARGE_FIRST = '''{
 '''
 
 
+def _mark(html: str) -> str:
+    return hashlib.sha256(html.encode('utf-8')).hexdigest()
+
+
+# The city is known by its whole text: the file in this repository, or the older build that the live
+# server still has. An approved suggestion takes the city's place at the same address and may draw
+# something just once, so it is sent like any other changed world. The same goes for a build that is
+# in neither place: it starts a little later, and nothing is lost.
+KNOWN_CITIES = {_mark((Path(__file__).resolve().parents[2] / 'index.html').read_text(encoding='utf-8')),
+                '868f570b9b829210e7c3143d064093eb724d0a527819ea15d60e03e6fb273285'}
+
+
+def is_known_city(html: str) -> bool:
+    return _mark(html) in KNOWN_CITIES
+
+
 def with_quick_start(html: str, *, city: bool = False) -> str:
     # A browser may ignore an import map that comes after the first module it was told to load,
     # so the map goes first and the two files it names follow at once, not after the whole game.
@@ -68,7 +88,10 @@ def with_quick_start(html: str, *, city: bool = False) -> str:
                      + f'<link rel="modulepreload" crossorigin href="{core}">\n'
                      + f'<link rel="modulepreload" crossorigin href="{THREE}{SHAPES}">\n')
             html = html.replace(IMPORTS, '', 1).replace(HEAD, HEAD + early, 1)
-    for known, quicker in ((CLONE, COPY), *([(FIRST_ROUND, UNDRAWN_ROUND)] if city else [])):
+    steps = [(CLONE, COPY)]
+    if city:
+        steps += [(FIRST_ROUND, UNDRAWN_ROUND), (END, LARGE_FIRST + END)]
+    for known, quicker in steps:
         if html.count(known) == 1:
             html = html.replace(known, quicker, 1)
     return html

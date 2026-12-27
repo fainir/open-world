@@ -32,7 +32,7 @@ animate();
 execFileSync(process.env.PYTHON || 'python3', ['-c', `
 import json, sys
 from pathlib import Path
-from app.backend import base_game_startup, game_security
+from app.backend import game_security
 text = Path(sys.argv[2]).read_text(encoding='utf-8')
 for known, more in json.loads(sys.argv[3]):
     assert text.count(known) == 1, known
@@ -43,7 +43,6 @@ def pages(name):
     for page, file, options in (('city', sys.argv[2], dict(base_demo=True, autoplay=True, guide=True)), ('world', sys.argv[2], {}), ('own', own, {})):
         Path(sys.argv[1], page + '-' + name + '.html').write_bytes(game_security.game_response(file, **options).body)
 pages('after')
-base_game_startup.LARGE_FIRST = ''
 game_security.with_quick_start = lambda html, **_: html
 pages('before')
 `, folder, game, JSON.stringify(own)]);

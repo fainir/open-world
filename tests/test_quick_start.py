@@ -5,7 +5,7 @@ import re
 import unittest
 
 from app.backend.game_security import game_response
-from app.backend.quick_start import (CLONE, COPY, FIRST_ROUND, FULL, IMPORTS, LARGE_FIRST, LIBRARY, SHAPES, SMALL, THREE,
+from app.backend.quick_start import (CLONE, COPY, END, FIRST_ROUND, FULL, IMPORTS, LARGE_FIRST, LIBRARY, SHAPES, SMALL, THREE,
                                      UNDRAWN_ROUND, WITH_NAMES, with_quick_start)
 
 GAME = Path('index.html').read_text(encoding='utf-8')
@@ -28,7 +28,7 @@ class QuickStartTests(unittest.TestCase):
         early = ''.join(f'<link rel="modulepreload" crossorigin href="{href}">\n' for href in (SMALL, THREE + SHAPES))
         for city in (True, False):
             back = with_quick_start(GAME, city=city).replace(IMPORTS.replace(FULL, SMALL) + early, '', 1)
-            back = back.replace(COPY, CLONE, 1).replace(UNDRAWN_ROUND, FIRST_ROUND, 1).replace(WITH_NAMES, LIBRARY, 1)
+            back = back.replace(COPY, CLONE, 1).replace(UNDRAWN_ROUND, FIRST_ROUND, 1).replace(WITH_NAMES, LIBRARY, 1).replace(LARGE_FIRST, '', 1)
             self.assertEqual(back, GAME.replace(IMPORTS, '', 1))
 
     def test_every_game_the_site_sends_starts_quicker_and_the_file_stays_as_it_is(self):
@@ -52,9 +52,24 @@ class QuickStartTests(unittest.TestCase):
         self.assertTrue(home.index('startGame(false);\n') < home.index(LARGE_FIRST) < home.rindex('</script>'))
         self.assertNotIn(LARGE_FIRST, changed)
 
+    def test_a_world_that_was_approved_as_the_city_is_sent_like_a_changed_one(self):
+        # An approved suggestion stands at the city's address. It may draw its map once, in a function that the
+        # loop of the city calls, so neither the address nor the loop says that this is the known city.
+        called = 'function updateNPCs(dt){\n'
+        self.assertEqual(GAME.count(called), 1)
+        with TemporaryDirectory() as directory:
+            file = Path(directory) / 'base.html'
+            file.write_text(GAME.replace(called, called + '  if(!mapDrawn)drawMap();\n', 1), encoding='utf-8')
+            html = game_response(file, base_demo=True, autoplay=True, guide=True).body.decode()
+        self.assertIn('cityPlayGuide.update();\n', html)
+        self.assertIn(COPY, html)
+        self.assertIn(FIRST_ROUND, html)
+        self.assertNotIn(UNDRAWN_ROUND, html)
+        self.assertNotIn(LARGE_FIRST, html)
+
     def test_a_game_that_is_built_differently_is_sent_as_it_is(self):
         for game in ('<html><head>\n</head><body>Another game</body></html>',
-                     GAME.replace(IMPORTS, '').replace(CLONE, 'const g=other;').replace(FIRST_ROUND, '\n')):
+                     GAME.replace(IMPORTS, '').replace(CLONE, 'const g=other;').replace(FIRST_ROUND, '\n').replace(END, '</script>')):
             self.assertEqual(with_quick_start(game, city=True), game)
 
     def test_a_text_that_stands_there_twice_is_left_alone(self):

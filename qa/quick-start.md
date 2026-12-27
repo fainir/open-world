@@ -17,6 +17,8 @@ On a phone the game took long to appear, and until then the screen listed keyboa
 
 The first two also work for worlds that people changed: the texts stand in all but a few of the stored ones. The last two are only for the city itself, because a changed world may draw or copy something just once as it starts: a map, a mirror, a still picture behind its title. An independent reviewer built such worlds against the first version of this change, where they lost that picture, and one of them is part of the check now.
 
+The city is known by its whole text: the `index.html` of this repository, or the older build that the live server still has (`KNOWN_CITIES`). An approved suggestion takes the city's place at the same address and may draw a map just once as well, so it is sent like any other changed world. When the live file is replaced by a build that is in neither place, it starts about half a second later until its SHA-256 stands there too; nothing else changes.
+
 While it loads, a phone now shows how to steer, in the words of the play guide, and that it is played sideways. The help has a dark backing, because it also stands over the moving city: contrast at least 9.9 to 1. Computers keep the list of keys.
 
 ![Loading on a phone, before and now](quick-start/loading-on-a-phone.jpg)
@@ -28,6 +30,6 @@ While it loads, a phone now shows how to steer, in the words of the play guide, 
 - It also measures the first picture on a phone screen with a processor six times slower than an Apple M1: 4.8 seconds before, 2.4 now. With a slow line as well (4 Mbit/s, 150 ms) it was 5.5 before and 2.8 now; on a computer 1.3 before and 0.8 now (middle one of five). A world that somebody changed: 5.2 before, 3.5 now.
 - `qa/check-game-startup.mjs` at 375 and 1440: loading, touch buttons, menus, pause, turning the phone, full screen, the diving contest, the arcade and the shooting gallery. A lost request for Three.js is now repeated by itself; with the source down the Retry button still appears and works.
 - `qa/check-private-startup.mjs`: private worlds still load with their owner's key only. A changed world was also opened the way the studio does it, inside its sandboxed frame.
-- `tests/test_quick_start.py` (8 cases) and `tests/test_base_startup.py`.
+- `tests/test_quick_start.py` (9 cases) and `tests/test_base_startup.py`.
 
 First picture before and now: ![before](quick-start/first-picture-before.jpg) ![now](quick-start/first-picture-after.jpg)
