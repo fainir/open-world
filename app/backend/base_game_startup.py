@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from app.backend.quick_start import LARGE_FIRST
+
 PROMPT = '<div class="click">Click or press anything to start</div>'
 MODULE = '<script type="module">'
 START_GAME = 'function startGame(){\n'
@@ -13,6 +15,9 @@ GUIDE_ASSETS = Path(__file__).resolve().parents[1] / 'static'
 GUIDE_PANEL = """<aside id="ow-play-guide" aria-label="Current gameplay controls" hidden>
 <strong aria-live="polite"></strong><p></p><ul></ul><div class="ow-guide-choices"></div>
 </aside>"""
+RETRY = '<button type="button" id="ow-base-retry" class="ow-base-action" hidden>Retry</button>\n'
+# A phone has no keys to list. This is what its first moments need, in the words of the play guide.
+TOUCH_HELP = '<p id="ow-base-touch">You start in the air. Use the stick to steer and tilt, and hold Rise to climb.<span> Turn your phone sideways to play.</span></p>\n'
 ROTATION_EVENTS = """    window.dispatchEvent(new Event('resize'));
   }
   _applyRotation();
@@ -56,7 +61,15 @@ window.addEventListener('blur',()=>{keys._keyboardShoot=keys['_shooting']=false;
 
 STARTUP = '''<style>
 #overlay:has(#ow-base-status:not([hidden])){cursor:default}
-#overlay #ow-base-status{color:#fff;text-align:center;margin:0 16px 12px}
+#overlay #ow-base-status{color:#fff;text-align:center;margin:0 16px 12px;animation:ow-base-wait 1.6s ease-in-out infinite alternate}
+@keyframes ow-base-wait{to{opacity:.45}}
+@media(prefers-reduced-motion:reduce){#overlay #ow-base-status{animation:none}}
+#ow-base-touch{display:none}
+@media(pointer:coarse){
+  #overlay .controls{display:none}
+  #overlay #ow-base-touch{display:block;max-width:34em;margin:12px 24px 0;color:#d5dcea;line-height:1.5;text-align:center}
+}
+@media(orientation:landscape){#ow-base-touch span{display:none}}
 #overlay .ow-base-action{min-height:44px;padding:8px 16px;border:1px solid #8396af;
 border-radius:8px;background:#203550;color:#fff;font:inherit;cursor:pointer;animation:none}
 #overlay .ow-base-action:focus-visible{outline:3px solid #a9c6ff;outline-offset:3px}
@@ -160,6 +173,7 @@ def with_base_startup(html: str, *, autoplay: bool = False, guide: bool = False)
         script = (GUIDE_ASSETS / 'play-guide.js').read_text(encoding='utf-8')
         module_tag = '<script type="module" id="ow-base-module">'
         html = html.replace(module_tag, '<style>' + style + '</style>' + GUIDE_PANEL + module_tag, 1)
+        html = html.replace(RETRY, RETRY + TOUCH_HELP, 1)
         html = html.replace('<div id="joy-base">', '<div id="joy-base"><span id="ow-guide-stick"></span>', 1)
         html = html.replace("const item=document.createElement('div');\n      item.className='char-opt'",
                             "const item=document.createElement('button');\n      item.type='button';\n      item.className='char-opt'", 1)
@@ -183,5 +197,5 @@ def with_base_startup(html: str, *, autoplay: bool = False, guide: bool = False)
                             "el.classList.remove('active');if(onUp){if(zoneManager.activeZone)releaseFrame=requestAnimationFrame(onUp);else onUp();}", 1)
         html = html.replace("el.classList.remove('active');if(onUp)onUp()",
                             "cancelAnimationFrame(releaseFrame);el.classList.remove('active');if(onUp)onUp()", 1)
-        ready = script + '\n' + ready + 'cityPlayGuide.update();\n'
+        ready = script + '\n' + ready + 'cityPlayGuide.update();\n' + LARGE_FIRST
     return html.replace(MODULE_END, ready + MODULE_END, 1)
