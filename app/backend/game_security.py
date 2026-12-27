@@ -5,6 +5,7 @@ from urllib.parse import quote
 from fastapi.responses import HTMLResponse
 
 from app.backend.base_game_startup import with_base_startup
+from app.backend.quick_start import is_known_city, with_quick_start
 
 PUBLIC_ORIGIN = 'https://open-world.gg'
 # No per-game screenshot is stored yet, so every shared game uses the landing card.
@@ -119,8 +120,10 @@ SHARED_PAGE_STYLE = (
 
 def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False):
     html = Path(path).read_text(encoding='utf-8')
+    city = guide and is_known_city(html)
     if base_demo:
         html = with_base_startup(html, autoplay=autoplay, guide=guide)
+    html = with_quick_start(html, city=city)
     legacy_store = """fetch('/api/store/random-slug').then(r=>r.json()).then(d=>{
           if(d.share_slug)window.location.href='/shared/'+d.share_slug;
           else showTip('No published games yet!');

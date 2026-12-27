@@ -29,6 +29,11 @@ class BaseStartupTests(unittest.TestCase):
             self.assertIn(b'id="ow-play-guide"', home.body)
             self.assertIn(b'cityPlayGuide.update()', home.body)
             self.assertNotIn(b'id="ow-play-guide"', shared.body)
+            # While it loads, a phone reads how to steer. It has none of the keys on the list.
+            self.assertIn(b'<p id="ow-base-touch">You start in the air. Use the stick to steer and tilt, and hold Rise to climb.', home.body)
+            self.assertIn(b'@media(pointer:coarse){\n  #overlay .controls{display:none}', home.body)
+            for other in (base, shared):
+                self.assertNotIn(b'<p id="ow-base-touch"', other.body)
             self.assertIn(b"window.addEventListener('resize',_applyRotation)", home.body)
             self.assertIn(b'Click or press anything to start', shared.body)
             self.assertIn(MOBILE_INPUT.encode(), shared.body)
