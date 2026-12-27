@@ -85,6 +85,21 @@ class PrivateAccess(unittest.IsolatedAsyncioTestCase):
                 r=await self.client.post('/api/chat',headers=self.other_headers,json={**body,'message':'change title','api_key':'synthetic-key-never-used'})
                 self.assertEqual(r.status_code,404);provider.assert_not_called()
 
+    async def test_an_older_world_goes_on_in_its_own_chat_and_a_foreign_one_does_not(self):
+        newer = ChatSession(user_id=self.owner.id); foreign = ChatSession(user_id=self.other.id)
+        self.db.add_all([newer, foreign]); self.db.commit()
+        body = {'message': 'change title', 'api_key': 'synthetic-key-never-used', 'current_version_id': self.version.id}
+        done = {'version_id': None, 'message': 'Synthetic answer'}
+        for shared in (False, True):
+            self.version.is_shared = shared; self.db.commit()
+            with patch('app.backend.main.run_agent', return_value=done) as agent:
+                r = await self.client.post('/api/chat', headers=self.owner_headers, json={**body, 'session_id': newer.id})
+            self.assertEqual((r.status_code, r.json()['session_id']), (200, self.session.id), r.text)
+            self.assertEqual(agent.call_args.args[2].id, self.session.id)
+            with patch('app.backend.main.run_agent') as agent:
+                r = await self.client.post('/api/chat', headers=self.other_headers, json={**body, 'session_id': foreign.id})
+            self.assertEqual(r.status_code, 400 if shared else 404); agent.assert_not_called()
+
     async def test_sharing_exposes_only_game_and_public_metadata(self):
         r=await self.client.post('/api/versions/share',json={'version_id':self.version.id},headers=self.owner_headers)
         self.assertEqual(r.status_code,200);slug=r.json()['share_slug'];self.assertEqual(len(slug),32)

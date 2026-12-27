@@ -333,7 +333,7 @@
         <span id="ow-status" role="status"></span><button id="ow-stop-waiting" class="ow-hdr-btn" type="button" hidden>Stop waiting</button>
       </div>
     </div>
-    <p style="padding:0 16px;color:#a4afc1;font-size:12px;line-height:1.6"><strong>Free:</strong> play and browse. <strong>Included beta:</strong> limited Claude text edits when available. <strong>Bring your own key:</strong> optional heavier edits, billed by Anthropic. <strong>Paid plan:</strong> none sold by OpenWorld. <a href="/terms" target="_blank" rel="noopener noreferrer" style="color:#a9c6ff;text-underline-offset:3px">Terms &amp; costs</a></p><nav class="ow-footer-links" aria-label="Account and information"><button type="button" class="site-analytics-choice" data-analytics-open>Analytics choices</button><a href="/account">Account</a><a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy</a><a href="/contact" target="_blank" rel="noopener noreferrer">Contact</a><a href="/open-world-browser-games" target="_blank" rel="noopener noreferrer">Open world browser games</a><a href="/rosebud-alternative" target="_blank" rel="noopener noreferrer">OpenWorld vs Rosebud</a><a href="https://nirfeinste.in">Made by Nir Feinstein</a></nav>
+    <p style="padding:0 16px;color:#a4afc1;font-size:12px;line-height:1.6"><strong>Free:</strong> play and browse. <strong>Included beta:</strong> limited Claude text edits when available. <strong>Bring your own key:</strong> optional heavier edits, billed by Anthropic. <strong>Paid plan:</strong> none sold by OpenWorld. <a href="/terms" target="_blank" rel="noopener noreferrer" style="color:#a9c6ff;text-underline-offset:3px">Terms &amp; costs</a></p><nav class="ow-footer-links" aria-label="Account and information"><button type="button" class="site-analytics-choice" data-analytics-open>Analytics choices</button><a href="/account">Account</a><a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy</a><a href="/contact" target="_blank" rel="noopener noreferrer">Contact</a><a href="/ai-open-world-game-maker" target="_blank" rel="noopener noreferrer">AI open world game maker</a><a href="/open-world-browser-games" target="_blank" rel="noopener noreferrer">Open world browser games</a><a href="/rosebud-alternative" target="_blank" rel="noopener noreferrer">OpenWorld vs Rosebud</a><a href="https://nirfeinste.in">Made by Nir Feinstein</a></nav>
   </div>
 
   <!-- First AI edit: one-click ideas, progress and the share prompt, over the game -->
@@ -834,7 +834,20 @@ $('ow-ideas-more').onclick=()=>{writeStore(sessionStorage,SHARE_PROMPT,null);ide
 $('ow-ideas-share').onclick=async()=>{const button=$('ow-ideas-share');if(await handleShare(currentVersionId,button))writeStore(sessionStorage,SHARE_PROMPT,null)};
 // Starting to play (focus moves into the game frame) folds the card into a small button.
 addEventListener('blur',()=>setTimeout(()=>{if(ideasMode&&!ideasCollapsed&&document.activeElement===$('ow-game')){ideasCollapsed=true;renderIdeas()}},0));
+// A wish typed on /ai-open-world-game-maker (js/maker.js) waits in this tab's storage. It goes through
+// the normal edit box and leaves the storage first, so a reload does not send it a second time.
+function startWaitingWish(){
+  const wish=basePreview?readStore(sessionStorage,'ow_wish'):null;
+  if(!wish)return;
+  writeStore(sessionStorage,'ow_wish',null);
+  input.value=wish;input.dispatchEvent(new Event('input'));
+  const included=funding.value==='included',tooLong=wishTooLong();
+  if(included&&includedEnabled&&includedRemaining>0&&!tooLong){sendMessage();return}
+  openPanel();
+  if(!tooLong)showToast(included?'No free AI edit right now. Your text is in the editor.':'Your text is in the editor, ready to send.');
+}
 refreshAllowance().then(()=>{
+  startWaitingWish();
   if(remixing&&ideasBox.hidden)showToast('Remix: describe a change and it becomes your own copy.');
 });
 
