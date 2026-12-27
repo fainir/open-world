@@ -1,5 +1,5 @@
 title: Stunt park
-about: A motorbike waits on the meadow. Race up a ramp and jump through the burning hoop behind it. Every hoop gives you points.
+about: A motorbike waits on the meadow. Take a ramp at full speed (Shift, on a phone BOOST) and jump through the burning hoop behind it. Every hoop gives you points.
 picture: A player on a red motorbike flies through the air toward burning hoops above a green meadow
 place: 10
 typed: build a stunt park for motorbikes: big ramps with a burning hoop behind each one that i can jump through
@@ -63,6 +63,11 @@ spawnV('motorcycle',-447,868,Math.PI*1.5);
   yaw=Math.PI; pitch=-0.1;
   isFlying=false;mode='walk';
   V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+===
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
 >>>SEARCH
 <<<SEARCH
 
