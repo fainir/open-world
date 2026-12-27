@@ -11092,7 +11092,8 @@ if(isMobile){
   },{passive:false});
 
   function joyUpdate(tx,ty){
-    let dx=tx-joyCX,dy=ty-joyCY;
+    // Held upright, the page is turned by 90 degrees and the finger is not: read its path the way the picture shows it.
+    let [dx,dy]=document.body.style.transform==='rotate(90deg)'?[ty-joyCY,joyCX-tx]:[tx-joyCX,ty-joyCY];
     const dist=Math.sqrt(dx*dx+dy*dy);
     if(dist>JOY_R){dx=dx/dist*JOY_R;dy=dy/dist*JOY_R}
     joyThumb.style.left=(joyBase.offsetWidth/2+dx)+'px';
@@ -11127,7 +11128,7 @@ if(isMobile){
       if(t.identifier===joyTouchId){e.preventDefault();joyUpdate(t.clientX,t.clientY)}
       if(t.identifier===camTouchId&&locked){
         e.preventDefault();
-        const dx=t.clientX-camLastX,dy=t.clientY-camLastY;
+        const [dx,dy]=document.body.style.transform==='rotate(90deg)'?[t.clientY-camLastY,camLastX-t.clientX]:[t.clientX-camLastX,t.clientY-camLastY];
         yaw-=dx*0.004;pitch=clamp(pitch-dy*0.004,-Math.PI/2.5,Math.PI/2.5);
         camLastX=t.clientX;camLastY=t.clientY;
       }
