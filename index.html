@@ -9308,7 +9308,7 @@ document.getElementById('pause-screen').addEventListener('touchstart',e=>{e.prev
 // Mobile pause button
 document.getElementById('btn-pause').addEventListener('touchstart',e=>{e.stopPropagation();e.preventDefault();togglePause()},{passive:false});
 
-let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.body.children].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
+let tipTO;function showTip(m){const e=document.getElementById('tip');e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO);tipTO=setTimeout(()=>e.style.opacity='0',4000)}
 
 // colBldg, isOnWater, isOnSnow moved to before buildings section
 
