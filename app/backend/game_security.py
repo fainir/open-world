@@ -35,19 +35,23 @@ def _share_text(value, limit):
     return text if len(text) <= limit else text[:limit - 3].rstrip() + '...'
 
 
-def shared_game_head(share_slug, title, description):
-    """Share-card tags for one explicitly shared game. Titles and descriptions come from users."""
+def shared_game_head(share_slug, title, description, picture=None):
+    """Share-card tags for one explicitly shared game. Titles and descriptions come from users.
+
+    picture: (path, words) of a 1200 x 630 JPEG for one of our ready-made worlds; every other game shows the city.
+    """
+    image, words = (PUBLIC_ORIGIN + picture[0], picture[1]) if picture else (SHARE_IMAGE, SHARE_IMAGE_ALT)
     title = _share_text(title, 90) or SHARED_TITLE_FALLBACK
     description = _share_text(description, 200) or SHARED_DESCRIPTION_FALLBACK
     values = [('property', 'og:type', 'website'), ('property', 'og:site_name', 'Open World'),
               ('property', 'og:title', title), ('property', 'og:description', description),
               ('property', 'og:url', PUBLIC_ORIGIN + '/shared/' + quote(str(share_slug), safe='')),
-              ('property', 'og:image', SHARE_IMAGE), ('property', 'og:image:type', 'image/png'),
+              ('property', 'og:image', image), ('property', 'og:image:type', 'image/jpeg' if picture else 'image/png'),
               ('property', 'og:image:width', '1200'), ('property', 'og:image:height', '630'),
-              ('property', 'og:image:alt', SHARE_IMAGE_ALT), ('name', 'description', description),
+              ('property', 'og:image:alt', words), ('name', 'description', description),
               ('name', 'twitter:card', 'summary_large_image'), ('name', 'twitter:title', title),
-              ('name', 'twitter:description', description), ('name', 'twitter:image', SHARE_IMAGE),
-              ('name', 'twitter:image:alt', SHARE_IMAGE_ALT)]
+              ('name', 'twitter:description', description), ('name', 'twitter:image', image),
+              ('name', 'twitter:image:alt', words)]
     return '<meta charset="utf-8">' + ''.join(
         '<meta %s="%s" content="%s">' % (kind, key, escape(value, quote=True)) for kind, key, value in values)
 
@@ -59,7 +63,7 @@ SHARED_PAGE_CSP = (
 )
 
 
-def shared_page_response(share_slug, title, description):
+def shared_page_response(share_slug, title, description, picture=None):
     """One shared game: the game keeps its opaque frame and the share bar stays outside it.
 
     Only the version's public title and description are used, always escaped, and no
@@ -67,7 +71,7 @@ def shared_page_response(share_slug, title, description):
     """
     slug = quote(str(share_slug), safe='')
     name = escape(_share_text(title, 90) or SHARED_TITLE_FALLBACK, quote=True)
-    page = ('<!doctype html><html lang="en"><head>' + shared_game_head(share_slug, title, description) +
+    page = ('<!doctype html><html lang="en"><head>' + shared_game_head(share_slug, title, description, picture) +
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<title>' + name + ' - OpenWorld</title>'
             '<link rel="canonical" href="' + PUBLIC_ORIGIN + '/shared/' + slug + '">'

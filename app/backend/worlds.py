@@ -76,6 +76,13 @@ def add_worlds(db, owner, versions_dir):
     return written
 
 
+def share_picture(share_slug):
+    """Path and words of the picture that a link to one of these worlds shows. None for everybody else's games."""
+    path = FOLDER / f'{share_slug}.txt'
+    if SLUG.fullmatch(share_slug) and path.is_file():
+        return f'/static/worlds/{share_slug}-card.jpg', read_world(path)['picture']
+
+
 def _card(world):
     slug, title = world['slug'], escape(world['title'])
     typed = ''.join(f'<li>{escape(line)}</li>' for line in world['typed'])

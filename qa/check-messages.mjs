@@ -45,7 +45,7 @@ ${html.slice(end)}`;
     });
     await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body }));
     await tab.goto('https://game.test/');
-    await tab.waitForFunction(() => Boolean(window.game));
+    await tab.waitForFunction(() => Boolean(window.game?.startGame));
     // Somebody reads the start screen first and presses start after two seconds. (On the home page the guide speaks instead.)
     const reads = page !== 'home' && ['computer', 'phone'].includes(name);
     await tab.evaluate(() => play(2));

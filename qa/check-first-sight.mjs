@@ -124,7 +124,7 @@ try {
   let body = page(html);
   await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body }));
   await tab.goto('https://game.test/');
-  await tab.waitForFunction(() => Boolean(window.game));
+  await tab.waitForFunction(() => Boolean(window.game?.startGame));
 
   // Before the start, while everything still stands where it was built: is the ground free that the text calls free?
   const ground = await tab.evaluate(([areas, surface, deepest]) => {
@@ -326,7 +326,7 @@ try {
 
   // A crowd that an edit makes while the game loads.
   await tab.reload();
-  await tab.waitForFunction(() => Boolean(window.game));
+  await tab.waitForFunction(() => Boolean(window.game?.startGame));
   const more = await tab.evaluate(([x, z]) => { const before = game.npcs.length; for (let i = 0; i < 60; i++) game.spawnNPC('festivalGoer', x + i % 9, z + 20, 0); return game.npcs.length - before; }, [places[0].x, places[0].z]);
   assert.equal(more, crowd, 'spawnNPC makes as many people as the text says');
 
@@ -343,7 +343,7 @@ try {
   assert.equal(own.length - html.length, 2 * "cv.type==='helicopter'?46:".length + `${longRide / 3}`.length - 2, 'the camera can be placed for one ride');
   body = page(own.replace(first, first + levels.toReversed().map(([, [a, b, c, d], high]) => `  if(x>${a}&&x<${b}&&z>${c}&&z<${d})return ${high};\n`).join('')));
   await tab.reload();
-  await tab.waitForFunction(() => Boolean(window.game));
+  await tab.waitForFunction(() => Boolean(window.game?.startGame));
   await tab.evaluate(() => { play(2); game.startGame(); play(60); });
   const long = await tab.evaluate(([{ x, z, yaw }, long, [top, left, big], counterTop]) => {
     const { P, cam, fwd, THREE } = game; game.stand(x, z, yaw); game.spawnV('helicopter', x, z, yaw + Math.PI / 2); play(2); const ride = game.nearestVehicle(); game.mountVehicle(ride);
