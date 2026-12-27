@@ -32,4 +32,8 @@ While it loads, a phone now shows how to steer, in the words of the play guide, 
 - `qa/check-private-startup.mjs`: private worlds still load with their owner's key only. A changed world was also opened the way the studio does it, inside its sandboxed frame.
 - `tests/test_quick_start.py` (9 cases) and `tests/test_base_startup.py`.
 
+## Live
+
+Since December 27, 2026, 07:39 UTC (`d220780`). The home page that https://open-world.gg sends is letter for letter what this code makes from the build on the server, with every step on. Opened in Chrome at 375 and 1280 px together with a shared world and the maker page: no script error, no failed request, the game plays. Not tested: Safari, Firefox, and real phones.
+
 First picture before and now: ![before](quick-start/first-picture-before.jpg) ![now](quick-start/first-picture-after.jpg)
