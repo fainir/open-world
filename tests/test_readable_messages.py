@@ -38,7 +38,7 @@ class ReadableMessagesTests(unittest.TestCase):
         own = OLDER.replace('#tip{position:fixed;bottom:80px;left:50%;', '#tip{position:fixed;top:20%;left:50%;', 1)
         html = readable_messages(own)
         self.assertIn('#tip{position:fixed;top:20%;left:50%;', html)
-        self.assertEqual([html.count(after) for _, after in PIECES], [1, 0, 1, 1, 1, 1])
+        self.assertEqual([html.count(after) for _, after in PIECES], [1, 0, 1, 1, 1, 1, 1])
 
     def test_a_message_names_the_button_as_it_is_labelled(self):
         self.assertIn('SHOOT</div>', GAME)

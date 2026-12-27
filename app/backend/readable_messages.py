@@ -4,6 +4,8 @@ The help with the keys, and the guide of the city on the home page, lie along th
 four rows high. What the game has to say ("Press E ...", "Click to shoot") was drawn behind them. On a
 phone a long message ran into the counters at the top, the points lay on the pause button, and two
 messages named buttons that are not there: the one that fires is called SHOOT, and there is no F.
+The first hint ("Walk to the dragon and press E to ride it") came 1.5 seconds after loading and only to
+those who had started by then. Now it waits for the start.
 index.html has these lines. The city on the live server and the worlds that visitors saved come from
 older files, so they get them while they are sent, each one only where the game still has the old line.
 """
@@ -22,6 +24,8 @@ PIECES = (
      '<script>addEventListener(\'DOMContentLoaded\',()=>{const help=[\'bottom-bar\',\'ow-play-guide\'].map(id=>document.getElementById(id)).filter(Boolean),watch=new ResizeObserver(()=>document.documentElement.style.setProperty(\'--key-help\',Math.max(0,...help.map(e=>e.offsetHeight&&e.offsetHeight+parseFloat(getComputedStyle(e).bottom)))+\'px\'));help.forEach(e=>watch.observe(e))})</script>\n<div id="wpn-menu">\n'),
     ('  showTip(`${v.type.toUpperCase()} — F to exit`);',
      "  showTip(`${v.type.toUpperCase()} - ${isMobile?'tap ENTER':'press E'} to get out`);"),
+    ('setTimeout(()=>{if(locked',
+     'void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked'),
 )
 FIRE = re.compile(r'\b([Tt]ap|[Hh]old|[Pp]ress) FIRE\b')
 
