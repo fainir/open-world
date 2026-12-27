@@ -89,6 +89,10 @@ class FirstSight(unittest.TestCase):
             self.assertIn(f"event.code==='Key{key}'", server)
         self.assertIn('<div id="mobile-center-btns">\n<div id="btn-veh-m" class="mc-btn">', GAME)
 
+    def test_the_direction_of_a_shot_is_as_long_as_the_text_says(self):
+        self.assertIn('`dir` is as long as the gun reaches there, so take `dir.clone().normalize()` for it', self.told(GAME))
+        self.assertLess(GAME.index('dir.multiplyScalar(w.range)'), GAME.index('for(const npc of npcs){\n            const toN='))
+
     def test_every_name_in_the_text_exists_in_the_game(self):
         text = self.told(GAME)
         names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.CITY_START + agent.OTHER_START + agent.WALKS + agent.FLIES + agent.OTHER_PLACE))
