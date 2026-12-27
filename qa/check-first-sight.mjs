@@ -23,8 +23,10 @@ const numbers = (text, pattern) => (text.match(pattern) ?? assert.fail(`agent.py
 const turn = words => ({ 'yaw=0': 0, 'yaw=Math.PI': Math.PI, 'yaw=Math.PI/2': Math.PI / 2, 'yaw=-Math.PI/2': -Math.PI / 2 }[words] ?? assert.fail(`no such direction: ${words}`));
 
 const [startX, startY, startZ, seconds, landZ] = numbers(told.CITY_START, /glides from x=(-?\d+), y=(\d+), z=(-?\d+) .*? after (\d+) seconds near z=(\d+)/);
+const [cityLeft, mountainsLeft] = told.CITY_START.match(/with the city on the (left|right) and the mountains on the (left|right)/).slice(1).map(word => word === 'left');
 const [otherHigh, otherSeconds, otherLands, otherNear, flyFrom, flyTo, flyLow, flyHigh] = numbers(told.FLIES, /in the air, (\d+) units up, .*? for (\d+) seconds and land about (\d+) units ahead: .*? near side (\d+) units .*? is (\d+) to (\d+) ahead and (\d+) to (\d+) above/);
 const [smallNear, smallFar] = numbers(told.FIRST_SIGHT, /Small things .*? are (\d+) to (\d+) units ahead/);
+const [around, radius] = numbers(told.FIRST_SIGHT, /goes around a point (\d+) units ahead in a circle with a radius of (\d+)/);
 const [skyNear, skyFar, skyLow, skyHigh] = numbers(told.FIRST_SIGHT, /What flies on its own .*? is (\d+) to (\d+) units ahead and (\d+) to (\d+) above the ground/);
 const [oneAhead, oneAside] = numbers(told.FIRST_SIGHT, /put one (\d+) units ahead and (\d+) to the side/);
 const vehicle = told.FIRST_SIGHT.match(/`spawnV\('(\w+)',x,z,ry\)`\. With `ry` = `yaw` \+ `Math\.PI\/2`/)[1];
@@ -148,19 +150,22 @@ try {
   assert.ok(views.slice(2).every(v => v.giant.inside), 'something tall in the city is in view from the third second to the landing');
   const lost = views.slice(1).filter(v => v.friends.length); // in the first second the camera still flies here from the title picture
   assert.deepEqual(lost.map(v => [v.second, v.friends]), [], 'a companion of any size is in view from the second second on, on the side the text names');
-  assert.ok(views.slice(1, 4).every(v => v.city && !v.mountains), 'the city is on the left and the mountains are on the right');
+  assert.ok(views.slice(1, 4).every(v => v.city === cityLeft && v.mountains === mountainsLeft), 'the city and the mountains are on the sides that the text names');
   assert.ok(views.every(v => !v.person.inside || v.person.pixels < 15) && views.slice(0, 6).every(v => !v.person.inside || v.person.pixels < 10), 'a person is too small to notice from up there');
 
   for (const { name, x, z, yaw, free } of places) {
-    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, sky, one]) => {
+    const r = await tab.evaluate(([x, z, yaw, free, small, houseNear, sky, one, around, radius]) => {
       const { P, getH, fwd, rgt } = game; game.stand(x, z, yaw);
       const ahead = (far, aside = 0) => { const at = new game.THREE.Vector3(x, 0, z).addScaledVector(fwd(), far).addScaledVector(rgt(), aside); return [at.x, getH(at.x, at.z), at.z]; };
       const inside = ([x, , z]) => x >= free[0] && x <= free[1] && z >= free[2] && z <= free[3];
-      const gap = Math.hypot(...[0, 1].map(i => Math.max(free[2 * i] - [x, z][i], [x, z][i] - free[2 * i + 1], 0))), house = Math.max(houseNear, gap), out = { small: [], house: 0, castle: 0, sky: 0, friends: 0 };
+      const gap = Math.hypot(...[0, 1].map(i => Math.max(free[2 * i] - [x, z][i], [x, z][i] - free[2 * i + 1], 0))), house = Math.max(houseNear, gap), out = { small: [], house: 0, castle: 0, sky: 0, friends: 0, circle: 0, beside: 0 };
+      const edge = ([a, b, c]) => Math.abs(new game.THREE.Vector3(a, b + 1, c).project(game.cam).x);
       for (let s = 1; s <= 14; s++) {
         play(60); if (s < 3) continue; // the camera flies here from the title picture
         out.small.push(...small.flatMap(far => [-.5, .5].map(part => { const [a, b, c] = ahead(far, far * part), v = seen(a, b, c, 1.7); return v.inside ? v.pixels : 0; })));
         out.house += seen(...ahead(house), 15, 15).inside; out.castle += seen(...ahead(70), 35, 70).inside; out.friends += !friends([2, 14]).length;
+        out.beside += edge(ahead(small[0], small[0] / 2 - .3)) > edge(ahead(0, .45)); // half a player wide; nearer than that, the player covers it
+        out.circle += [0, 1, 2, 3, 4, 5, 6, 7].every(i => { const [a, b, c] = ahead(around + radius * Math.cos(i * Math.PI / 4), radius * Math.sin(i * Math.PI / 4)); return seen(a, b, c, 1.7, 4).inside; });
         out.sky += sky.every(([far, up]) => { const [a, b, c] = ahead(far); return seen(a, b + up - 15, c, 30, 60).inside; });
       }
       Object.assign(out, { small: Math.min(...out.small), gap, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), ground: getH(x, z), drawn: drawn() });
@@ -170,12 +175,13 @@ try {
       if (thing) { game.mountVehicle(thing); play(30); out.turned = Math.abs(game.yaw - yaw); game.keys.KeyW = true; play(120); game.keys.KeyW = false; out.drove = (P.x - a) * fwd().x + (P.z - c) * fwd().z; game.dismountVehicle(); }
       game.stand(x, z, yaw); play(30); game.keys.KeyW = true; play(300); game.keys.KeyW = false; out.walked = Math.hypot(P.x - x, P.z - z); play(60);
       return out;
-    }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, [[skyNear, skyLow], [skyNear, skyHigh], [skyFar, skyLow], [skyFar, skyHigh]], { type: name === 'the sea' ? 'boat' : vehicle, at: [oneAhead, oneAside] }]);
-    console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, whales ${r.sky}, companions ${r.friends}; ${r.one} beside the player drives ${r.drove?.toFixed(0)} in 2 s; walks ${r.walked.toFixed(0)} in 5 s; ${r.drawn} things to draw`);
+    }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, [[skyNear, skyLow], [skyNear, skyHigh], [skyFar, skyLow], [skyFar, skyHigh]], { type: name === 'the sea' ? 'boat' : vehicle, at: [oneAhead, oneAside] }, around, radius]);
+    console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, whales ${r.sky}, companions ${r.friends}, a small circle ${r.circle}, the nearest person not covered ${r.beside}; ${r.one} beside the player drives ${r.drove?.toFixed(0)} in 2 s; walks ${r.walked.toFixed(0)} in 5 s; ${r.drawn} things to draw`);
     assert.ok(!r.blocked && r.moved < 3 && r.high < 3, `${name}: the player stands on free ground (moved ${r.moved.toFixed(1)}, ${r.high.toFixed(1)} above the ground)`);
     assert.ok(name === 'the sea' ? Math.abs(r.ground - surface) < 1 : r.ground > surface && r.walked > 25, `${name}: the player stands at the edge of the water there, and on firm, dry ground everywhere else`);
     assert.ok(r.small > 15, `${name}: people and animals are in view on both sides, as far to the side as the text allows`);
-    assert.deepEqual([r.house, r.castle, r.sky, r.friends], [12, 12, 12, 12], `${name}: a house, a castle, whales and companions are in view`);
+    assert.deepEqual([r.house, r.castle, r.sky, r.friends, r.circle], [12, 12, 12, 12, 12], `${name}: a house, a castle, whales, companions and something small that goes in a circle are in view`);
+    assert.equal(r.beside, 12, `${name}: the player does not cover something small at the nearest distance`);
     assert.ok(r.one[1] && r.turned < .1 && r.drove > 5, `${name}: a vehicle where the text puts it is in view, E works at once, and it drives straight ahead`);
     assert.ok(r.onFree && r.gap < 40, `${name}: the free ground begins near the player and where a house may stand`);
     assert.ok(r.drawn < 1.3 * usual, `${name}: the picture is about as light as the usual start`);
