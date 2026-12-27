@@ -138,7 +138,7 @@ try {
       const { P, getH, fwd, rgt } = game; game.stand(x, z, yaw);
       const ahead = (far, aside = 0) => { const at = new game.THREE.Vector3(x, 0, z).addScaledVector(fwd(), far).addScaledVector(rgt(), aside); return [at.x, getH(at.x, at.z), at.z]; };
       const inside = ([x, , z]) => x >= free[0] && x <= free[1] && z >= free[2] && z <= free[3];
-      const house = Math.max(houseNear, Math.hypot(...[0, 1].map(i => Math.max(free[2 * i] - [x, z][i], [x, z][i] - free[2 * i + 1], 0)))), out = { small: [], house: 0, castle: 0, friends: 0 };
+      const gap = Math.hypot(...[0, 1].map(i => Math.max(free[2 * i] - [x, z][i], [x, z][i] - free[2 * i + 1], 0))), house = Math.max(houseNear, gap), out = { small: [], house: 0, castle: 0, friends: 0 };
       for (let s = 1; s <= 14; s++) {
         play(60); if (s < 3) continue; // the camera flies here from the title picture
         out.small.push(...small.flatMap(far => [-.45, .45].map(part => { const [a, b, c] = ahead(far, far * part), v = seen(a, b, c, 1.7); return v.inside ? v.pixels : 0; })));
@@ -147,14 +147,14 @@ try {
       // A field of 40 by 80 on a level base: how much of the picture lies between its first and its last line?
       const field = []; for (let far = flat; far <= flat + 80; far += 4) for (const aside of [-20, 0, 20]) field.push(ahead(far, aside)[1]);
       const line = far => { const [a, , c] = ahead(far); return new game.THREE.Vector3(a, Math.max(...field), c).project(game.cam).y; };
-      return { ...out, field: Math.round((line(flat + 80) - line(flat)) * 360), small: Math.min(...out.small), house: out.house, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), wet: getH(x, z) < -.8, drawn: drawn() };
+      return { ...out, field: Math.round((line(flat + 80) - line(flat)) * 360), small: Math.min(...out.small), house: out.house, gap, onFree: inside(ahead(house)), moved: Math.hypot(P.x - x, P.z - z), high: P.y - getH(P.x, P.z), blocked: !!game.colBldg(x, z, 1), wet: getH(x, z) < -.8, drawn: drawn() };
     }, [x, z, yaw, free, [smallNear, 15, smallFar], houseNear, flat]);
     console.log(`on foot at ${name}: a person ${smallNear} to ${smallFar} ahead is at least ${r.small} px tall, a house in view ${r.house} of 12 s, a castle ${r.castle}, companions ${r.friends}, a field is ${r.field} px deep; ${r.drawn} things to draw`);
     assert.ok(!r.blocked && !r.wet && r.moved < 3 && r.high < 3, `${name}: the player stands on free, dry ground`);
     assert.ok(r.small > 15, `${name}: people and animals are in view on both sides`);
     assert.deepEqual([r.house, r.castle, r.friends], [12, 12, 12], `${name}: a house, a castle and companions are in view`);
     assert.ok(r.field > 50, `${name}: a field is seen from its edge`);
-    assert.ok(r.onFree, `${name}: the free ground begins where a house may stand`);
+    assert.ok(r.onFree && r.gap < 40, `${name}: the free ground begins near the player and where a house may stand`);
     assert.ok(r.drawn < 1.3 * usual, `${name}: the picture is about as light as the usual start`);
   }
 
