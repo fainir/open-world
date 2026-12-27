@@ -46,11 +46,11 @@ python3 release/crazygames/build.py         # openworld-crazygames.zip      (no 
 
 Each zip contains three files:
 - `index.html`: the base game.
-- `vendor/three/three.module.js` and `vendor/three/addons/utils/BufferGeometryUtils.js`: the same Three.js r160 files the live game loads. They are pinned by SHA-256.
+- `vendor/three/three.module.min.js` and `vendor/three/addons/utils/BufferGeometryUtils.js`: the same Three.js r160 files the live game loads. They are pinned by SHA-256.
 
 The zip has no AI editor, no external link and no call to open-world.gg. The build stops if any of these is still in the game: `open-world.gg`, `/api/`, `fetch(`, the CDN hosts, `window.open`, `location.href=`. The build makes these changes to the base game, and stops with a clear message if the game changed and a step no longer matches:
 
-1. Three.js loads from the zip by relative path. Their docs say never to use absolute paths. [1]
+1. Three.js loads from the zip by relative path. Their docs say never to use absolute paths. [1] The game starts by the same quicker steps as on open-world.gg (`app/backend/quick_start.py`): the small library file first, no picture that nobody sees, large things before small ones.
 2. The cache-busting reload, which only made sense on our own site, is removed.
 3. The Game Store portal (ring, marker, F action, `/api/store/random-slug`) is removed.
 4. The install-the-app banner and the web app manifest are removed.
@@ -61,10 +61,11 @@ The zip has no AI editor, no external link and no call to open-world.gg. The bui
 
 With `--sdk` (the portal flag), the build adds the SDK v3 script from `sdk.crazygames.com` and a small bridge. The bridge calls `init`, then `loadingStart`. It calls `loadingStop` when the start screen is ready. It calls `gameplayStart` when play starts or resumes, and `gameplayStop` on the pause screen. Every call is guarded, so the game still runs if the SDK is missing or reports a non-CrazyGames site. [5]
 
-Checked on 2026-11-03 by unzipping each zip into an empty folder, serving it on 127.0.0.1 and playing it at 375 px (touch) and 1440 px with `qa/check-crazygames-zip.mjs` (log: `qa/crazygames/zip.log`, screenshots: `qa/crazygames/`):
+Checked on 2026-12-27 by unzipping each zip into an empty folder, serving it on 127.0.0.1 and playing it at 375 px (touch) and 1440 px with `qa/check-crazygames-zip.mjs` (log: `qa/crazygames/zip.log`, screenshots: `qa/crazygames/`):
 - **Plain zip:** zero requests outside its folder. Start, HUD, vehicle menu and movement work. There is no portal marker, no fullscreen grab, no manifest, and zero page or console errors.
 - **SDK zip with a recording stand-in for the SDK:** the calls arrive in order: `init`, `loadingStart`, `loadingStop`, `gameplayStart`, `gameplayStop` (pause), `gameplayStart` (resume).
 - **SDK zip with the real SDK:** the environment is `local`. The only outside host is `sdk.crazygames.com`, and there are zero errors.
+- **The start:** at phone speed (processor slowed four times) the first picture came after 2.7 seconds; the same game without the quicker steps took 5.0 (median of seven visits each).
 
 ## Listing copy
 

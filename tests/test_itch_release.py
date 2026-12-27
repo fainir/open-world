@@ -20,7 +20,7 @@ class ItchZip(unittest.TestCase):
 
     def test_the_zip_holds_the_menu_every_game_its_picture_and_the_licenses(self):
         self.assertGreater(len(SLUGS),10)
-        self.assertEqual(sorted(self.files),sorted(['OPENWORLD-LICENSE.txt','THREE-LICENSE.txt','index.html','vendor/three/addons/utils/BufferGeometryUtils.js','vendor/three/three.module.js',
+        self.assertEqual(sorted(self.files),sorted(['OPENWORLD-LICENSE.txt','THREE-LICENSE.txt','index.html','vendor/three/addons/utils/BufferGeometryUtils.js','vendor/three/three.module.min.js',
                                                     *(slug+ending for slug in SLUGS for ending in ('.html','.webp'))]))
         for path,(_,digest) in VENDOR.items():self.assertEqual(hashlib.sha256(self.files[path]).hexdigest(),digest,path)
         self.assertLess(self.size,8_000_000)
