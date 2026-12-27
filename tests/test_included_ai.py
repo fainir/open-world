@@ -377,14 +377,14 @@ class GatewayTransport(unittest.TestCase):
         return seen['sent']
 
     def test_the_longest_wish_the_page_allows_leaves_most_of_the_room_to_the_game(self):
-        for rule, least in (('- A rule of my game: \u201cbig\u201d waves.\n', 100_000), ('\u05d7\u05d5\u05e7 \u05d1\u05de\u05e9\u05d7\u05e7 ', 60_000)):
+        for rule, least in (('- A rule of my game: \u201cbig\u201d waves.\n', 100_000), ('\u05d7\u05d5\u05e7 \u05d1\u05de\u05e9\u05d7\u05e7 ', 99_000)):
             with self.subTest(rule=rule):
                 wish = (rule * 4000)[:40000]
                 text = self.sent(wish)[-1]['content']
                 self.assertEqual(text.count(wish), 1)
                 shown = text[text.index('<current_game_code>'):text.index('</current_game_code>')]
                 self.assertGreater(len(shown), least)
-                self.assertLess(len(text) + len(wish.encode()) - len(wish), 165_000)
+                self.assertLess(len(text) + len(wish.encode()) - len(wish), 183_000)  # 100,000 tokens, where the price goes up
 
     def test_the_oldest_messages_go_first_when_they_would_crowd_out_the_game(self):
         talk = [{'role': role, 'content': f'{number} {role} ' + 'x' * 18000} for number, role in enumerate(('user', 'assistant', 'user', 'assistant'))]
