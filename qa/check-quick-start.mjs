@@ -1,5 +1,6 @@
 // Is the quicker start the same game? The same random numbers and the same clock in both, step by step.
-// node qa/check-quick-start.mjs <Playwright entry> [evidence folder]. Needs no server and sends nothing but Three.js requests.
+// node qa/check-quick-start.mjs <Playwright entry> [evidence folder] [game file]. Needs no server and sends nothing but Three.js requests.
+// The city on the live server is an older build than index.html, so check a copy of that file too before a release.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -7,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [entry, evidence = 'qa/quick-start'] = process.argv.slice(2);
+const [entry, evidence = 'qa/quick-start', game = 'index.html'] = process.argv.slice(2);
 const { chromium } = await import(pathToFileURL(entry).href);
 const folder = await mkdtemp(join(tmpdir(), 'ow-quick-'));
 await mkdir(evidence, { recursive: true });
@@ -18,12 +19,12 @@ from pathlib import Path
 from app.backend import base_game_startup, game_security
 def pages(name):
     for page, options in (('city', dict(base_demo=True, autoplay=True, guide=True)), ('world', {})):
-        Path(sys.argv[1], page + '-' + name + '.html').write_bytes(game_security.game_response('index.html', **options).body)
+        Path(sys.argv[1], page + '-' + name + '.html').write_bytes(game_security.game_response(sys.argv[2], **options).body)
 pages('after')
 base_game_startup.LARGE_FIRST = ''
 game_security.with_quick_start = lambda html: html
 pages('before')
-`, folder]);
+`, folder, game]);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 function sameNumbersAndClock() {

@@ -24,6 +24,7 @@ While it loads, a phone now shows how to steer, in the words of the play guide, 
 ## Checks
 
 - `qa/check-quick-start.mjs` plays the old and the new start with the same random numbers and the same clock. After 30 steps and after 200 steps every one of about 9,000 things has the same shape, place and look, the camera and the player are in the same place, and the picture is the same to the last pixel, for the city and for a changed world. Three deliberate mistakes in the code were each noticed.
+- The city on the live server is an older build than `index.html` (725,574 bytes, SHA-256 `868f570b9b82`). The same check was run on a copy of exactly that file, with the same result: 4.8 seconds before, 2.4 now.
 - It also measures the first picture on a phone screen with a processor six times slower than an Apple M1: 4.8 seconds before, 2.4 now. With a slow line as well (4 Mbit/s, 150 ms) it was 5.5 before and 2.8 now; on a computer 1.3 before and 0.8 now (middle one of five).
 - `qa/check-game-startup.mjs` at 375 and 1440: loading, touch buttons, menus, pause, turning the phone, full screen, the diving contest, the arcade and the shooting gallery. A lost request for Three.js is now repeated by itself; with the source down the Retry button still appears and works.
 - `qa/check-private-startup.mjs`: private worlds still load with their owner's key only. A changed world was also opened the way the studio does it, inside its sandboxed frame.
