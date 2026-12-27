@@ -84,7 +84,7 @@ def _card(world):
             f'<h2>{title}</h2><p>{escape(world["about"])}</p>'
             f'<p class="go"><a class="button" href="/shared/{slug}">Play<span class="for-readers"> {title}</span></a>'
             f'<a href="/remix/{slug}">Change it<span class="for-readers">: {title}</span></a></p>'
-            f'<p class="typed-by">Typed to make it:</p><ol class="typed">{typed}</ol></article>')
+            f'<p class="typed-by">We typed this to make it:</p><ol class="typed">{typed}</ol></article>')
 
 
 @lru_cache(maxsize=1)

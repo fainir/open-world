@@ -26,7 +26,8 @@ main{max-width:1080px}
 .button{display:inline-flex;align-items:center;justify-content:center}
 p a,li a{display:inline;min-height:0;min-width:0}
 nav{gap:0 24px}
-@media(max-width:700px){.phone{display:inline}.lede{margin-bottom:0}.worlds{margin-top:16px}nav a+a{display:none}}
+.foot{display:none}
+@media(max-width:700px){.phone{display:inline}.lede{margin-bottom:0}.worlds{margin-top:16px}nav{display:none}nav.foot{display:flex}h1{margin-top:4px}}
 .worlds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:0 24px;margin:24px 0 16px}
 .world{margin:0 0 24px;padding:0 0 20px;overflow:hidden;display:flex;flex-direction:column}
 @supports(grid-template-rows:subgrid){.world{display:grid;grid-row:span 6;grid-template:subgrid/minmax(0,1fr)}}
@@ -67,6 +68,7 @@ nav{gap:0 24px}
 </ul>
 
 <div class="fine text">
-<p>Looking for games by other people? We tested <a href="/open-world-browser-games">11 open world games that run in the browser</a>. OpenWorld is open source: <a href="https://github.com/fainir/open-world">read its code on GitHub</a>. More about it: <a href="/privacy">privacy</a>, <a href="/contact">contact</a>, <a href="/terms">terms and costs</a>.</p>
+<p>Looking for games by other people? We tested <a href="/open-world-browser-games">11 open world games that run in the browser</a>. OpenWorld is open source: <a href="https://github.com/fainir/open-world">read its code on GitHub</a>.</p>
 </div>
+<nav class="foot" aria-label="Website, at the foot of the page"><a href="/">Play OpenWorld</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/terms">Terms &amp; costs</a></nav>
 </main></body></html>
