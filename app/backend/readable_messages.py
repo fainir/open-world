@@ -28,7 +28,7 @@ PIECES = (
     ('setTimeout(()=>{if(locked',
      'void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked'),
     ("e.textContent=m;e.style.opacity='1';clearTimeout(tipTO)",
-     "e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.body.children].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO)"),
+     "e.textContent=m;if(isMobile)e.style.top=Math.max(72,...[...document.querySelectorAll('body>*,#hud>*')].map(o=>o!==e&&o.offsetHeight<90&&o.offsetTop<90&&o.offsetLeft<innerWidth/2+9&&o.offsetLeft+o.offsetWidth>innerWidth/2?o.offsetTop+o.offsetHeight+6:0))+'px';e.style.opacity='1';clearTimeout(tipTO)"),
 )
 FIRE = re.compile(r'\b([Tt]ap|[Hh]old|[Pp]ress) FIRE\b')
 

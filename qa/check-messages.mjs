@@ -65,7 +65,7 @@ ${html.slice(end)}`;
     const seen = await tab.evaluate(says => {
       // Where the instructions for the model put a counter: at the top in the middle. Worlds with two things to count put the second one below it.
       const counter = document.createElement('div'); counter.textContent = 'RINGS 12/12'; counter.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);font:bold 24px monospace;color:#fff'; document.body.append(counter);
-      const bar = document.createElement('div'); bar.innerHTML = 'PIRATE SHIP<div style="height:12px;background:#f35"></div>'; bar.style.cssText = 'position:fixed;top:46px;left:50%;transform:translateX(-50%);width:40%;max-width:340px;text-align:center;font:bold 14px/1.3 monospace;color:#fff'; document.body.append(bar);
+      const bar = document.createElement('div'); bar.innerHTML = 'PIRATE SHIP<div style="height:12px;background:#f35"></div>'; bar.style.cssText = 'position:fixed;top:46px;left:50%;transform:translateX(-50%);width:40%;max-width:340px;text-align:center;font:bold 14px/1.3 monospace;color:#fff'; document.getElementById('hud').append(bar); // some worlds hang theirs into the game's own display, others into the page
       game.showTip(says.tip);
       const boxes = {}, add = (id, element) => { const r = element?.getBoundingClientRect(); if (r?.width && r.height && getComputedStyle(element).visibility !== 'hidden') boxes[id] = [r.left, r.top, r.right, r.bottom].map(Math.round); };
       for (const [id, words] of Object.entries(says)) { const e = document.getElementById(id); e.textContent = words; e.style.transition = 'none'; e.style.opacity = '1'; add(id, e); }
