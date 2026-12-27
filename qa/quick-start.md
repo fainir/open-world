@@ -10,8 +10,8 @@ On a phone the game took long to appear, and until then the screen listed keyboa
 
 | Step | Before | Now |
 |---|---|---|
-| Three.js | asked for after the whole game had arrived; 201 KB | asked for with the first lines; the small file of the same package, 135 KB. A game that asks for class names gets the full file, because the small one has shortened them |
-| Building the shapes | every copy of a shape first built a new default shape and threw it away | a plain copy |
+| Three.js | asked for after the whole game had arrived; 201 KB | asked for with the first lines; the small file of the same package, 135 KB. Its classes have lost their names, so one line gives them back before the game runs. A game that loads the library in a second place keeps the full file |
+| Building the shapes | every copy of a shape first built a new default shape and threw it away | a plain copy that keeps its kind and its size |
 | First round of the loop (city only) | drew the whole city while the game was still being set up; nobody saw it | does everything else, but does not draw |
 | First picture (city only) | prepared everything in view at once | shows the 600 things that look largest and all big ones; the rest follows within the next 28 pictures |
 
@@ -23,7 +23,7 @@ While it loads, a phone now shows how to steer, in the words of the play guide, 
 
 ## Checks
 
-- `qa/check-quick-start.mjs` plays the old and the new start with the same random numbers and the same clock. After 30 steps and after 200 steps every one of about 9,000 things has the same shape, place and look, the camera and the player are in the same place, and the picture is the same to the last pixel, for the city, for a changed world and for one that takes a mirror picture and a map just once, wraps the drawing and paints by class name ([picture](quick-start/a-world-somebody-made.jpg)). Five deliberate mistakes in the code were each noticed.
+- `qa/check-quick-start.mjs` plays the old and the new start with the same random numbers and the same clock. After 30 steps and after 200 steps every one of about 9,000 things has the same shape, place and look, the camera and the player are in the same place, and the picture is the same to the last pixel, for the city, for a changed world and for one that takes a mirror picture and a map just once, wraps the drawing, paints by class name and asks a copied shape for its size ([picture](quick-start/a-world-somebody-made.jpg)). Five deliberate mistakes in the code were each noticed.
 - The city on the live server is an older build than `index.html` (725,574 bytes, SHA-256 `868f570b9b82`). The same check was run on a copy of exactly that file, with the same result: 4.8 seconds before, 2.4 now.
 - It also measures the first picture on a phone screen with a processor six times slower than an Apple M1: 4.8 seconds before, 2.4 now. With a slow line as well (4 Mbit/s, 150 ms) it was 5.5 before and 2.8 now; on a computer 1.3 before and 0.8 now (middle one of five). A world that somebody changed: 5.2 before, 3.5 now.
 - `qa/check-game-startup.mjs` at 375 and 1440: loading, touch buttons, menus, pause, turning the phone, full screen, the diving contest, the arcade and the shooting gallery. A lost request for Three.js is now repeated by itself; with the source down the Retry button still appears and works.

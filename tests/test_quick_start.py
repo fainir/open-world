@@ -5,8 +5,8 @@ import re
 import unittest
 
 from app.backend.game_security import game_response
-from app.backend.quick_start import (CLONE, COPY, FIRST_ROUND, FULL, IMPORTS, LARGE_FIRST, SHAPES, SMALL, THREE,
-                                     UNDRAWN_ROUND, with_quick_start)
+from app.backend.quick_start import (CLONE, COPY, FIRST_ROUND, FULL, IMPORTS, LARGE_FIRST, LIBRARY, SHAPES, SMALL, THREE,
+                                     UNDRAWN_ROUND, WITH_NAMES, with_quick_start)
 
 GAME = Path('index.html').read_text(encoding='utf-8')
 EARLY = re.compile(r'<link rel="modulepreload" crossorigin href="([^"]+)">')
@@ -28,7 +28,7 @@ class QuickStartTests(unittest.TestCase):
         early = ''.join(f'<link rel="modulepreload" crossorigin href="{href}">\n' for href in (SMALL, THREE + SHAPES))
         for city in (True, False):
             back = with_quick_start(GAME, city=city).replace(IMPORTS.replace(FULL, SMALL) + early, '', 1)
-            back = back.replace(COPY, CLONE, 1).replace(UNDRAWN_ROUND, FIRST_ROUND, 1)
+            back = back.replace(COPY, CLONE, 1).replace(UNDRAWN_ROUND, FIRST_ROUND, 1).replace(WITH_NAMES, LIBRARY, 1)
             self.assertEqual(back, GAME.replace(IMPORTS, '', 1))
 
     def test_every_game_the_site_sends_starts_quicker_and_the_file_stays_as_it_is(self):
@@ -69,16 +69,19 @@ class QuickStartTests(unittest.TestCase):
     def test_a_game_that_names_the_full_file_itself_never_gets_a_second_copy(self):
         html = with_quick_start(GAME.replace('</body>', f'<script>const same="{FULL}"</script></body>'))
         self.assertNotIn(SMALL, html)
+        self.assertNotIn(WITH_NAMES, html)
         self.assertEqual(EARLY.findall(html)[0], FULL)
 
-    def test_a_game_that_asks_for_class_names_gets_the_file_that_has_them(self):
-        for line in ("if(o.constructor.name==='Mesh')paint(o);", "const {constructor:{name}}=o;", "o['constructor'].name", 'same(THREE.Mesh.name)'):
-            html = with_quick_start(GAME.replace('</body>', f'<script>{line}</script></body>'))
-            self.assertNotIn(SMALL, html, line)
+    def test_the_classes_of_the_small_file_get_their_names_back_before_the_game_runs(self):
+        html = with_quick_start(GAME)
+        self.assertEqual(html.count(WITH_NAMES), 1)
+        self.assertTrue(html[html.index('<script type="module">\n'):].startswith('<script type="module">\n' + WITH_NAMES))
+        # A second place that loads the library could come first and ask for a name: it gets the full file.
+        for second in ("import {Mesh} from 'three';", 'import * as T from "three";', "import('three')"):
+            html = with_quick_start(GAME.replace('</body>', f'<script type="module">{second}</script></body>'))
+            self.assertNotIn(SMALL, html, second)
+            self.assertNotIn(WITH_NAMES, html)
             self.assertEqual(EARLY.findall(html)[0], FULL)
-        # Its own classes are no reason: the city has some as well.
-        self.assertIn('constructor(', GAME)
-        self.assertIn(SMALL, with_quick_start(GAME))
 
     def test_a_map_behind_the_game_is_left_where_it_is(self):
         late = GAME.replace(IMPORTS, '', 1).replace('</body>', IMPORTS + '</body>', 1)

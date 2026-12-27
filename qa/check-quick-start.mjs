@@ -12,7 +12,7 @@ const [entry, evidence = 'qa/quick-start', game = 'index.html'] = process.argv.s
 const { chromium } = await import(pathToFileURL(entry).href);
 const folder = await mkdtemp(join(tmpdir(), 'ow-quick-'));
 await mkdir(evidence, { recursive: true });
-// A world somebody made: it does several things just once, in the first round of its loop, and paints by class name.
+// A world somebody made: it does several things just once, in the first round of its loop, paints by class name and asks a copied shape for its size.
 const own = [['let introTime=0;\n', `
 const mirror=new THREE.WebGLCubeRenderTarget(64),mirrorEye=new THREE.CubeCamera(1,2000,mirror);scene.add(mirrorEye);
 const ball=new THREE.Mesh(new THREE.SphereGeometry(20,24,16),new THREE.MeshBasicMaterial({envMap:mirror.texture,fog:false}));
@@ -21,6 +21,7 @@ const map=new THREE.WebGLRenderTarget(128,128),mapEye=new THREE.OrthographicCame
 const sign=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshBasicMaterial({map:map.texture,fog:false,side:THREE.DoubleSide}));
 sign.position.set(-840,95,70);scene.add(sign);
 let gold=0;scene.traverse(o=>{if(o.constructor.name==='Mesh'&&o.material.color&&gold++%3===0)o.material=new THREE.MeshLambertMaterial({color:0xffc820})});
+const copy=geoAt(new THREE.BoxGeometry(6,60,6),0,0,0),post=new THREE.Mesh(new THREE[copy.type](12,copy.parameters.height,12),new THREE.MeshBasicMaterial({color:0xff2060}));post.position.set(-810,60,90);scene.add(post);
 let once=false,introTime=0;
 `], ['  R.render(scene,cam)}\nanimate();\n', `  if(!once){once=true;ball.visible=sign.visible=false;mirrorEye.update(R,scene);R.setRenderTarget(map);R.render(scene,mapEye);R.setRenderTarget(null);
     ball.visible=sign.visible=true;const plain=R.render.bind(R);R.render=(...all)=>{R.toneMappingExposure=.6;plain(...all)}}
