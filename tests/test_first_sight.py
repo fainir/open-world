@@ -1,0 +1,55 @@
+"""The model is told where the player starts and how big things are, so that a wish stands where people look."""
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from app.backend import agent
+from app.backend.included_ai import IncludedError
+
+GAME = (Path(__file__).parents[1] / 'index.html').read_text(encoding='utf-8')
+MOVED = GAME.replace(agent.START, '  P.set(CH-190,getH(CH-190,-120)+100,-120);\n  yaw=-Math.PI/2; pitch=-0.1;\n')
+
+
+class FirstSight(unittest.TestCase):
+    def told(self, game, own_key=False):
+        """The system text that one change of this game sends. No network, nothing is saved."""
+        sent = []
+        def model(system, messages, **_):
+            sent.append(system)
+            raise IncludedError('stop', 'stop')
+        with tempfile.TemporaryDirectory() as folder, patch.object(agent.anthropic, 'Anthropic') as client:
+            client.return_value.messages.create.side_effect = model
+            file = Path(folder, 'game.html')
+            file.write_text(game, encoding='utf-8')
+            with self.assertRaises(IncludedError):
+                agent.run_agent('test-key' if own_key else '', 'add a castle', SimpleNamespace(messages=[]), None, str(file), included_provider=None if own_key else model)
+        return sent[0]
+
+    def test_the_city_gets_its_measured_places_and_a_moved_start_the_general_rule(self):
+        self.assertEqual(GAME.count(agent.START), 1)
+        self.assertNotEqual(MOVED, GAME)
+        for own_key in (False, True):
+            with self.subTest(own_key=own_key):
+                city, moved = self.told(GAME, own_key), self.told(MOVED, own_key)
+                self.assertIn(agent.CITY_START, city)
+                self.assertNotIn(agent.OTHER_START, city)
+                self.assertIn(agent.OTHER_START, moved)
+                self.assertNotIn(agent.CITY_START, moved)
+                for text in (city, moved):
+                    self.assertEqual(text.count('## WHAT THE PLAYER SEES FIRST'), 1)
+                    self.assertNotRegex(text, r'\{(first_sight|start)\}')
+
+    def test_a_changed_world_is_not_told_that_it_is_the_whole_game(self):
+        self.assertIn('You receive the parts of the game HTML that matter here', self.told(GAME))
+        self.assertIn('You receive the FULL game HTML', self.told(GAME, own_key=True))
+
+    def test_every_name_in_the_text_exists_in_the_game(self):
+        text = self.told(GAME)
+        names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.OTHER_START))
+        self.assertGreater(len(names), 14)
+        for name in names - {'Math'}:
+            with self.subTest(name=name):
+                self.assertRegex(GAME, rf'(?:\b(?:const|let|var|function)\s+|[,;]\s*){name}\s*[=(,;]')
