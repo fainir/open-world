@@ -28,11 +28,27 @@ typed: let a T-rex chase me and count how long I survive
   V.set(0,0,0);
 >>>SEARCH
 <<<SEARCH
+              }}}
+          // ─── Hitscan damage to sharks (alive + dead) ───
+===
+              }}}
+          // ─── Hitscan damage to the T-rex (its own hit test, size of the body) ───
+          if(!trexC.dead){
+            const tc=new THREE.Vector3(trexC.x,getH(trexC.x,trexC.z)+4,trexC.z);
+            const pt=tc.clone().sub(gunPos).dot(dir)/dir.length();
+            if(pt>0&&pt<w.range&&gunPos.clone().add(dir.clone().normalize().multiplyScalar(pt)).distanceTo(tc)<4.5){
+              trexC.hp-=w.dmg;spawnBlood(tc,6);
+              if(trexC.hp<=0)trexKill();
+            }
+          }
+          // ─── Hitscan damage to sharks (alive + dead) ───
+>>>SEARCH
+<<<SEARCH
   updateNPCs(dt);
 ===
   updateNPCs(dt);
   updateDinos(dt);
-  updateRex(dt);
+  trexUpdate(dt);
 >>>SEARCH
 <<<SEARCH
 // ══════════════ LOOP ══════════════
@@ -90,71 +106,97 @@ function updateDinos(dt){
   }
 }
 
-// ══════════════ T-REX CHASE (meadow) ══════════════
-const REX_START=[-470,922],REX_VIEW=[-460,882];
-const rexSkinM=new THREE.MeshStandardMaterial({color:0x5a6b3a,roughness:.8});
-const rexBellyM=new THREE.MeshStandardMaterial({color:0xb8a878,roughness:.8});
-const rexToothM=new THREE.MeshStandardMaterial({color:0xf4f0e0,roughness:.5});
-const rexEyeM=new THREE.MeshStandardMaterial({color:0xff3322,emissive:0xff2200,emissiveIntensity:1.5});
-const rexG=new THREE.Group(),rexBody=new THREE.Group(),rexHead=new THREE.Group(),rexLegs=[];
-rexG.add(rexBody);
-const rexPart=(w,h,d,m,x,y,z,p)=>{const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);(p||rexBody).add(k)};
-rexPart(3.2,3,6,rexSkinM,0,4.2,0);
-rexPart(2.4,2.2,4.2,rexBellyM,0,3.2,0.2);
-rexPart(1.2,1.2,4.4,rexSkinM,0,3.7,-5);
-rexPart(0.4,0.4,0.9,rexSkinM,-0.9,3.6,2.6);
-rexPart(0.4,0.4,0.9,rexSkinM,0.9,3.6,2.6);
-rexHead.position.set(0,6,2.4);rexBody.add(rexHead);
-rexPart(2.2,2.2,3.4,rexSkinM,0,0.9,1.4,rexHead);
-rexPart(1.9,0.6,3,rexSkinM,0,-0.3,1.5,rexHead);
-for(const tx of[-0.7,0.7])rexPart(0.2,0.35,0.2,rexToothM,tx,-0.1,2.9,rexHead);
-for(const ex of[-1.12,1.12])rexPart(0.2,0.3,0.3,rexEyeM,ex,1.4,1.9,rexHead);
-for(const lx of[-0.9,0.9]){const hip=new THREE.Group();hip.position.set(lx,3.2,0);rexBody.add(hip);rexLegs.push(hip);
-  rexPart(1.1,3.2,1.1,rexSkinM,0,-1.6,0,hip);rexPart(1.3,0.5,2,rexBellyM,0,-3.25,0.4,hip)}
-// Stands 10 units high: it stops 20 ahead and 10 to one side of the start
-rexG.scale.setScalar(1.25);
-const rexS={x:REX_START[0],z:REX_START[1],ph:'walk',t:0,w:0,nextRoar:4,roar:0,best:0,hud:''};
-rexG.position.set(REX_START[0],getH(REX_START[0],REX_START[1])+0.4,REX_START[1]);
-scene.add(rexG);
-const rexHUD=document.createElement('div');
-rexHUD.style.cssText='position:fixed;top:20px;left:50%;transform:translateX(-50%);color:#ff6644;font-family:"Courier New",monospace;font-size:1.3em;background:rgba(0,0,0,0.6);padding:8px 20px;border-radius:8px;z-index:7;display:none';
-document.body.appendChild(rexHUD);
-function rexReset(){rexS.x=REX_START[0];rexS.z=REX_START[1];rexS.ph='walk';rexS.t=0;rexS.nextRoar=4;rexS.roar=0;rexHUD.style.display='none'}
-function updateRex(dt){
-  const dxP=P.x-rexS.x,dzP=P.z-rexS.z,dP=Math.sqrt(dxP*dxP+dzP*dzP);
-  let ux=0,uz=0,step=0;
-  if(rexS.ph==='walk'){
-    // walks in from 60 ahead to its spot in view
-    const vx=REX_VIEW[0]-rexS.x,vz=REX_VIEW[1]-rexS.z,vd=Math.sqrt(vx*vx+vz*vz);
-    if(vd>0.3){ux=vx/vd;uz=vz/vd;step=Math.min(10*dt,vd)}
-    else{rexS.ph='stare';rexS.t=0;rexS.roar=1.8;dinoRoar()}
-  }else if(rexS.ph==='stare'){
-    rexS.t+=dt;
-    if(rexS.t>=3){rexS.ph='chase';rexS.t=0;rexHUD.style.display='block';showTip('The T-Rex is hunting you! Keep running!')}
-  }else{
-    rexS.t+=dt;
-    if(dP<4&&Math.abs(P.y-getH(rexS.x,rexS.z))<4){
-      rexS.best=Math.max(rexS.best,rexS.t);
-      showTip(`Caught after ${rexS.t.toFixed(1)}s! Best: ${rexS.best.toFixed(1)}s`);
-      if(currentVeh)dismountVehicle();
-      P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;isFlying=false;mode='walk';V.set(0,0,0);hVel.set(0,0);
-      rexReset();return}
-    if(dP>0.01){ux=dxP/dP;uz=dzP/dP;step=Math.min(10*dt,dP)}
-    rexS.nextRoar-=dt;
-    if(rexS.nextRoar<=0){rexS.nextRoar=4+Math.random()*3;rexS.roar=1.8;dinoRoar()}
-    const txt=`T-REX: ${rexS.t.toFixed(1)}s | BEST: ${rexS.best.toFixed(1)}s`;
-    if(rexS.hud!==txt){rexS.hud=txt;rexHUD.textContent=txt}
+// ══════════════ T-REX CHASER (chases, bites, survival timer) ══════════════
+const trexSkinM=new THREE.MeshStandardMaterial({color:0x6b5a2e,roughness:.8});
+const trexBellyM=new THREE.MeshStandardMaterial({color:0xd8c890,roughness:.8});
+const trexTeethM=new THREE.MeshStandardMaterial({color:0xf2f2e6,roughness:.5});
+const trexEyeM=new THREE.MeshBasicMaterial({color:0xffee55});
+const TREX_STOP=18,TREX_RANGE=21,TREX_SPEED=10,TREX_HP=150,TREX_HEARTS=5;
+let trexC=null,trexHUD=null,trexTxt=null,trexOverEl=null,trexOver=0,trexBest=0,trexTime=0,trexHearts=TREX_HEARTS,trexHurtCd=0,trexLast='';
+function trexMake(){
+  const root=new THREE.Group(),body=new THREE.Group(),legs=[];
+  root.add(body);
+  const part=(w,h,d,m,x,y,z,p)=>{const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);(p||body).add(k)};
+  part(4,3.6,8,trexSkinM,0,4.6,0);
+  part(3.2,1.2,6.6,trexBellyM,0,3.4,0);
+  part(2.6,3,2.4,trexSkinM,0,6.8,4.2);
+  const head=new THREE.Group();head.position.set(0,7.6,5.6);body.add(head);
+  part(3,2.4,4.6,trexSkinM,0,0,1.4,head);
+  part(2.6,.8,3.8,trexTeethM,0,-.9,1.6,head);
+  part(.5,.5,.5,trexEyeM,-1.3,.5,2.4,head);
+  part(.5,.5,.5,trexEyeM,1.3,.5,2.4,head);
+  part(2.2,2.2,6,trexSkinM,0,4,-6.6);
+  part(1.2,1.4,4,trexSkinM,0,3.4,-11);
+  for(const x of[-1.4,1.4]){
+    const hip=new THREE.Group();hip.position.set(x,4.4,0);body.add(hip);legs.push(hip);
+    part(1.6,4.4,1.8,trexSkinM,0,-2.2,0,hip);
+    part(1.8,.6,3.2,trexBellyM,0,-4.6,.6,hip);
   }
-  rexS.x+=ux*step;rexS.z+=uz*step;
-  // Faces where it walks, or the player when it stands still
-  const faceX=step>0?ux:P.x-rexS.x,faceZ=step>0?uz:P.z-rexS.z;
-  rexG.rotation.y=Math.atan2(faceX,faceZ);
-  rexG.position.set(rexS.x,getH(rexS.x,rexS.z)+0.4,rexS.z);
-  rexS.w+=dt*(step>0?9:0);
-  const sw=step>0?Math.sin(rexS.w)*0.5:0;
-  rexLegs[0].rotation.x=sw;rexLegs[1].rotation.x=-sw;
-  rexS.roar=Math.max(0,rexS.roar-dt);
-  rexHead.rotation.x=rexS.roar>0?-0.45*Math.sin(Math.PI*(1-rexS.roar/1.8)):0;
+  return{root,head,legs};
 }
+function trexPlace(x,z){
+  if(!trexC){const m=trexMake();scene.add(m.root);trexC={root:m.root,head:m.head,legs:m.legs,walk:0}}
+  Object.assign(trexC,{x,z,hp:TREX_HP,dead:false,deadT:0,stuckT:0,bestD:Infinity});
+  trexC.root.rotation.set(0,0,0);
+  trexC.root.position.set(x,getH(x,z)+.5,z);
+}
+function trexSpot(){
+  const f=fwd(),s=rgt().multiplyScalar(-1);
+  for(const[a,b]of[[60,20],[60,-20],[40,40],[40,-40]]){const x=P.x+f.x*a+s.x*b,z=P.z+f.z*a+s.z*b;if(!colBldg(x,z,2))return[x,z]}
+  return[P.x+f.x*60,P.z+f.z*60];
+}
+function trexRenderHearts(){if(trexHUD)trexHUD.textContent='\u2764\uFE0F'.repeat(Math.max(0,trexHearts))+'\u{1F5A4}'.repeat(TREX_HEARTS-Math.max(0,trexHearts))}
+function trexBuildHUD(){
+  trexHUD=document.createElement('div');
+  trexHUD.style.cssText='position:fixed;top:14px;left:14px;font-size:24px;z-index:7;pointer-events:none;white-space:nowrap';
+  document.body.appendChild(trexHUD);
+  trexTxt=document.createElement('div');
+  trexTxt.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#fff;font-family:"Courier New",monospace;font-size:1.1em;font-weight:bold;background:rgba(0,0,0,0.5);padding:6px 14px;border-radius:8px;z-index:7;pointer-events:none;white-space:nowrap';
+  document.body.appendChild(trexTxt);
+  trexOverEl=document.createElement('div');
+  trexOverEl.style.cssText='position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);color:#ff3322;font-family:"Courier New",monospace;font-size:2em;font-weight:bold;text-shadow:0 0 16px rgba(255,0,0,0.8);z-index:8;pointer-events:none;opacity:0;white-space:nowrap';
+  document.body.appendChild(trexOverEl);
+  trexRenderHearts();
+}
+function trexHurt(){
+  trexHurtCd=2;trexHearts--;trexRenderHearts();
+  const fl=document.getElementById('fight-flash');
+  if(fl){fl.style.background='rgba(255,0,0,0.5)';fl.style.opacity='1';setTimeout(()=>{fl.style.opacity='0'},200)}
+  if(trexHearts<=0){trexOver=3;trexBest=Math.max(trexBest,trexTime);trexOverEl.textContent='THE T-REX GOT YOU! SURVIVED '+trexTime.toFixed(1)+' s';trexOverEl.style.opacity='1'}
+}
+function trexKill(){
+  const c=trexC;c.dead=true;c.deadT=0;c.root.rotation.set(0,0,Math.PI/2);c.root.position.y=getH(c.x,c.z)+1.8;
+  score+=300;comboCount++;comboTimer=2;spawnBlood(c.root.position,15);showTip('T-REX DOWN! +300');
+}
+function trexRestart(){
+  if(currentVeh)dismountVehicle();
+  P.set(-450,getH(-450,862)+1,862);yaw=Math.PI;pitch=-0.1;V.set(0,0,0);isFlying=false;mode='walk';
+  trexHearts=TREX_HEARTS;trexHurtCd=0;trexTime=0;trexLast='';trexRenderHearts();
+  trexOverEl.style.opacity='0';
+  const s=trexSpot();trexPlace(s[0],s[1]);
+}
+function trexUpdate(dt){
+  if(!trexHUD)trexBuildHUD();
+  if(trexOver>0){trexOver-=dt;if(trexOver<=0)trexRestart();return}
+  trexTime+=dt;
+  const t='SURVIVED '+trexTime.toFixed(1)+' s'+(trexBest>0?'   BEST '+trexBest.toFixed(1)+' s':'');
+  if(t!==trexLast){trexLast=t;trexTxt.textContent=t}
+  const c=trexC;
+  trexHurtCd-=dt;
+  if(c.dead){c.deadT+=dt;if(c.deadT>5){const s=trexSpot();trexPlace(s[0],s[1])}return}
+  const dx=P.x-c.x,dz=P.z-c.z,d=Math.sqrt(dx*dx+dz*dz)||1;
+  c.root.rotation.y=Math.atan2(dx,dz);
+  const walking=d>TREX_STOP;
+  if(walking){const st=Math.min(TREX_SPEED*dt,d-TREX_STOP);c.x+=dx/d*st;c.z+=dz/d*st}
+  c.walk+=dt*(walking?8:0);
+  c.legs.forEach((h,i)=>{h.rotation.x=walking?Math.sin(c.walk+(i?Math.PI:0))*.5:0});
+  c.head.rotation.x=d<=TREX_RANGE?-.3:0;
+  c.root.position.set(c.x,getH(c.x,c.z)+.5,c.z);
+  if(d>TREX_RANGE){
+    if(d<c.bestD-.5){c.bestD=d;c.stuckT=0}
+    else if((c.stuckT+=dt)>5){const s=trexSpot();trexPlace(s[0],s[1]);return}
+  }else{c.stuckT=0;c.bestD=Infinity;if(trexHurtCd<=0)trexHurt()}
+}
+trexPlace(-470,922);
 
 >>>SEARCH

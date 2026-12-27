@@ -16,120 +16,70 @@ typed: put glowing rings in the sky that i can fly through and count them
 <h1>RIDE THE DRAGON</h1>
 >>>SEARCH
 <<<SEARCH
-};
-// Parkour tricks
+  submarine:{pt:'water',ms:35,ac:18,tn:1.8,sz:[4,1.5,1.5],tricks:[{n:'Dive',d:1,ax:'x',ag:.4},flipB,roll,spin]},
 ===
-};
-VDEFS.dragon={pt:'air',ms:120,ac:50,tn:2.5,sz:[46,10,26],tricks:[{n:'Loop',d:1.5,ax:'x',ag:Math.PI*2},flipB,roll,spin]};
-// Parkour tricks
+  submarine:{pt:'water',ms:35,ac:18,tn:1.8,sz:[4,1.5,1.5],tricks:[{n:'Dive',d:1,ax:'x',ag:.4},flipB,roll,spin]},
+  dragon:{pt:'air',ms:70,ac:40,tn:3,sz:[16,8,4],tricks:[{n:'Soar Loop',d:1.5,ax:'x',ag:Math.PI*2},flipB,roll,spin]},
 >>>SEARCH
 <<<SEARCH
 
 // ══════════════ NPC MESH & AI ══════════════
 ===
 
-// ══════════════ GREEN DRAGON (ridable, breathes fire while held) ══════════════
-const _dragonMat=new THREE.MeshStandardMaterial({color:0x2e9e3e,roughness:.6});
-const _dragonDarkMat=new THREE.MeshStandardMaterial({color:0x1d6b2a,roughness:.7});
-const _dragonWingMat=new THREE.MeshStandardMaterial({color:0x237a33,roughness:.6,side:THREE.DoubleSide});
-const _dragonEyeMat=new THREE.MeshStandardMaterial({color:0xffee33,emissive:0xffcc00,emissiveIntensity:1});
-const _dragonFireGeo=new THREE.ConeGeometry(46,92,10,1,true);_dragonFireGeo.rotateZ(Math.PI/2);_dragonFireGeo.translate(46,0,0);
-const _dragonFireOuterM=new THREE.MeshBasicMaterial({color:0xff6a1a,transparent:true,opacity:.6,depthWrite:false});
-const _dragonFireInnerM=new THREE.MeshBasicMaterial({color:0xffe066,transparent:true,opacity:.85,depthWrite:false});
-const _dragonWingShape=new THREE.Shape();_dragonWingShape.moveTo(6,0);_dragonWingShape.lineTo(-8,0);_dragonWingShape.lineTo(-5,13);_dragonWingShape.lineTo(2,5);_dragonWingShape.closePath();
-const _dragonWingGeo=new THREE.ShapeGeometry(_dragonWingShape);_dragonWingGeo.rotateX(-Math.PI/2);
-function mkGreenDragon(){
+// ══════════════ DRAGON (rideable, breathes fire) ══════════════
+function mkDragon(){
   const g=new THREE.Group();
-  const part=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);g.add(m);return m};
-  part(new THREE.BoxGeometry(26,4,5),_dragonMat,0,3,0);
-  part(new THREE.BoxGeometry(7,4,4.5),_dragonMat,16,4.5,0);
-  part(new THREE.BoxGeometry(6,1.2,3.5),_dragonDarkMat,16,2.2,0);
-  part(new THREE.ConeGeometry(1.6,16,6),_dragonDarkMat,-18,3,0).rotation.z=Math.PI/2;
-  for(const s of[-1,1]){
-    part(new THREE.ConeGeometry(.4,2.5,4),_dragonDarkMat,13,7,s*1.5);
-    part(new THREE.SphereGeometry(.45,6,5),_dragonEyeMat,17,5.5,s*2.2);
-    for(const x of[-8,8])part(new THREE.BoxGeometry(1.6,2,1.6),_dragonDarkMat,x,1,s*3.5);
-  }
-  part(_dragonWingGeo,_dragonWingMat,-2,8,-1.5);
-  part(_dragonWingGeo,_dragonWingMat,-2,8,1.5).scale.z=-1;
-  const fire=new THREE.Group();fire.position.set(19.5,4.5,0);fire.visible=false;
-  fire.add(new THREE.Mesh(_dragonFireGeo,_dragonFireOuterM));
-  const fi=new THREE.Mesh(_dragonFireGeo,_dragonFireInnerM);fi.scale.set(1,.5,.5);fire.add(fi);
-  g.add(fire);g.userData.fire=fire;
+  const gm=new THREE.MeshStandardMaterial({color:0x2e9e3a,roughness:.6});
+  const dk=new THREE.MeshStandardMaterial({color:0x17602a,roughness:.6});
+  const yl=new THREE.MeshStandardMaterial({color:0xe8e070,roughness:.5});
+  const wm=new THREE.MeshStandardMaterial({color:0x1f7a2e,roughness:.7,side:THREE.DoubleSide});
+  const put=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
+  put(new THREE.SphereGeometry(1.4,8,6),gm,0,1.6,0).scale.set(1.6,1,1.1);
+  put(new THREE.CylinderGeometry(.15,.9,6,6),gm,-5,1.5,0).rotation.z=Math.PI/2;
+  put(new THREE.CylinderGeometry(.55,.85,2.8,6),gm,4.1,2.9,0).rotation.z=-Math.PI/2+.5;
+  put(new THREE.SphereGeometry(.95,8,6),gm,6.6,3.5,0).scale.set(1.5,.85,.9);
+  put(new THREE.BoxGeometry(2.4,.3,.8),dk,6.6,2.9,0);
+  put(new THREE.ConeGeometry(.16,.9,4),yl,5.9,4.3,.4);
+  put(new THREE.ConeGeometry(.16,.9,4),yl,5.9,4.3,-.4);
+  put(new THREE.SphereGeometry(.12,6,4),yl,7.3,3.8,.6);
+  put(new THREE.SphereGeometry(.12,6,4),yl,7.3,3.8,-.6);
+  for(const[x,z]of[[2,1.3],[2,-1.3],[-1.8,1.1],[-1.8,-1.1]])put(new THREE.BoxGeometry(.6,1.6,.6),dk,x,.9,z);
+  const wings=[];
+  for(const s of[1,-1]){
+    const wg=new THREE.Group();wg.position.set(1.2,2.6,s*1.2);g.add(wg);
+    const pts=[[0,0,0],[-2.4,3.6,8.3*s],[-4.4,-.6,s],[-6,-.9,.3*s]],pos=[];
+    for(const i of[0,1,2,1,3,2])pos.push(...pts[i]);
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();
+    wg.add(new THREE.Mesh(geo,wm));wings.push(wg)}
+  const flame=new THREE.Group();flame.position.set(24,3.3,0);flame.visible=false;g.add(flame);
+  const fo=new THREE.ConeGeometry(16,32,8,1,true);fo.rotateZ(Math.PI/2);
+  flame.add(new THREE.Mesh(fo,new THREE.MeshBasicMaterial({color:0xff6a1a,transparent:true,opacity:.8,depthWrite:false})));
+  const fi=new THREE.ConeGeometry(7,22,6,1,true);fi.rotateZ(Math.PI/2);
+  const core=new THREE.Mesh(fi,new THREE.MeshBasicMaterial({color:0xffe066,transparent:true,opacity:.9,depthWrite:false}));core.position.x=-5;flame.add(core);
+  g.userData.flame=flame;g.userData.wings=wings;
   return g}
-VFACTORY.dragon=mkGreenDragon;
-// Fire cone from every ridden dragon while click/SHOOT is held; burns what stands in it
-function updateDragonBreath(dt){
-  const on=!!(shooting||keys['mouse0']);
-  for(const v of vehicles){
-    if(v.type!=='dragon')continue;
-    const fire=v.mesh.userData.fire,live=on&&v===currentVeh;
-    fire.visible=live;if(!live)continue;
-    v.mesh.updateMatrixWorld(true);
-    const mouth=new THREE.Vector3(19.5,4.5,0).applyMatrix4(v.mesh.matrixWorld);
-    const fwdW=new THREE.Vector3(1,0,0).transformDirection(v.mesh.matrixWorld);
-    for(const npc of npcs){
-      if(npc.dead)continue;
-      const d=new THREE.Vector3().subVectors(npc.mesh.position,mouth);d.y+=1;
-      const s=d.dot(fwdW);
-      if(s<0||s>92)continue;
-      if(d.clone().addScaledVector(fwdW,-s).length()>s/2+1.5)continue;
-      npc.hp-=110*dt;
-      if(Math.random()<dt*4)spawnBlood(npc.mesh.position,3);
-      if(npc.hp<=0){npc.dead=true;npc.mesh.rotation.x=Math.PI/2;score+=100;comboCount++;comboTimer=2;spawnBlood(npc.mesh.position,12)}
-    }
-  }
+VFACTORY.dragon=mkDragon;
+// ══════════════ SKY RINGS (fly through them to count) ══════════════
+const skyRings=[],_ringPrev=new THREE.Vector3(P.x,P.y+1,P.z),_ringGeo=new THREE.TorusGeometry(6,.4,8,28),_ringHaloGeo=new THREE.TorusGeometry(6.6,1.1,6,28);
+let ringCount=0,ringResetAt=-1;
+const ringHud=document.createElement('div');
+ringHud.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#fff;font:bold 20px "Courier New",monospace;text-shadow:0 0 8px #0ff;pointer-events:none;z-index:6';
+document.getElementById('hud').appendChild(ringHud);
+for(let i=0;i<8;i++){
+  const x=-490+Math.sin(i*.7)*8,z=1010+i*40,col=i%2?0xff66ff:0x00ffff;
+  const m=new THREE.Mesh(_ringGeo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.9}));
+  m.position.set(x,getH(x,z)+34+(i%3)*5,z);
+  m.add(new THREE.Mesh(_ringHaloGeo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.2,depthWrite:false})));
+  scene.add(m);skyRings.push({mesh:m,hit:false,col,base:m.position.clone()});
 }
-// ══════════════ FLY-THROUGH RINGS (glowing rings in the sky, counted) ══════════════
-const ringCourse=[],_ringGroup=new THREE.Group();scene.add(_ringGroup);
-const _ringGeo=new THREE.TorusGeometry(7,.6,8,28);
-const _ringOnMat=new THREE.MeshStandardMaterial({color:0x33ffee,emissive:0x22ddcc,emissiveIntensity:1.2,roughness:.3});
-const _ringDoneMat=new THREE.MeshStandardMaterial({color:0x556655,emissive:0x112211,emissiveIntensity:.2,roughness:.6});
-for(let i=0;i<6;i++){
-  const rx=-470,rz=893+i*14,ry=getH(rx,rz)+9+i*2.5;
-  const m=new THREE.Mesh(_ringGeo,_ringOnMat);m.position.set(rx,ry,rz);_ringGroup.add(m);
-  ringCourse.push({mesh:m,x:rx,y:ry,z:rz,done:false});
-}
-const _ringHud=document.createElement('div');
-_ringHud.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#9ffff4;font-family:"Courier New",monospace;font-size:1.2em;font-weight:bold;background:rgba(0,0,0,0.55);padding:6px 16px;border-radius:8px;z-index:7;display:none;text-shadow:0 0 8px #22ddcc';
-_ringHud.textContent='RINGS 0/'+ringCourse.length;
-document.body.appendChild(_ringHud);
-let _ringCount=0,_ringPrev=null,_ringResetT=0;
-function updateRingCourse(dt){
-  _ringHud.style.display=locked?'block':'none';
-  _ringOnMat.emissiveIntensity=1.2+Math.sin(clock.elapsedTime*4)*.4;
-  if(_ringResetT>0){
-    _ringResetT-=dt;
-    if(_ringResetT<=0){_ringResetT=0;_ringCount=0;
-      for(const r of ringCourse){r.done=false;r.mesh.material=_ringOnMat}
-      _ringHud.textContent='RINGS 0/'+ringCourse.length}
-  }
-  if(!_ringPrev){_ringPrev=P.clone();return}
-  const dx=P.x-_ringPrev.x,dy=P.y-_ringPrev.y,dz=P.z-_ringPrev.z;
-  if(_ringResetT<=0&&dx*dx+dy*dy+dz*dz<400){
-    for(const r of ringCourse){
-      if(r.done)continue;
-      const a=_ringPrev.z-r.z,b=P.z-r.z;
-      if(a*b>0||a===b)continue;
-      const t=a/(a-b),ix=_ringPrev.x+dx*t-r.x,iy=_ringPrev.y+dy*t-r.y;
-      if(ix*ix+iy*iy>40.96)continue;
-      r.done=true;r.mesh.material=_ringDoneMat;_ringCount++;score+=50;
-      if(_ringCount>=ringCourse.length){_ringResetT=5;showTip('All rings! Course clear');_ringHud.textContent='COURSE CLEAR'}
-      else{showTip(`Ring ${_ringCount} of ${ringCourse.length}!`);_ringHud.textContent=`RINGS ${_ringCount}/${ringCourse.length}`}
-    }
-  }
-  _ringPrev.copy(P);
-}
+ringHud.textContent='RINGS 0/'+skyRings.length;
 // ══════════════ NPC MESH & AI ══════════════
 >>>SEARCH
 <<<SEARCH
-
-// City vehicles
+spawnV('snowboard',-CH-90,0,Math.PI);spawnV('snowboard',-CH-120,150,Math.PI);
 ===
-
-// Green dragon on the meadow, in view from the start, long side toward the player
-spawnV('dragon',-427,931,0);
-// City vehicles
+spawnV('snowboard',-CH-90,0,Math.PI);spawnV('snowboard',-CH-120,150,Math.PI);
+spawnV('dragon',-442,886,0,getH(-442,886)+6);
 >>>SEARCH
 <<<SEARCH
   P.set(-CH-60,getH(-CH-60,0)+100,0);
@@ -144,12 +94,14 @@ spawnV('dragon',-427,931,0);
   V.set(0,0,0);
 >>>SEARCH
 <<<SEARCH
-
-function mountVehicle(v){
+  hoverboard:{y:0.2,pose:'stand'},canoe:{y:0.35,pose:'sit'},snowmobile:{y:0.8,pose:'sit'}
 ===
-
-rideOnVeh.dragon={y:5.2,pose:'sit'};
-function mountVehicle(v){
+  hoverboard:{y:0.2,pose:'stand'},canoe:{y:0.35,pose:'sit'},snowmobile:{y:0.8,pose:'sit'},dragon:{y:2.9,pose:'sit'}
+>>>SEARCH
+<<<SEARCH
+  if(cv){camD=cv.def.pt==='air'?12:cv.type==='yacht'?14:6;camH=cv.def.pt==='air'?3:cv.type==='yacht'?5:2}
+===
+  if(cv){camD=cv.type==='dragon'?16:cv.def.pt==='air'?12:cv.type==='yacht'?14:6;camH=cv.type==='dragon'?5:cv.def.pt==='air'?3:cv.type==='yacht'?5:2}
 >>>SEARCH
 <<<SEARCH
   if(shooting&&fireCooldown<=0&&locked){
@@ -158,21 +110,63 @@ function mountVehicle(v){
 >>>SEARCH
 <<<SEARCH
 
-  // ═══ NPCs & FESTIVAL ═══
+  // ═══ HUD ═══
 ===
 
-  updateRingCourse(dt);
-  updateDragonBreath(dt);
-  // ═══ NPCs & FESTIVAL ═══
+  // ═══ DRAGON: wings beat, fire while the button is held, sinks to the ground once left ═══
+  for(const dv of vehicles){if(dv.type!=='dragon')continue;
+    const dm=dv.mesh,ud=dm.userData,rid=dv===currentVeh,tt=clock.elapsedTime;
+    if(rid)dv.wasRidden=true;
+    else if(dv.wasRidden){dm.position.y=Math.max(getH(dm.position.x,dm.position.z)+1.5,dm.position.y-6*dt);dv.y=dm.position.y}
+    const wf=Math.sin(tt*9)*.35;ud.wings[0].rotation.x=wf;ud.wings[1].rotation.x=-wf;
+    ud.flame.visible=rid&&shooting;
+    if(!ud.flame.visible)continue;
+    ud.flame.scale.setScalar(1+Math.sin(tt*30)*.05);
+    const fw=new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),dm.rotation.y);
+    const mouth=dm.localToWorld(new THREE.Vector3(8,3.3,0));
+    for(const n of npcs){if(n.dead)continue;
+      const dd=n.mesh.position.clone().add(new THREE.Vector3(0,.9,0)).sub(mouth);
+      const al=dd.dot(fw);if(al<0||al>32)continue;
+      if(Math.sqrt(Math.max(0,dd.lengthSq()-al*al))>al*.5+1)continue;
+      n.hp-=90*dt;
+      if(n.hp<=0){n.dead=true;n.mesh.rotation.x=Math.PI/2;score+=100;comboCount++;comboTimer=2;spawnBlood(n.mesh.position,12)}
+    }
+  }
+  // ═══ SKY RINGS: flying through one counts it ═══
+  if(skyRings.length){
+    const ct=clock.elapsedTime,py=P.y+1;
+    for(const rg of skyRings){
+      const m=rg.mesh,c=m.position;
+      if(rg.hit)continue;
+      m.material.opacity=.6+Math.sin(ct*4+c.x)*.3;
+      const pz=_ringPrev.z;
+      if(pz!==P.z&&(pz-c.z)*(P.z-c.z)<=0){
+        const t=(c.z-pz)/(P.z-pz);
+        const dx=_ringPrev.x+(P.x-_ringPrev.x)*t-c.x,dy=_ringPrev.y+(py-_ringPrev.y)*t-c.y;
+        if(dx*dx+dy*dy<30){
+          rg.hit=true;ringCount++;m.material.color.set(0xffdd33);m.children[0].material.color.set(0xffdd33);
+          ringHud.textContent='RINGS '+ringCount+'/'+skyRings.length;
+          showTip(ringCount<skyRings.length?'Ring '+ringCount+' of '+skyRings.length+'!':'All rings flown through!');
+        }
+      }
+    }
+    _ringPrev.set(P.x,py,P.z);
+    if(ringCount===skyRings.length&&ringResetAt<0)ringResetAt=ct+5;
+    if(ringResetAt>0&&ct>=ringResetAt){
+      ringResetAt=-1;ringCount=0;ringHud.textContent='RINGS 0/'+skyRings.length;
+      for(const rg of skyRings){rg.hit=false;rg.mesh.position.x=rg.base.x+(Math.random()-.5)*30;
+        rg.mesh.material.color.setHex(rg.col);rg.mesh.children[0].material.color.setHex(rg.col)}
+    }
+  }
+  // ═══ HUD ═══
 >>>SEARCH
 <<<SEARCH
   hoverboard:'\u{1F6F9}',canoe:'\u{1F6F6}',snowmobile:'\u{2744}'};
 ===
-  hoverboard:'\u{1F6F9}',canoe:'\u{1F6F6}',snowmobile:'\u{2744}'};
-vehIcons.dragon='\u{1F409}';
+  hoverboard:'\u{1F6F9}',canoe:'\u{1F6F6}',snowmobile:'\u{2744}',dragon:'\u{1F409}'};
 >>>SEARCH
 <<<SEARCH
-setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
-setTimeout(()=>{if(locked)showTip(isMobile?'A green dragon waits ahead! Tap ENTER to ride it, hold SHOOT to breathe fire':'A green dragon waits ahead! Press E to ride it, hold Click to breathe fire')},1500);
+setTimeout(()=>{if(locked)showTip(isMobile?'Walk to the green dragon and tap ENTER to ride it! Hold FIRE to breathe fire':'Walk to the green dragon and press E to ride it! Hold click to breathe fire')},1500);
 >>>SEARCH
