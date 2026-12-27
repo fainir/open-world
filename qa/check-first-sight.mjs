@@ -31,7 +31,7 @@ const [skyNear, skyFar, skyLow, skyHigh] = numbers(told.FIRST_SIGHT, /What flies
 const [oneAhead, oneAside] = numbers(told.FIRST_SIGHT, /put one (\d+) units ahead and (\d+) to the side/);
 const vehicle = told.FIRST_SIGHT.match(/`spawnV\('(\w+)',x,z,ry\)`\. With `ry` = `yaw` \+ `Math\.PI\/2`/)[1];
 assert.match(told.FIRST_SIGHT, /nothing reaches farther than half of its distance ahead/);
-const [houseNear] = numbers(told.FIRST_SIGHT, /at least (\d+) units ahead, at least as far as it is wide, and at least twice as far as it is high/);
+const [houseNear] = numbers(told.FIRST_SIGHT, /is (\d+) units ahead, or as far as it is wide, or twice as far as it is high, whichever is the most/);
 const [flat] = numbers(told.FIRST_SIGHT, /Something flat .*? begins (\d+) units ahead/);
 const [least] = numbers(told.FIRST_SIGHT, /one and a half times its length but at least (\d+) units/);
 const [person, car, houseLow, houseHigh] = numbers(told.FIRST_SIGHT, /person is ([\d.]+) tall, a car ([\d.]+) long, most houses are (\d+) to (\d+) high/);
