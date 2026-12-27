@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_security
-from app.backend.agent import _locate_anchor, run_agent
+from app.backend.agent import PATCH_BLOCK, _locate_anchor, run_agent
 from app.backend.database import SessionLocal, init_db
 from app.backend.focus import ALWAYS, LEAST, LIMIT, MARK, RULE, focus, spoken_words, unfold
 from app.backend.models import ChatMessage, ChatSession, GameVersion
@@ -125,6 +125,13 @@ class Focus(unittest.TestCase):
             self.assertLess(time.monotonic() - start, 3, line[:20])
             self.assertEqual(unfold(view, hidden), world)
 
+    def test_an_answer_full_of_the_signs_of_an_edit_costs_no_time(self):
+        # One such answer of 5 KB held up every other visitor for six seconds.
+        for text in ('<<<SEARCH\n' * 300 + '===\n' * 600, '<<<SEARCH\nx\n' * 300 + '===\nx\n' * 600):
+            start = time.perf_counter()
+            self.assertEqual(PATCH_BLOCK.findall(text), [])
+            self.assertLess(time.perf_counter() - start, 1)
+
     def test_a_wish_about_the_screen_brings_the_whole_stylesheet(self):
         styles = self.game[self.game.index('<style>'):self.game.index('</style>')]
         for wish in ('change the color of the HUD', 'make the score text pink', 'move the health bar to the top', 'make the minimap round',
@@ -215,6 +222,25 @@ class FocusedEdit(unittest.TestCase):
             result, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{name}\n===\n{other}\n>>>SEARCH\n<description>A dragon flies over the city.</description>')
             self.assertIsNone(saved, other)
             self.assertNotIn('dragon flies', str(result.get('message')) + str(result.get('description')))
+
+    def test_a_piece_of_the_line_of_a_part_is_no_place_to_write(self):
+        # The rest of such a line would be saved as game code, or the new code would go behind </style>.
+        view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
+        line = next(line for line, _ in hidden.values() if '<style>' in line)
+        other = next(line for line, _ in hidden.values() if ', ' in line and '<style>' not in line)
+        self.assertEqual(view.count('<style>'), 1, 'only the line of the part names the stylesheet')
+        for piece in (other[:other.index(' lines') + 6], line[:line.index('<style>') + 7], '<style>', other.split(', ')[-1]):
+            result, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{piece}\n===\n{piece}\nconst dragon=1;\n>>>SEARCH')
+            self.assertIsNone(saved, piece)
+            self.assertIn('did not match uniquely', result['error'])
+
+    def test_new_code_can_follow_the_whole_line_of_a_part(self):
+        view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
+        line, part = next(value for value in hidden.values() if '<style>' not in value[0])
+        _, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{line}\n===\n{line}\nconst dragon=1;\n>>>SEARCH')
+        self.assertEqual(saved, unfold(view.replace(line, line + '\nconst dragon=1;'), hidden))
+        self.assertEqual(saved.replace('\nconst dragon=1;', '', 1), self.game)
+        self.assertIn(part, saved)
 
     def test_a_world_can_be_changed_again_after_an_edit_added_a_style_behind_a_blank_line(self):
         added = '\n<style>\n#big-score{position:fixed;top:8px}\n</style>\n</head>'

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.backend.models import GameVersion, ChatMessage, ChatSession
 from app.backend.database import DATA_DIR
-from app.backend.focus import LEAST, LIMIT, RULE, focus, spoken_words, unfold
+from app.backend.focus import HIDDEN, LEAST, LIMIT, RULE, focus, spoken_words, unfold
 from app.backend.recovery import PUBLICATION_LOCK
 
 _default_versions = os.path.join(os.path.dirname(os.path.dirname(__file__)), "versions")
@@ -293,7 +293,7 @@ def _minify_game_code(code: str) -> str:
 # end it; before, the next block's own lines were saved as game code.
 PATCH_START = re.compile(r"<<<SEARCH[ \t]*\n")
 PATCH_BLOCK = re.compile(
-    r"<<<SEARCH[ \t]*\n(.*?)\n===[ \t]*\n(.*?)"
+    r"<<<SEARCH[ \t]*\n(?>(.*?)\n===[ \t]*\n)(.*?)"
     r"(?:\n?>>>(?:SEARCH|REPLACE)\b|(?=\n?(?:<<<SEARCH[ \t]*\n|<(?:description|suggestions)>)))",
     re.DOTALL,
 )
@@ -482,7 +482,7 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
             if PATCH_MARK.search(replace_text):
                 return {"error": "The proposed edit was not complete. No game changes were saved."}
             place = _locate_anchor(new_code, search_text, titles=bool(included_provider))
-            if not place:
+            if not place or hidden and any(m.start() < edge < m.end() for m in HIDDEN.finditer(new_code) for edge in place):
                 return {"error": "The proposed edit did not match uniquely. No game changes were saved."}
             new_code = new_code[: place[0]] + replace_text + new_code[place[1] :]
         if hidden:

@@ -21,7 +21,7 @@ MARK = '//// HIDDEN '
 HIDDEN = re.compile(r'^[ \t]*//// HIDDEN (\d+)\b.*$', re.MULTILINE)
 
 # Sections nearly every change reads or extends.
-ALWAYS = {'PAGE HEAD', 'PAGE', 'UTILS', 'CONSTANTS', 'PHYSICS TUNING', 'STATE', 'RENDERER', 'SKY', 'LIGHTING', 'COLLISION',
+ALWAYS = {'PAGE HEAD', 'PAGE', 'IMPORTS', 'UTILS', 'CONSTANTS', 'PHYSICS TUNING', 'STATE', 'RENDERER', 'SKY', 'LIGHTING', 'COLLISION',
           'VEHICLE DEFINITIONS', 'SPAWN VEHICLES', 'NPC SPAWNS', 'GAME UPDATE', 'WALKING', 'CAMERA', 'INPUT', 'HUD', 'LOOP',
           'CHARACTER', 'PARTICLES', 'ZIPLINE NETWORK RIDE'}
 # A wish with one of these words is about the page around the game: the whole stylesheet comes along.
