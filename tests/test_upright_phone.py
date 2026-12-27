@@ -35,6 +35,13 @@ class UprightPhoneTests(unittest.TestCase):
                         self.assertNotIn('[dx,dy]=[dy,-dx]', html)
                 self.assertEqual(file.read_text(encoding='utf-8'), text)
 
+    def test_a_world_that_repaired_the_stick_itself_is_not_turned_twice(self):
+        stick, look = STICK.splitlines(keepends=True)[0], LOOK.splitlines(keepends=True)[0]
+        self.assertEqual((OLDER.count(stick), OLDER.count(look)), (1, 1))
+        own = OLDER.replace(stick, stick + '    if(innerHeight>innerWidth)[dx,dy]=[dy,-dx];\n', 1)
+        own = own.replace(look, look + '        const turned=innerHeight>innerWidth;\n', 1)
+        self.assertEqual(steered_upright(own), own)
+
     def test_a_game_that_reads_the_finger_its_own_way_is_sent_as_it_is(self):
         own = OLDER.replace(STICK, '    let dx=(tx-joyCX)*2,dy=(ty-joyCY)*2;\n', 1).replace(LOOK, LOOK + LOOK.replace('const', '//const'), 1)
         self.assertEqual(steered_upright(own).replace(LOOK_AS_SEEN, LOOK), own)

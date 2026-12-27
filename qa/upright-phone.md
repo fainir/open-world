@@ -13,7 +13,7 @@ When a phone is held upright, the game turns its page by 90 degrees, so that the
 | Drag the picture to the side | looks up or down | looks to that side |
 | Phone turned, and the home page | right | the same as before |
 
-The repair is in one place now, `app/backend/upright_phone.py`. It is used for every game while it is sent, because the city on the live server and the worlds people saved come from older files. `index.html` has the same lines, so the builds for itch.io and CrazyGames get them with their next upload. A world whose lines were rewritten is sent as it is.
+The repair is in one place now, `app/backend/upright_phone.py`. It is used while a game is sent, because the city on the live server and the worlds people saved come from older files. `index.html` has the same lines, so the builds for itch.io and CrazyGames get them with their next upload. A world whose edit rewrote these lines, or repaired the stick itself in a line below them, is sent as it is and keeps its own steering; when this was written no saved world had done either.
 
 Run it again: `node qa/check-upright-phone.mjs <Playwright entry> [game file]` (about 30 seconds, no server). On the code before this change it stops at the first push of the stick in a changed world.
 
