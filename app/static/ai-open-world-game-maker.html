@@ -88,10 +88,11 @@ nav{gap:0 24px}
 </div>
 <button type="submit" class="go">Make my world</button>
 <p id="wish-note" role="status"></p>
-<p id="wish-facts">Usually ready in less than a minute. You have two free tries in 24 hours, as long as the budget that all visitors share lasts. A try that fails may count. Your words go to Claude, an AI made by Anthropic, so leave out personal details. <a href="/privacy">Privacy</a></p>
+<p id="wish-again" hidden>You already have a world in this browser. <a href="/">Open it</a> to add to it. A wish typed here starts a new one.</p>
+<p id="wish-facts">Usually ready in less than a minute. You get two free tries in 24 hours. All visitors share one budget. When it is used up, free tries stop for a while. A failed try may count. Your words go to Claude, an AI made by Anthropic, so leave out personal details. <a href="/privacy">Privacy</a></p>
 </form>
 
-<h2 id="examples">Four worlds, one sentence each</h2>
+<h2 id="examples">Four worlds made by typing</h2>
 <div class="worlds">
 <figure><img src="/static/made-dragon.webp" width="880" height="495" loading="lazy" alt="A huge green dragon flies over the city, with snowy mountains behind it"><figcaption>"Add a big friendly dragon ... Make it huge"<small>Shortened. Made on this site on 26 December 2026.</small></figcaption></figure>
 <figure><img src="/static/made-night.webp" width="880" height="495" loading="lazy" alt="The same city at night under a starry sky with a large bright moon"><figcaption>"make it night with lots of stars and a big moon"</figcaption></figure>
@@ -110,7 +111,7 @@ nav{gap:0 24px}
 <h2 id="limits">What it can do, and what it can't</h2>
 <h3>Works well</h3>
 <ul class="points">
-<li><strong>Sky, weather and time of day:</strong> night, snow, a purple sunset.</li>
+<li><strong>Sky, weather and time of day:</strong> night, stars, a big moon, snow.</li>
 <li><strong>Your character:</strong> hair, clothes, colours.</li>
 <li><strong>Creatures and enemies:</strong> a dragon that flies beside you, zombies that chase you.</li>
 <li><strong>Rules:</strong> faster cars, things to collect, a score.</li>
@@ -119,13 +120,13 @@ nav{gap:0 24px}
 <ul class="points">
 <li><strong>A new map from nothing.</strong> Every world starts as ours and changes from there.</li>
 <li><strong>A whole game in one go.</strong> One try makes one change.</li>
-<li><strong>Your own 3D models, photos or sounds.</strong> New things are built from simple shapes, and the free tries read text only.</li>
+<li><strong>Your own 3D models or sounds.</strong> New things are built from simple shapes. Free tries read text only. With your own Anthropic key you can also show the AI a picture.</li>
 <li><strong>A file for Steam or an app store.</strong> Your world is a web page with its own link.</li>
 <li><strong>A perfect result every time.</strong> A change can miss or break something. The version before it stays in your list, so you can go back.</li>
 </ul>
 
 <h2 id="compare">OpenWorld next to other AI game makers</h2>
-<p>On 27 December 2026 we opened each page in a fresh browser, without signing in, and pressed its create button. Where there was a box for a wish, we typed "A small island with a village, a forest and a cave I can explore". This is what stood between us and the first world.</p>
+<p>On 27 December 2026 we opened each page in a fresh browser, without signing in. We pressed the create button on every page except Summer Engine, which is a program you download. Where there was a box for a wish, we typed "A small island with a village, a forest and a cave I can explore". This is what stood between us and the first world.</p>
 <table class="compare">
 <thead><tr><th scope="col">Maker</th><th scope="col">What you get</th><th scope="col">Before your first world</th><th scope="col">What is free</th></tr></thead>
 <tbody>
@@ -140,23 +141,26 @@ nav{gap:0 24px}
 
 <h2 id="pick">Which one to take</h2>
 <ul class="points">
-<li><strong>A new game from your own idea:</strong> PlayDrop, Rosebud AI, Tesana or Gamable. They build one from your description. OpenWorld can't do that.</li>
+<li><strong>A new game from your own idea:</strong> PlayDrop, Rosebud AI, Tesana or Gamable in the browser, or Summer Engine on your computer. They build one from your description. OpenWorld can't do that.</li>
 <li><strong>A game to sell on Steam:</strong> Summer Engine, or a paid plan of Rosebud AI or Tesana that exports for Windows.</li>
+<li><strong>A world to play in together:</strong> PlayDrop, Rosebud AI, Tesana and Summer Engine offer multiplayer. In OpenWorld everyone plays alone.</li>
+<li><strong>Code you can read and copy:</strong> OpenWorld is free and open source, <a href="https://github.com/fainir/open-world">here on GitHub</a>. Summer Engine keeps your whole project on your computer. Rosebud AI lets you download your code on its Pro plan and higher.</li>
 <li><strong>A big 3D world you change right now, without an account:</strong> OpenWorld.</li>
-<li><strong>Code you can read and copy:</strong> OpenWorld is open source under the MIT licence. <a href="https://github.com/fainir/open-world">Read it on GitHub</a>.</li>
 </ul>
 
 <h2 id="questions">Questions</h2>
 <h3>Is it free?</h3>
-<p>Playing is free and needs no account. So are two AI changes in 24 hours. All visitors share one budget for these, so it can run out for a while. If you have your own Anthropic key, you can use it for more changes, and Anthropic bills you. OpenWorld sells no paid plan. See <a href="/terms#costs">Terms &amp; costs</a>.</p>
+<p>Playing is free and needs no account. So are two AI changes in 24 hours. All visitors share one budget for these, so it can run out for a while. People on the same internet connection, for example at school, share four tries in 24 hours. If you have your own Anthropic key, you can use it for more changes, and Anthropic bills you. OpenWorld sells no paid plan. See <a href="/terms#costs">Terms &amp; costs</a>.</p>
 <h3>Is this an AI open world generator?</h3>
-<p>Not if you mean a map made from nothing. The world is already there, and the AI rewrites the part of the game's code that your wish needs. That is why a change takes seconds and not hours.</p>
+<p>Not if you mean a map made from nothing. The world is already there, and the AI rewrites the part of the game's code that your wish needs. That is why a change is usually ready in less than a minute.</p>
 <h3>Can I paste my whole game design?</h3>
-<p>Yes. One try builds the part you will notice first and offers the next ones. If the text is too long, the editor tells you before it uses up a try.</p>
+<p>You can paste it, but one try does not build all of it. The AI makes the part you can see best and then suggests what to add next. If the text is too long, the editor tells you before it uses up a try.</p>
 <h3>Does it work on a phone?</h3>
 <p>Yes. The world has an on-screen stick and buttons, and you can type a change there too.</p>
+<h3>Is my world saved?</h3>
+<p>Yes, in this browser on this device. When you come back, the game opens with your last world. If you clear the browser's data, you can lose it.</p>
 <h3>Can my friends play my world?</h3>
-<p>Yes. Press Share and send them the link. They need no account.</p>
+<p>Yes. Press Share and send them the link. They need no account. Everyone plays alone, so you can't meet in the same world.</p>
 <p><a class="button" href="#make">Make my world</a></p>
 
 <div class="fine">

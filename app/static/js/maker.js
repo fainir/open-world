@@ -4,6 +4,8 @@
   var form = document.getElementById('make');
   var box = document.getElementById('wish');
   var note = document.getElementById('wish-note');
+  // A new wish starts from the original world, so show people who have one the way back to it.
+  try { document.getElementById('wish-again').hidden = !localStorage.getItem('ow_current_version'); } catch (error) { /* no storage, no world */ }
   form.querySelectorAll('[data-wish]').forEach(function (idea) {
     idea.addEventListener('click', function () {
       box.value = idea.getAttribute('data-wish');

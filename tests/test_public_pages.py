@@ -79,7 +79,7 @@ class RosebudAlternative(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(doc.meta('og:url'), [PAGE])
         self.assertEqual(doc.meta('og:image'), ['https://open-world.gg/static/og-card.png'])
         self.assertEqual(doc.meta('twitter:card'), ['summary_large_image'])
-        for text in ['1 November 2026', 'Where Rosebud is stronger', 'Who should pick which',
+        for text in ['27 December 2026', 'Where Rosebud is stronger', 'Who should pick which',
                      'Rosebud is a trademark of its owner. OpenWorld is not affiliated with Rosebud.']:
             self.assertIn(text, r.text)
 
@@ -250,7 +250,7 @@ class WorldMaker(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_free_tries_it_promises_are_the_ones_the_server_gives(self):
         self.assertEqual(included_ai.ACTOR_LIMIT, 2)
-        self.assertIn('You have two free tries in 24 hours', self.response.text)
+        self.assertIn('You get two free tries in 24 hours', self.response.text)
         self.assertIn('two AI changes in 24 hours', self.response.text)
 
     async def test_the_wish_reaches_the_studio_without_standing_in_an_address(self):

@@ -645,7 +645,10 @@ async def _api_chat_impl(
     if req.current_version_id:
         selected = require_version(db, req.current_version_id, request, user, allow_shared=True)
         if session and selected.session_id != session.id:
-            raise HTTPException(400, "Start a new chat to branch another game")
+            # The browser remembers its newest world. Someone who opens an older one of theirs
+            # by its address goes on in that world's own chat.
+            try:session = require_session(db, selected.session_id, request, user)
+            except HTTPException:raise HTTPException(400, "Start a new chat to branch another game") from None
     record = None
     if included:
         proof = guest_hash(request)

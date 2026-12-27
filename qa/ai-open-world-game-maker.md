@@ -6,6 +6,10 @@
 
 A wish typed there, or one of five ideas, goes into the studio through this tab's storage (`ow_wish`), never through an address. The studio (`startWaitingWish` in `overlay.html`) takes it out of the storage first and then sends it through the normal edit box, so the same allowance, length limit and checks apply and a reload does not send it again. It starts from the base world, also for somebody who already has a version. With no free try left, with a text that is too long, or with the visitor's own key selected, the text waits in the editor and nothing is sent.
 
+Somebody who already has a world in this browser sees "You already have a world in this browser. Open it to add to it." The home page opens that last world. An older world keeps its address: opened there, a new change goes on in that world's own chat. Before, the server refused it with "Start a new chat to branch another game" (`test_an_older_world_goes_on_in_its_own_chat_and_a_foreign_one_does_not`; walked through in a browser with two worlds from this page and a third change on the first one).
+
+"Usually ready in less than a minute": the included edits of the 30 days before took 3 to 33 seconds each at the AI provider.
+
 Checks: `tests/test_public_pages.py` (`WorldMaker`) and `qa/check-world-maker.mjs` against `qa/local.py --lightweight-game --included-beta` at 320, 375 and 1280 px ([phone](ai-open-world-game-maker/page-375.jpg), [computer](ai-open-world-game-maker/page-1280.jpg), [while Claude works](ai-open-world-game-maker/working-375.jpg), [no try left](ai-open-world-game-maker/none-left-375.jpg)). With the real game file and a held answer, the request left at once and the world ran behind the progress card at 1280 and 375 px, without errors.
 
 ## The four pictures
@@ -30,6 +34,10 @@ Opened in a fresh Chrome on a Mac without signing in. No account was made anywhe
 | [Tesana](https://tesana.com/) | "Welcome to Tesana. Sign up to create and play games": Google, Discord or email | "any account can plan a game with the AI for free. Building it needs a paid plan or credits"; [prices](https://tesana.com/pricing): "Export for web, macOS & Windows" in the paid plans |
 | [Gamable](https://www.gamable.dev/open-world-game-maker) | a register page: email, password, date of birth, "Free account. No code. 30 seconds." | [Prices](https://www.gamable.dev/pricing): "Playing is free. The AI builds and changes your games with credits", 500 for $5. Nothing there says whether a new account gets some |
 | [Summer Engine](https://www.summerengine.com/ai-open-world-game-maker) | not pressed: a program for the computer ([download](https://www.summerengine.com/download): "Apple-silicon Macs (2020 or newer)", "Windows 10 or newer") | [Prices](https://www.summerengine.com/pricing): "Free App", "$6 in one-time welcome credits for hosted AI"; "export to Windows and macOS for Steam" |
+
+Multiplayer, in their own words: PlayDrop "2 to 4 friends arrive in the same world, each on their own device" and "rooms of up to 8 signed-in players"; Rosebud AI "Multiplayer included. Co-op and PvP without server setup"; Tesana "Hosting, multiplayer & in-game transactions built in"; Summer Engine "Ask for multiplayer and Summer runs a server for every match". Gamable's pages do not mention it. Summer Engine: "Describe the world you want and Summer Engine builds the terrain" and "a real 3D project on your machine".
+
+Rosebud's prices were read again in full for `/rosebud-alternative` on the same day: the free plan has 10,000 credits a week in place of 8,000; every other price and plan line on our page still holds.
 
 Read these pages again by March 27, 2027, or when somebody reports a mistake.
 

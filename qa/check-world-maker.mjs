@@ -32,6 +32,7 @@ for(const [width,options] of [[320,small],[375,phone],[1280,desktop]]){
  for(const picture of await p.locator('.worlds img').all()){await picture.scrollIntoViewIfNeeded();await p.waitForFunction(i=>!!(i.complete&&i.naturalWidth===880),await picture.elementHandle());}
  await p.evaluate(()=>scrollTo(0,0));
  if(width!==320)await p.screenshot({path:`qa/ai-open-world-game-maker/page-${width}.jpg`,type:'jpeg',quality:60,fullPage:true});
+ assert.equal(await p.locator('#wish-again').isVisible(),false,'a new visitor has no world yet');
  // An empty box says what to do and stays on the page.
  await go(p).click();assert.equal(await p.locator('#wish-note').textContent(),'Type a change first, or tap one of the ideas.');assert.equal(new URL(p.url()).pathname,PAGE);
  // An idea fills the box and can still be changed before it is sent.
@@ -48,7 +49,10 @@ for(const [width,options] of [[320,small],[375,phone],[1280,desktop]]){
  // Going back or loading again does not send it a second time.
  await p.goto(base+'/?preview=base');await p.locator('#ow-ideas-pill').waitFor();await p.waitForTimeout(500);await p.reload();await p.locator('#ow-ideas-pill').waitFor();await p.waitForTimeout(500);
  assert.equal(t.chats().length,1,'a reload sends nothing');
- // Someone who already has a version gets a fresh world for a new wish, typed by hand this time.
+ // Someone who already has a version sees the way back to it, and gets a fresh world for a new wish, typed by hand this time.
+ const first=await p.evaluate(()=>localStorage.getItem('ow_current_version'));
+ await p.goto(base+PAGE);await p.locator('#wish-again').waitFor();await layout(p,width+' returning');await p.locator('#wish-again a').click();await p.waitForURL(base+'/');
+ assert.equal(await p.evaluate(()=>localStorage.getItem('ow_current_version')),first,'the way back keeps the world');
  await p.goto(base+PAGE);await box(p).click();await p.keyboard.type('Make the cars blue');
  if(width===1280){await p.keyboard.press('Shift+Enter');await p.keyboard.type('and fast');await p.keyboard.press('Enter');}
  else{await p.keyboard.press('Enter');await p.keyboard.type('and fast');assert.equal(new URL(p.url()).pathname,PAGE,'Enter is a new line on a phone');await go(p).click();}
