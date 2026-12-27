@@ -53,6 +53,11 @@ const [reach] = numbers(told.FIRST_SIGHT, /The minigun in the player's hand reac
 const [throwSpeed, throwFall] = numbers(told.FIRST_SIGHT, /starts in front of their chest and flies level, along `fwd\(\)`, with (\d+) units a second and a gravity of (\d+)\. A person in the middle of the picture is then hit between their hips and their chest.*? Along `flyFwd\(\)` it misses/);
 const [thrownNear, thrownFar, launch, landsNear, landsFar] = numbers(told.FIRST_SIGHT, /A ramp from `mkRamp` throws a fast car (\d+) to (\d+) units far\. Set `ramps\[ramps\.length-1\]\.launch=(\d+)` right after it: then the car lands (\d+) to (\d+) units ahead/);
 assert.match(told.FIRST_SIGHT, /a cone twice as long as the body and at its end as wide as it is long/);
+const [flyBehind, flyAbove, rideBehind, rideAbove] = numbers(told.FIRST_SIGHT, /The camera stands (\d+) units behind a rider who flies and (\d+) above them, for other rides (\d+) and (\d+)\./);
+const cameraLine = told.FIRST_SIGHT.match(/place of its own in the line `(if\(cv\)\{camD=)`: its `camD` is as long as the ride, its `camH` a third of that/)[1];
+const [heartsTop, heartsLeft, heartsBig] = numbers(told.FIRST_SIGHT, /Five hearts stand in the top left corner \(`position:fixed;top:(\d+)px;left:(\d+)px;font-size:(\d+)px`\)/);
+const [counterTop] = numbers(told.FIRST_SIGHT, /stands at the top in the middle \(`position:fixed;top:(\d+)px;left:50%;transform:translateX\(-50%\)`\)/);
+const [ringsApart, ringsSpeed] = numbers(told.FIRST_SIGHT, /one second apart at its top speed \((\d+) units for `ms:(\d+)`\)/);
 const side = /`rgt\(\)` points to the player's (LEFT|RIGHT)/.exec(told.FIRST_SIGHT)[1];
 const ways = [...told.FIRST_SIGHT.matchAll(/`(yaw=0|-?Math\.PI(?:\/2)?)` (?:looks )?toward ([+-][xz])/g)].map(([, yaw, way]) => [turn(yaw.startsWith('yaw') ? yaw : `yaw=${yaw}`), way]);
 assert.equal(ways.length, 4, 'four directions are named');
@@ -73,6 +78,8 @@ assert.equal(places[0].yaw, Math.PI);
 
 const html = await readFile(game, 'utf8');
 assert.equal(html.split(told.START).length, 2, 'the lines to replace stand in the game once');
+assert.equal(html.split(cameraLine).length, 2, 'the line that places the camera behind a ride stands in the game once');
+assert.equal(html.split('id="fight-flash"').length, 2, 'the game has the red flash');
 const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
 window.game={scene,cam,P,V,getH,colBldg,startGame,spawnNPC,mkNPCMesh,npcs,bldgs,mkCar,charG,fwd,rgt,THREE,spawnV,nearestVehicle,mountVehicle,dismountVehicle,keys,terrain,sharks,sunDir,stand(x,z,turn){${told.ON_FOOT.replace(/-?\d+,getH\(.*?\)\+1,-?\d+/, 'x,getH(x,z)+1,z').replace('Math.PI', 'turn')};if(typeof hVel!=='undefined')hVel.set(0,0)},get yaw(){return yaw},set yaw(v){yaw=v},set pitch(v){pitch=v},flyFwd,WEAPONS,get weapon(){return currentWeapon},mkRamp,ramps};R.render=()=>{};
 ${html.slice(end)}`; };
@@ -295,9 +302,20 @@ try {
     const ramp = game.mkRamp(x + fwd().x * (20 + 3 * size), z + fwd().z * (20 + 3 * size), yaw, size); if (own) ramps[ramps.length - 1].launch = launch;
     let high = 0, far = 0; game.keys.KeyW = true; car.speed = car.def.ms;
     for (let ticks = 0; ticks < 1500 && !far; ticks++) { play(1); const on = Math.hypot(P.x - x, P.z - z) - 20 - 6 * size; high = Math.max(high, P.y - getH(P.x, P.z)); if (on > 2 * size && P.y - getH(P.x, P.z) < .3) far = on; }
-    game.keys.KeyW = false; game.dismountVehicle(); car.mesh.position.y = -900; ramps.pop(); game.scene.remove(ramp); return { size, own, high: Math.round(high), far: Math.round(far) };
+    game.keys.KeyW = false; game.dismountVehicle(); car.mesh.position.set(9000, -900, 9000); ramps.pop(); game.scene.remove(ramp); return { size, own, high: Math.round(high), far: Math.round(far) };
   })), [places[0], [1, 2, 3], launch]);
   const gun = await tab.evaluate(() => [game.weapon, game.WEAPONS[game.weapon].range]);
+  // How far behind and above a rider does the camera stand, and how fast does a ride get that has the top speed of the text?
+  const riding = await tab.evaluate(([{ x, z, yaw }, speed]) => {
+    const { P, cam, keys } = game, sit = (type, ticks) => { game.stand(x, z, yaw); game.spawnV(type, x, z, yaw + Math.PI / 2); play(2); const ride = game.nearestVehicle(); if (ride.type !== type) throw Error(`sits on ${ride.type}`); game.mountVehicle(ride); play(ticks); return ride; };
+    const rest = type => { const ride = sit(type, 1); for (let i = 0; i < 240; i++) { ride.speed = 0; play(1); } const far = [Math.hypot(cam.position.x - P.x, cam.position.z - P.z), cam.position.y - P.y]; game.dismountVehicle(); ride.mesh.position.set(9000, -900, 9000); return far.map(n => +n.toFixed(1)); };
+    const air = rest('helicopter'), ground = rest('car'), ride = sit('helicopter', 1), usual = ride.def.ms; ride.def.ms = speed; keys.ShiftLeft = false;
+    ride.speed = speed; play(30); const from = P.clone(); play(60); const second = +P.distanceTo(from).toFixed(0); ride.def.ms = usual; game.dismountVehicle(); ride.mesh.position.set(9000, -900, 9000);
+    return { air, ground, second };
+  }, [places[0], ringsSpeed]);
+  console.log(`the camera stands ${riding.air.join(' behind and ')} above a rider who flies, ${riding.ground.join(' behind and ')} above a driver; a ride with ms:${ringsSpeed} flies ${riding.second} units in a second`);
+  assert.ok(Math.abs(riding.air[0] - flyBehind) < 3 && Math.abs(riding.air[1] - flyAbove) < 1.5 && Math.abs(riding.ground[0] - rideBehind) < 1.5 && Math.abs(riding.ground[1] - rideAbove) < 1, 'the camera stands behind a rider where the text says');
+  assert.ok(Math.abs(riding.second - ringsApart) < ringsApart / 4, 'a ride needs about a second from ring to ring');
   console.log(`something thrown is ${thrown.fwd.join(' ')} above the ground where it reaches a person, along flyFwd() ${thrown.flyFwd.join(' ')}; of a rider's wide fire ${fire.wide.join(' and ')}% is not hidden, of a thin one ${fire.thin.join(' and ')}%; the first gun is the ${gun[0]} and reaches ${gun[1]}`);
   console.log(`a fast car on a ramp of size 1, 2, 3: ${jumps.map(j => `${j.own ? 'with the throw of the text' : 'as built'} ${j.high} high and ${j.far} far`).join(', ')}`);
   assert.ok(Math.min(...thrown.fwd) > .8 && Math.max(...thrown.fwd) < 1.5, 'what a walking player throws level hits a person in the middle of the picture between the hips and the chest');
@@ -320,10 +338,23 @@ try {
   const large = [-500, -400, 865, 1165]; // a track over all of the free meadow
   levels.push([places[0], large.map((at, i) => at + (i % 2 ? margin : -margin)), meadowHigh, large]);
   assert.equal(html.split(first).length, 2, 'the line that the text asks to add has its place once');
-  body = page(html.replace(first, first + levels.toReversed().map(([, [a, b, c, d], high]) => `  if(x>${a}&&x<${b}&&z>${c}&&z<${d})return ${high};\n`).join('')));
+  // In the same page a ride 46 units long gets the place for the camera that the text gives it.
+  const longRide = 46, own = html.replace(cameraLine, `${cameraLine}cv.type==='helicopter'?${longRide}:`).replace(/(;camH=)(cv\.def\.pt)/, `$1cv.type==='helicopter'?${longRide / 3}:$2`);
+  assert.equal(own.length - html.length, 2 * "cv.type==='helicopter'?46:".length + `${longRide / 3}`.length - 2, 'the camera can be placed for one ride');
+  body = page(own.replace(first, first + levels.toReversed().map(([, [a, b, c, d], high]) => `  if(x>${a}&&x<${b}&&z>${c}&&z<${d})return ${high};\n`).join('')));
   await tab.reload();
   await tab.waitForFunction(() => Boolean(window.game));
   await tab.evaluate(() => { play(2); game.startGame(); play(60); });
+  const long = await tab.evaluate(([{ x, z, yaw }, long, [top, left, big], counterTop]) => {
+    const { P, cam, fwd, THREE } = game; game.stand(x, z, yaw); game.spawnV('helicopter', x, z, yaw + Math.PI / 2); play(2); const ride = game.nearestVehicle(); game.mountVehicle(ride);
+    for (let i = 0; i < 300; i++) { ride.speed = 0; play(1); }
+    cam.updateMatrixWorld(); const ends = [-.5, 0, .5].map(part => { const at = P.clone().addScaledVector(fwd(), long * part).project(cam); return at.z < 1 && Math.abs(at.x) < 1 && Math.abs(at.y) < 1; });
+    game.dismountVehicle(); ride.mesh.position.set(9000, -900, 9000);
+    const taken = [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return !e.children.length && e.textContent.trim() && r.width && s.visibility !== 'hidden' && +s.opacity > .05 && (r.left < left + 7 * big && r.top < top + 1.5 * big || r.right > innerWidth / 2 - 120 && r.left < innerWidth / 2 + 120 && r.top < counterTop + 1.5 * big); }).map(e => e.id || e.textContent.slice(0, 20));
+    return { ends, taken };
+  }, [places[0], longRide, [heartsTop, heartsLeft, heartsBig], counterTop]);
+  console.log(`a ride ${longRide} long, with the camera as far behind as it is long: ${long.ends.every(Boolean) ? 'all of it' : 'NOT all of it'} is in the picture; in the corner of the hearts and in the middle above stands ${long.taken.join(', ') || 'nothing'}`);
+  assert.deepEqual(long, { ends: [true, true, true], taken: [] }, 'a long ride is seen from its tail to its head, and the places of the hearts and of a counter are free');
   for (const [{ name, x, z, yaw }, patch, high, [a, b, c, d] = patch] of levels) {
     const r = await tab.evaluate(([x, z, yaw, a, b, c, d, high, higher, flat]) => {
       const { THREE, P, terrain, fwd } = game, ray = new THREE.Raycaster(), top = high + higher; let grass = -1e9; terrain.updateMatrixWorld();
