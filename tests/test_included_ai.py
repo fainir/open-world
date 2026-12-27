@@ -220,34 +220,23 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_wish_over_the_limit_costs_nothing(self):
         with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate') as provider:
-            result = await self.post({**self.payload, 'message': 'x' * 16001})
+            result = await self.post({**self.payload, 'message': 'x' * 40001})
             self.assertEqual(result.status_code, 422)
             provider.assert_not_called()
             allowance = await self.client.get('/api/creation-allowance', headers=self.headers)
         self.assertEqual(allowance.json()['remaining'], 2)
 
-    async def test_a_wish_too_long_for_a_grown_world_says_how_much_to_cut(self):
-        previous = self.db.get(GameVersion, self.payload['current_version_id'])
-        world = Path(os.environ['VERSIONS_DIR'], previous.file_path)
-        async def answer(room, wish):
-            world.write_text('OLD_BETA_MARKER' + 'x' * (beta.MAX_CONTEXT_BYTES - 17000 - room))
-            with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'build_opener') as opener:
-                result = await self.post({**self.payload, 'message': wish, 'request_id': str(uuid.uuid4())})
-                allowance = await self.client.get('/api/creation-allowance', headers=self.headers)
-                opener.assert_not_called()
-            self.assertEqual((result.status_code, result.json()['code'], result.json()['dispatched']), (413, 'context_limit', False))
-            self.assertEqual(allowance.json()['remaining'], 2)
-            return result.json()['detail']
-        self.assertIn('This game is too large', await answer(-3000, 'Add a small blue building'))
-        text = await answer(4000, 'A rule. ' * 1000)
-        cut = int(re.search(r'about ([\d,]+) characters too long', text)[1].replace(',', ''))
-        self.assertIn('This did not use up a try.', text)
-        with patch.object(beta, 'ready', return_value=True), patch('app.backend.portfolio_signing.sign', return_value='signed'), patch.object(beta, 'build_opener') as opener:
-            opener.return_value.open.side_effect = OSError('no network in tests')
-            shorter = ('A rule. ' * 1000)[:8000 - cut]
-            result = await self.post({**self.payload, 'message': shorter, 'request_id': str(uuid.uuid4())})
-            opener.return_value.open.assert_called_once()  # cut by that much, it goes out
-        self.assertEqual(result.json()['code'], 'outcome_unknown')
+    async def test_a_world_far_over_the_wire_limit_is_still_edited(self):
+        game = (Path(__file__).parents[1] / 'index.html').read_text()
+        castle = '// ══════════════ CASTLE ══════════════\nconst castleParts=[];\n' + '\n'.join(
+            f'function castleWall{n}(){{castleParts.push(box({n},4,1,0x887766))}}' for n in range(5000)) + '\n'
+        mark = '// ══════════════ ZIPLINE NETWORK ══════════════\n'
+        world = game.replace(mark, castle + mark)
+        self.assertGreater(len(world.encode()), beta.MAX_CONTEXT_BYTES)
+        result, saved, provider = await self.edit(world, f'<<<SEARCH\n{mark}===\nconst smallBlueBuilding=1;\n{mark}>>>SEARCH')
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(saved, world.replace(mark, 'const smallBlueBuilding=1;\n' + mark))
+        self.assertLess(len(provider.call_args.args[1][-1]['content']), 175_000)
 
     async def test_pre_dispatch_refusal_does_not_consume(self):
         with patch.object(beta,'ready',return_value=True),patch.object(beta,'generate',side_effect=beta.IncludedError('budget','Shared beta budget unavailable',dispatched=False)) as provider:
@@ -376,24 +365,34 @@ class GatewayTransport(unittest.TestCase):
         self.assertLessEqual(len(body), beta.MAX_CONTEXT_BYTES)
         return json.loads(body)['input']['messages']
 
-    def test_the_longest_wish_the_page_allows_fits_beside_todays_game(self):
+    def sent(self, wish, talk=()):
         from app.backend.agent import run_agent
-        wish = ('- A rule of my game: \u201cbig\u201d waves.\n' * 500)[:16000]
         seen = {}
         def provider(system, messages):
             seen['sent'] = self.wire(system, messages)
             raise beta.IncludedError('stop', 'stop')
         with self.assertRaises(beta.IncludedError):
-            run_agent('', wish, SimpleNamespace(messages=[SimpleNamespace(role='user', content=wish)]), None,
+            run_agent('', wish, SimpleNamespace(messages=[SimpleNamespace(**m) for m in [*talk, {'role': 'user', 'content': wish}]]), None,
                       str(Path(__file__).parents[1] / 'index.html'), included_provider=provider)
-        self.assertEqual([m['content'].count(wish) for m in seen['sent']], [1])
+        return seen['sent']
 
-    def test_the_oldest_messages_go_first_when_a_grown_world_leaves_no_room(self):
-        talk = [{'role': role, 'content': role[0] * 9000} for role in ('user', 'assistant', 'user', 'assistant')]
-        for spare, kept in ((40000, 4), (20000, 2), (9500, 0)):
-            with self.subTest(spare=spare):
-                now = {'role': 'user', 'content': 'x' * (beta.MAX_CONTEXT_BYTES - spare)}
-                self.assertEqual(self.wire('Synthetic system', talk + [now]), talk[4 - kept:] + [now])
+    def test_the_longest_wish_the_page_allows_leaves_most_of_the_room_to_the_game(self):
+        for rule, least in (('- A rule of my game: \u201cbig\u201d waves.\n', 100_000), ('\u05d7\u05d5\u05e7 \u05d1\u05de\u05e9\u05d7\u05e7 ', 99_000)):
+            with self.subTest(rule=rule):
+                wish = (rule * 4000)[:40000]
+                text = self.sent(wish)[-1]['content']
+                self.assertEqual(text.count(wish), 1)
+                shown = text[text.index('<current_game_code>'):text.index('</current_game_code>')]
+                self.assertGreater(len(shown), least)
+                self.assertLess(len(text) + len(wish.encode()) - len(wish), 183_000)  # 100,000 tokens, where the price goes up
+
+    def test_the_oldest_messages_go_first_when_they_would_crowd_out_the_game(self):
+        talk = [{'role': role, 'content': f'{number} {role} ' + 'x' * 18000} for number, role in enumerate(('user', 'assistant', 'user', 'assistant'))]
+        for wish, kept in (('Add a tree', 2), ('A long rule. ' * 1000, 2), ('A long rule. ' * 3000, 0)):
+            with self.subTest(wish=len(wish)):
+                sent = self.sent(wish, talk)
+                self.assertEqual(sent[:-1], talk[4 - kept:])
+                self.assertEqual(sum(m['content'].count(wish) for m in sent), 1)
 
     def test_terminal_gateway_failure_requires_matching_dispatched_proof(self):
         from io import BytesIO

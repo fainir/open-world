@@ -860,7 +860,7 @@ input.addEventListener('input',()=>{input.style.height='auto';input.style.height
 
 // One edit reads up to this many characters; ChatRequest in app/backend/main.py has the same number.
 // People paste whole game designs: say what fits while the text is still in the box, before any request.
-const MAX_WISH=16000,lengthNote=$('ow-length-note');
+const MAX_WISH=40000,lengthNote=$('ow-length-note');
 function wishTooLong(){
   const size=input.value.length>MAX_WISH?[...input.value.trim()].length:0,over=size>MAX_WISH;
   lengthNote.textContent=over?'This text has '+size.toLocaleString('en')+' characters and one edit can read '+MAX_WISH.toLocaleString('en')+'. Keep the part you want to see first, then send the rest as your next edit.':'';

@@ -148,7 +148,7 @@ class PrivateAccess(unittest.IsolatedAsyncioTestCase):
     async def test_body_and_model_bounds(self):
         r=await self.client.post('/api/chat',content=b'x'*(8*1024*1024+1))
         self.assertEqual(r.status_code,413)
-        r=await self.client.post('/api/chat',json={'message':'x'*16001,'api_key':'synthetic-key'})
+        r=await self.client.post('/api/chat',json={'message':'x'*40001,'api_key':'synthetic-key'})
         self.assertEqual(r.status_code,422)
         r=await self.client.post('/api/chat',json={'message':'x','api_key':'synthetic-key','image':{'data':'PHN2Zz4=','media_type':'image/svg+xml'}})
         self.assertEqual(r.status_code,422)

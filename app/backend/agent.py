@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.backend.models import GameVersion, ChatMessage, ChatSession
 from app.backend.database import DATA_DIR
+from app.backend.focus import HIDDEN, LEAST, LIMIT, RULE, focus, spoken_words, unfold
 from app.backend.recovery import PUBLICATION_LOCK
 
 _default_versions = os.path.join(os.path.dirname(os.path.dirname(__file__)), "versions")
@@ -292,7 +293,7 @@ def _minify_game_code(code: str) -> str:
 # end it; before, the next block's own lines were saved as game code.
 PATCH_START = re.compile(r"<<<SEARCH[ \t]*\n")
 PATCH_BLOCK = re.compile(
-    r"<<<SEARCH[ \t]*\n(.*?)\n===[ \t]*\n(.*?)"
+    r"<<<SEARCH[ \t]*\n(?>(.*?)\n===[ \t]*\n)(.*?)"
     r"(?:\n?>>>(?:SEARCH|REPLACE)\b|(?=\n?(?:<<<SEARCH[ \t]*\n|<(?:description|suggestions)>)))",
     re.DOTALL,
 )
@@ -300,12 +301,14 @@ PATCH_BLOCK = re.compile(
 PATCH_MARK = re.compile(r"^[ \t]*(?:(?:<<<|>>>)[ \t]*[A-Z]{3,}.*|={3,}[ \t]*|`{3,}\w*[ \t]*)$", re.MULTILINE)
 
 
-def _locate_anchor(code: str, search_text: str) -> Optional[tuple[int, int]]:
+def _locate_anchor(code: str, search_text: str, titles: bool = False) -> Optional[tuple[int, int]]:
     """Return the span of the one place an anchor names, or None.
 
     A copied anchor often differs from the source only in indentation, trailing
     spaces or blank lines. That still names one place, so accept it when exactly
-    one place matches. Anything ambiguous or missing is refused.
+    one place matches. With titles, so does a section title (// ═══ SKY ═══) quoted
+    with a word more or less: it is only a comment, and no code runs across it.
+    Anything ambiguous or missing is refused.
     """
     words = search_text.split()
     if not words:
@@ -316,6 +319,14 @@ def _locate_anchor(code: str, search_text: str) -> Optional[tuple[int, int]]:
     if search_text in code:
         return None
     matches = list(islice(re.finditer(r"\s+".join(map(re.escape, words)), code), 2))
+    if titles and not matches and RULE.match(search_text) and "\n" not in search_text.strip():
+        said, numbers, near = set(spoken_words(search_text)), re.findall(r"\d+", search_text), []
+        for line in re.finditer(r"^[ \t]*//.*$", code, re.MULTILINE):
+            if RULE.match(line[0]) and re.findall(r"\d+", line[0]) == numbers:
+                title = set(spoken_words(line[0]))
+                if len(said & title) > 1 and (said <= title or title <= said) and len(said ^ title) < 3:
+                    near.append(line.span())
+        return near[0] if len(near) == 1 else None
     return matches[0].span() if len(matches) == 1 else None
 
 
@@ -347,6 +358,7 @@ def run_agent(
     if len(game_code.encode("utf-8")) > 4 * 1024 * 1024:
         return {"error": "This game is too large to edit safely.", "not_dispatched": True}
     game_code_for_prompt = game_code if included_provider else _minify_game_code(game_code)
+    hidden = {}
 
     # Build conversation history from session (limit to last 6 messages to save tokens).
     # The wish itself is already saved in the session and goes out below with the game,
@@ -368,6 +380,18 @@ def run_agent(
                 content = f"[Applied changes: {desc_match.group(1).strip()}]"
         history.append({"role": msg.role, "content": content})
 
+    if included_provider:
+        # Earlier messages are only background: when long ones would crowd out the game, the oldest go first.
+        # Bytes, because a letter of Arabic or Hebrew costs about as many tokens as two of English.
+        room = LIMIT - len(user_message.encode())
+        while history and (history[0]["role"] != "user" or sum(len(m["content"].encode()) for m in history) > room - LEAST):
+            history.pop(0)
+        with open(BASE_GAME_PATH, "r", encoding="utf-8") as f:
+            base = f.read()
+        game_code_for_prompt, hidden = focus(
+            game_code, user_message, " ".join(m["content"] for m in history if m["role"] == "user"), base,
+            max(LEAST, room - sum(len(m["content"].encode()) for m in history)))
+
     # Build the current message
     current_text = f"""Here is the current game code:
 
@@ -380,7 +404,11 @@ User request: {user_message}
 Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and <suggestions> tags."""
     if included_provider:
         current_text += (
-            "\nThe current_game_code block is the exact original source. Copy SEARCH text literally, "
+            ("\nThe current_game_code block holds the exact original source of the parts this request may need, in their "
+             "original order. A line that starts with //// HIDDEN stands for lines you cannot see and lists what they define: "
+             "those names exist and you can use them. Never search for code that is not shown, and never remove or repeat a "
+             "//// HIDDEN line. " if hidden else "\nThe current_game_code block is the exact original source. ") +
+            "Copy SEARCH text literally, "
             "including indentation and comments; use enough context to occur exactly once inside that block. "
             "Do not normalize whitespace or replace an abbreviated/imagined CSS section. "
             "For game changes, use the shortest exact unique SEARCH anchors and keep each REPLACE block compact. "
@@ -391,7 +419,7 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
             "with only text, a question or a plan. When a request names a character, game or brand that belongs to "
             "someone else, make an original one with its own name and look."
         )
-        unique_anchors = [anchor for anchor in ('</head>', '</body>', '</html>') if game_code.count(anchor) == 1]
+        unique_anchors = [anchor for anchor in ('</head>', '</body>', '</html>') if game_code_for_prompt.count(anchor) == 1]
         if unique_anchors:
             current_text += "\nThese exact HTML insertion anchors each occur once in the source: " + ', '.join(unique_anchors) + ". Prefer a small insertion when it satisfies the request; preserve existing gameplay code."
 
@@ -416,7 +444,8 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
     # Call Claude API
     try:
         if included_provider:
-            response = included_provider(SYSTEM_PROMPT, messages)
+            system = SYSTEM_PROMPT.replace("You receive the FULL game HTML", "You receive the parts of the game HTML that matter here") if hidden else SYSTEM_PROMPT
+            response = included_provider(system, messages)
         else:
             client = anthropic.Anthropic(api_key=api_key, timeout=90.0, max_retries=0)
             response = client.messages.create(
@@ -440,8 +469,8 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
     # The reply is the text blocks; Opus 5.5 puts a thinking block first.
     response_text = "".join(block.text for block in response.content if block.type == "text")
 
-    # Apply SEARCH/REPLACE patches
-    new_code = game_code
+    # Apply SEARCH/REPLACE patches to the text Claude saw, then put the parts it did not see back
+    new_code = game_code_for_prompt if hidden else game_code
     patches = PATCH_BLOCK.findall(response_text)
     if len(patches) != len(PATCH_START.findall(response_text)):
         return {"error": "The proposed edit was not complete. No game changes were saved."}
@@ -452,12 +481,15 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
         for search_text, replace_text in patches:
             if PATCH_MARK.search(replace_text):
                 return {"error": "The proposed edit was not complete. No game changes were saved."}
-            place = _locate_anchor(new_code, search_text)
-            if not place:
+            place = _locate_anchor(new_code, search_text, titles=bool(included_provider))
+            if not place or hidden and any(m.start() < edge < m.end() for m in HIDDEN.finditer(new_code) for edge in place):
                 return {"error": "The proposed edit did not match uniquely. No game changes were saved."}
             new_code = new_code[: place[0]] + replace_text + new_code[place[1] :]
+        if hidden:
+            new_code = unfold(new_code, hidden)
+            if new_code is None:
+                return {"error": "The proposed edit was not complete. No game changes were saved."}
         if new_code == game_code:
-            # None of the patches matched - try the fallback
             return {
                 "error": None,
                 "message": "The AI suggested changes but they couldn't be applied (search text not found). Please try rephrasing your request.",
@@ -469,9 +501,9 @@ Remember: Use SEARCH/REPLACE blocks to make changes. Then add <description> and 
         code_match = re.search(
             r"<game_code>(.*?)</game_code>", response_text, re.DOTALL
         )
-        if code_match:
+        if code_match and not hidden:
             new_code = code_match.group(1).strip()
-        elif (
+        elif not hidden and (
             "<!DOCTYPE html>" in response_text.lower()
             or "<html" in response_text.lower()
         ):
