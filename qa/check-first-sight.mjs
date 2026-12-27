@@ -49,13 +49,13 @@ const [person, car, houseLow, houseHigh] = numbers(told.FIRST_SIGHT, /person is 
 const [crowd, vanish] = numbers(told.FIRST_SIGHT, /only (\d+) more are made, and those more than (\d+) units/);
 const [groundX1, groundX2, groundZ1, groundZ2, meadowHigh, beachHigh, desertHigh] = numbers(told.FIRST_SIGHT, /`if\(x>(-?\d+)&&x<(-?\d+)&&z>(\d+)&&z<(\d+)\)return ([\d.]+);` \(elsewhere with the height ([\d.]+) on the beach, ([\d.]+) in the desert\)/);
 const [higher] = numbers(told.FIRST_SIGHT, /lies ([\d.]+) higher/);
-const [reach] = numbers(told.FIRST_SIGHT, /The minigun in the player's hand reaches only (\d+) units/);
+const [harm, reach] = numbers(told.FIRST_SIGHT, /The minigun in the player's hand takes (\d+) health a second, so a single attacker has \d+ and each of several has \d+\. It reaches only (\d+) units/);
 const [throwSpeed, throwFall] = numbers(told.FIRST_SIGHT, /starts in front of their chest and flies level, along `fwd\(\)`, with (\d+) units a second and a gravity of (\d+)\. A person in the middle of the picture is then hit between their hips and their chest.*? Along `flyFwd\(\)` it misses/);
 const [thrownNear, thrownFar, launch, landsNear, landsFar] = numbers(told.FIRST_SIGHT, /A ramp from `mkRamp` throws a fast car (\d+) to (\d+) units far\. Set `ramps\[ramps\.length-1\]\.launch=(\d+)` right after it: then the car lands (\d+) to (\d+) units ahead/);
 assert.match(told.FIRST_SIGHT, /a cone twice as long as the body and at its end as wide as it is long/);
 const [flyBehind, flyAbove, rideBehind, rideAbove] = numbers(told.FIRST_SIGHT, /The camera stands (\d+) units behind a rider who flies and (\d+) above them, for other rides (\d+) and (\d+)\./);
 const cameraLine = told.FIRST_SIGHT.match(/place of its own in the line `(if\(cv\)\{camD=)`: its `camD` is as long as the ride, its `camH` a third of that/)[1];
-const [heartsTop, heartsLeft, heartsBig] = numbers(told.FIRST_SIGHT, /Five hearts stand in the top left corner \(`position:fixed;top:(\d+)px;left:(\d+)px;font-size:(\d+)px`\)/);
+const [heartsTop, heartsLeft, heartsBig] = numbers(told.FIRST_SIGHT, /Five hearts stand in the top left corner \(`position:fixed;top:(\d+)px;left:(\d+)px;font-size:(\d+)px;color:#f35`\)/);
 const [counterTop] = numbers(told.FIRST_SIGHT, /stands at the top in the middle \(`position:fixed;top:(\d+)px;left:50%;transform:translateX\(-50%\)`\)/);
 const [ringsApart, ringsSpeed] = numbers(told.FIRST_SIGHT, /one second apart at its top speed \((\d+) units for `ms:(\d+)`\)/);
 const side = /`rgt\(\)` points to the player's (LEFT|RIGHT)/.exec(told.FIRST_SIGHT)[1];
@@ -304,7 +304,7 @@ try {
     for (let ticks = 0; ticks < 1500 && !far; ticks++) { play(1); const on = Math.hypot(P.x - x, P.z - z) - 20 - 6 * size; high = Math.max(high, P.y - getH(P.x, P.z)); if (on > 2 * size && P.y - getH(P.x, P.z) < .3) far = on; }
     game.keys.KeyW = false; game.dismountVehicle(); car.mesh.position.set(9000, -900, 9000); ramps.pop(); game.scene.remove(ramp); return { size, own, high: Math.round(high), far: Math.round(far) };
   })), [places[0], [1, 2, 3], launch]);
-  const gun = await tab.evaluate(() => [game.weapon, game.WEAPONS[game.weapon].range]);
+  const gun = await tab.evaluate(() => [game.weapon, game.WEAPONS[game.weapon].range, game.WEAPONS[game.weapon].fireRate * game.WEAPONS[game.weapon].dmg]);
   // How far behind and above a rider does the camera stand, and how fast does a ride get that has the top speed of the text?
   const riding = await tab.evaluate(([{ x, z, yaw }, speed]) => {
     const { P, cam, keys } = game, sit = (type, ticks) => { game.stand(x, z, yaw); game.spawnV(type, x, z, yaw + Math.PI / 2); play(2); const ride = game.nearestVehicle(); if (ride.type !== type) throw Error(`sits on ${ride.type}`); game.mountVehicle(ride); play(ticks); return ride; };
@@ -322,7 +322,7 @@ try {
   assert.ok(Math.min(...thrown.flyFwd) < 0 && Math.max(...thrown.flyFwd) > person, 'along flyFwd() it goes into the ground or over their head');
   assert.ok(Math.min(...fire.wide) > 50 && Math.max(...fire.thin) < Math.min(...fire.wide) / 2, 'a wide fire is seen beside the body that makes it, a thin one is not');
   assert.ok(jumps.every(j => j.own ? j.far >= landsNear && j.far <= landsFar : j.far >= thrownNear && j.far <= thrownFar), 'a car lands behind a ramp where the text says');
-  assert.deepEqual(gun, ['minigun', reach], 'the first gun reaches as far as the text says');
+  assert.deepEqual(gun, ['minigun', reach, harm], 'the first gun reaches as far and hits as hard as the text says');
 
   // A crowd that an edit makes while the game loads.
   await tab.reload();
