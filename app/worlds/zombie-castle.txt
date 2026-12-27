@@ -1,0 +1,139 @@
+title: Zombie Night at the Castle
+about: It is dark, zombies come across the meadow, and a castle with an open gate stands in front of you.
+place: 1
+typed: make it night and add zombies that chase me
+typed: add a castle
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Zombie Night at the Castle</title>
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>ZOMBIE NIGHT AT THE CASTLE</h1>
+>>>SEARCH
+<<<SEARCH
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0xb0d4ee,0.00020);
+===
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x101a30,0.00035);
+>>>SEARCH
+<<<SEARCH
+fragmentShader:`uniform vec3 sunDir;varying vec3 vD;void main(){vec3 d=normalize(vD);float y=d.y;vec3 top=vec3(0.28,0.52,0.92),mid=vec3(0.50,0.72,0.96),hor=vec3(0.78,0.88,0.96);vec3 col=y>0.0?mix(hor,mix(mid,top,pow(y,0.5)),smoothstep(0.0,0.4,y)):mix(hor,vec3(0.45,0.55,0.7),min(-y*2.0,1.0));float sd=dot(d,sunDir);col+=vec3(1,0.95,0.8)*pow(max(sd,0.0),900.0)*3.0;col+=vec3(1,0.85,0.5)*pow(max(sd,0.0),80.0)*0.5;col+=vec3(1,0.7,0.3)*pow(max(sd,0.0),8.0)*0.12;col=mix(col,vec3(0.95,0.92,0.86),pow(1.0-abs(y),10.0)*0.5);gl_FragColor=vec4(col,1);}`
+===
+fragmentShader:`uniform vec3 sunDir;varying vec3 vD;void main(){vec3 d=normalize(vD);float y=d.y;vec3 top=vec3(0.01,0.02,0.07),mid=vec3(0.03,0.05,0.12),hor=vec3(0.08,0.10,0.18);vec3 col=y>0.0?mix(hor,mix(mid,top,pow(y,0.5)),smoothstep(0.0,0.4,y)):mix(hor,vec3(0.45,0.55,0.7),min(-y*2.0,1.0));float sd=dot(d,sunDir);col+=vec3(0.7,0.8,1.0)*pow(max(sd,0.0),900.0)*0.3;col+=vec3(0.4,0.5,0.8)*pow(max(sd,0.0),80.0)*0.1;col+=vec3(1,0.7,0.3)*pow(max(sd,0.0),8.0)*0.12;col=mix(col,vec3(0.95,0.92,0.86),pow(1.0-abs(y),10.0)*0.5);gl_FragColor=vec4(col,1);}`
+>>>SEARCH
+<<<SEARCH
+const sun=new THREE.DirectionalLight(0xffeedd,3.0);
+===
+const sun=new THREE.DirectionalLight(0x8899cc,0.6);
+>>>SEARCH
+<<<SEARCH
+scene.add(new THREE.AmbientLight(0x88aacc,1.5));
+scene.add(new THREE.HemisphereLight(0x99ccff,0x88aa66,1.0));
+===
+scene.add(new THREE.AmbientLight(0x2a3a66,0.8));
+scene.add(new THREE.HemisphereLight(0x3a4f80,0x1a2a18,0.6));
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-450,getH(-450,862)+1,862);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+  updateNPCs(dt);
+===
+  updateNPCs(dt);
+  updateZombies(dt);
+>>>SEARCH
+<<<SEARCH
+// ══════════════ LOOP ══════════════
+===
+// ══════════════ LOOP ══════════════
+// ══════════════ MEADOW CASTLE (stands in front of the start) ══════════════
+(function buildMeadowCastle(){
+  const g=new THREE.Group();g.name='meadowcastle';
+  const cx=-450,cz=950,hw=28,wH=12,wT=2.5,gh=getH(cx,cz);
+  const stoneM=new THREE.MeshStandardMaterial({color:0x8a8a80,roughness:.9});
+  const roofM=new THREE.MeshStandardMaterial({color:0x553322,roughness:.8});
+  const addWall=(x,z,w,d)=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,wH,d),stoneM);
+    m.position.set(x,gh+wH/2,z);m.castShadow=true;g.add(m);
+    _addBldg({minX:x-w/2-.3,maxX:x+w/2+.3,minZ:z-d/2-.3,maxZ:z+d/2+.3,h:gh+wH});
+  };
+  // Near wall has a gate gap in the middle; the other walls are solid
+  addWall(cx-16,cz-hw,24,wT);addWall(cx+16,cz-hw,24,wT);
+  addWall(cx,cz+hw,2*hw,wT);addWall(cx-hw,cz,wT,2*hw);addWall(cx+hw,cz,wT,2*hw);
+  // Battlements on every wall, merged into one mesh
+  const _cr=new THREE.BoxGeometry(2,2,2.5);const cren=[];
+  for(let i=-hw+2;i<=hw-2;i+=5){
+    if(Math.abs(i)>4)cren.push(geoAt(_cr,cx+i,gh+wH+1,cz-hw));
+    cren.push(geoAt(_cr,cx+i,gh+wH+1,cz+hw));
+    cren.push(geoAt(_cr,cx-hw,gh+wH+1,cz+i));
+    cren.push(geoAt(_cr,cx+hw,gh+wH+1,cz+i));
+  }
+  g.add(new THREE.Mesh(mergeGeometries(cren),stoneM));
+  // Four corner towers with pointed roofs
+  const towerGeo=new THREE.CylinderGeometry(4,4.5,18,10),coneGeo=new THREE.ConeGeometry(5,6,10);
+  for(const[tx,tz] of[[cx-hw,cz-hw],[cx+hw,cz-hw],[cx-hw,cz+hw],[cx+hw,cz+hw]]){
+    const t=new THREE.Mesh(towerGeo,stoneM);t.position.set(tx,gh+9,tz);t.castShadow=true;g.add(t);
+    const r=new THREE.Mesh(coneGeo,roofM);r.position.set(tx,gh+21,tz);g.add(r);
+    _addBldg({minX:tx-4.5,maxX:tx+4.5,minZ:tz-4.5,maxZ:tz+4.5,h:gh+18});
+  }
+  // Tall keep in the middle with a flag
+  const keep=new THREE.Mesh(new THREE.BoxGeometry(16,22,16),stoneM);
+  keep.position.set(cx,gh+11,cz);keep.castShadow=true;g.add(keep);
+  const kr=new THREE.Mesh(new THREE.ConeGeometry(12,8,4),roofM);kr.position.set(cx,gh+26,cz);g.add(kr);
+  const pole=cyl(.12,.12,8,0x666666);pole.position.set(cx,gh+34,cz);g.add(pole);
+  const flag=box(3,1.8,.1,0xcc2222);flag.position.set(cx+1.6,gh+36.5,cz);g.add(flag);
+  _addBldg({minX:cx-8.3,maxX:cx+8.3,minZ:cz-8.3,maxZ:cz+8.3,h:gh+22});
+  // Two lit torches beside the gate
+  const fireM=new THREE.MeshStandardMaterial({color:0xffaa33,emissive:0xff7711,emissiveIntensity:2});
+  for(const s of[-1,1]){const t=new THREE.Mesh(new THREE.BoxGeometry(.6,1,.6),fireM);t.position.set(cx+s*6,gh+5,cz-hw-1.6);g.add(t)}
+  scene.add(g);
+})();
+// ══════════════ NIGHT ZOMBIES ══════════════
+const zombies=[];const MAX_ZOMBIES=10;
+function mkZombieMesh(){
+  const g=new THREE.Group();
+  const body=box(.5,.7,.3,0x3a3f2a);body.position.y=1.05;g.add(body);
+  const head=box(.32,.32,.32,0x6f8f4f);head.position.y=1.55;g.add(head);
+  for(const ex of[-.08,.08]){const e=new THREE.Mesh(new THREE.SphereGeometry(.035,4,3),new THREE.MeshBasicMaterial({color:0xff2200}));e.position.set(ex,1.58,.17);g.add(e)}
+  const lA=box(.14,.55,.14,0x6f8f4f);lA.position.set(-.38,1.1,.2);lA.rotation.x=-1.4;g.add(lA);
+  const rA=box(.14,.55,.14,0x6f8f4f);rA.position.set(.38,1.1,.2);rA.rotation.x=-1.4;g.add(rA);
+  const lL=box(.17,.55,.17,0x2a2f22);lL.position.set(-.14,.37,0);g.add(lL);
+  const rL=box(.17,.55,.17,0x2a2f22);rL.position.set(.14,.37,0);g.add(rL);
+  g.userData.lL=lL;g.userData.rL=rL;
+  return g}
+function spawnZombie(x,z){
+  if(zombies.length>=MAX_ZOMBIES)return;
+  const m=mkZombieMesh();m.position.set(x,getH(x,z),z);scene.add(m);
+  zombies.push({mesh:m,x,z,speed:2+Math.random()*1.2,walk:Math.random()*6})}
+function updateZombies(dt){
+  for(let i=zombies.length-1;i>=0;i--){
+    const zb=zombies[i];
+    const dx=P.x-zb.x,dz=P.z-zb.z,d=Math.sqrt(dx*dx+dz*dz);
+    if(d>250){zb.mesh.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material)c.material.dispose()});scene.remove(zb.mesh);zombies.splice(i,1);continue}
+    if(d>3){const s=Math.min(zb.speed*dt,d-3);zb.x+=dx/d*s;zb.z+=dz/d*s}
+    zb.walk+=dt*6;
+    const sw=Math.sin(zb.walk)*.5,m=zb.mesh;
+    m.position.set(zb.x,getH(zb.x,zb.z),zb.z);m.rotation.y=Math.atan2(dx,dz);
+    m.userData.lL.rotation.x=sw;m.userData.rL.rotation.x=-sw;
+  }
+  if(zombies.length<MAX_ZOMBIES&&Math.random()<dt*.4){const a=Math.random()*Math.PI*2,r=60+Math.random()*60;spawnZombie(P.x+Math.cos(a)*r,P.z+Math.sin(a)*r)}
+}
+for(let i=0;i<8;i++){const side=i%2?1:-1;spawnZombie(-450+side*(1.5+i*.4),862+8+i*2.6)}
+>>>SEARCH
+<<<SEARCH
+setTimeout(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap FIRE to shoot':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+setTimeout(()=>{if(locked)showTip(isMobile?'Zombies are coming! Tap FIRE to shoot':'Zombies are coming! Click to shoot, B=weapons, V=vehicles')},1500);
+>>>SEARCH
