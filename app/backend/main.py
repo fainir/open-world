@@ -1470,6 +1470,11 @@ def open_world_browser_games_page():
     return FileResponse(os.path.join(STATIC_DIR, 'open-world-browser-games.html'), media_type='text/html')
 
 
+@app.get('/ai-open-world-game-maker')
+def ai_open_world_game_maker_page():
+    return FileResponse(os.path.join(STATIC_DIR, 'ai-open-world-game-maker.html'), media_type='text/html')
+
+
 def _shared_version(db, share_slug):
     version = (
         db.query(GameVersion)

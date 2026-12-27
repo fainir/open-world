@@ -8,6 +8,7 @@ import test_security  # installs the existing disposable SQLite environment firs
 from test_security import _Document
 import httpx
 from app.backend.database import init_db
+from app.backend import included_ai
 from app.backend.main import app
 
 PAGE = 'https://open-world.gg/rosebud-alternative'
@@ -200,6 +201,107 @@ class OpenWorldBrowserGames(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.headers['location'], GAMES_PAGE)
 
 
+MAKER_PAGE = 'https://open-world.gg/ai-open-world-game-maker'
+
+
+class WorldMaker(unittest.IsolatedAsyncioTestCase):
+    """The page for people who want to make an open world with AI, and its way into the studio."""
+
+    async def asyncSetUp(self):
+        init_db()
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://open-world.gg')
+        self.response = await self.client.get('/ai-open-world-game-maker')
+        self.doc = _Document(self.response.text)
+
+    async def asyncTearDown(self):
+        await self.client.aclose()
+
+    async def test_page_can_be_indexed_under_its_own_address(self):
+        self.assertEqual(self.response.status_code, 200)
+        self.assertTrue(self.response.headers['content-type'].startswith('text/html'))
+        self.assertNotIn('noindex', self.response.headers.get('x-robots-tag', '').lower())
+        self.assertEqual(self.doc.meta('robots'), [])
+        self.assertEqual([a.get('href') for t, a in self.doc.tags if t == 'link' and a.get('rel') == 'canonical'], [MAKER_PAGE])
+        self.assertEqual([t for t, _ in self.doc.tags].count('h1'), 1)
+        title = self.response.text.split('<title>', 1)[1].split('</title>', 1)[0]
+        self.assertTrue(title.startswith('AI open world game maker'), title)
+        self.assertLessEqual(len(title), 60)
+        self.assertEqual(self.doc.meta('og:title'), [title])
+        self.assertEqual(self.doc.meta('twitter:title'), [title])
+        self.assertEqual(self.doc.meta('og:url'), [MAKER_PAGE])
+        description = self.doc.meta('description')[0]
+        self.assertLessEqual(len(description), 155)
+        self.assertEqual(self.doc.meta('og:description'), [description])
+        self.assertEqual(self.doc.meta('twitter:description'), [description])
+
+    async def test_page_says_what_it_cannot_do_and_who_made_the_comparison(self):
+        for text in ('A new map from nothing.', "OpenWorld can't do that.", 'made by us', 'nobody paid to be listed',
+                     'Checked on 27 December 2026', 'not affiliated with them', 'We did not install it.'):
+            self.assertIn(text, self.response.text)
+        for dash in DASHES:
+            self.assertNotIn(dash, self.response.text)
+        rows = self.response.text.split('<tbody>', 1)[1].split('</tbody>', 1)[0].split('<tr>')[1:]
+        self.assertEqual(len(rows), 6)
+        for row in rows:
+            for label in ('What you get', 'Before your first world', 'What is free'):
+                self.assertEqual(row.count(f'data-label="{label}"'), 1, row[:80])
+            href = row.split('href="', 1)[1].split('"', 1)[0]
+            self.assertTrue(href == '#make' or href.startswith('https://'), href)
+
+    async def test_the_free_tries_it_promises_are_the_ones_the_server_gives(self):
+        self.assertEqual(included_ai.ACTOR_LIMIT, 2)
+        self.assertIn('You have two free tries in 24 hours', self.response.text)
+        self.assertIn('two AI changes in 24 hours', self.response.text)
+
+    async def test_the_wish_reaches_the_studio_without_standing_in_an_address(self):
+        boxes = [a for t, a in self.doc.tags if t == 'textarea']
+        self.assertEqual([a.get('id') for a in boxes], ['wish'])
+        self.assertNotIn('name', boxes[0])
+        self.assertIn('wish', [a.get('for') for t, a in self.doc.tags if t == 'label'])
+        script = (await self.client.get('/static/js/maker.js')).text
+        studio = (await self.client.get('/')).text
+        self.assertIn("sessionStorage.setItem('ow_wish', wish)", script)
+        self.assertIn("location.href = '/?preview=base';", script)
+        self.assertIn("basePreview?readStore(sessionStorage,'ow_wish'):null", studio)
+        # It leaves the storage before it is sent, so a reload does not send it again.
+        start = studio.split('function startWaitingWish(){', 1)[1].split('\n}', 1)[0]
+        self.assertLess(start.index("writeStore(sessionStorage,'ow_wish',null)"), start.index('sendMessage()'))
+        ideas = [a['data-wish'] for t, a in self.doc.tags if t == 'button' and a.get('data-wish')]
+        self.assertEqual(len(ideas), 5)
+        for idea in ideas:
+            self.assertTrue(20 < len(idea) <= 2000, idea)
+
+    async def test_every_picture_loads_and_says_what_it_shows(self):
+        pictures = [a for t, a in self.doc.tags if t == 'img']
+        self.assertEqual(len(pictures), 4)
+        for a in pictures:
+            self.assertGreater(len(a.get('alt', '')), 20, a['src'])
+            r = await self.client.get(a['src'])
+            self.assertEqual((r.status_code, r.headers['content-type']), (200, 'image/webp'), a['src'])
+            self.assertLess(len(r.content), 60000, a['src'])
+
+    async def test_visitors_and_search_engines_can_reach_it(self):
+        self.assertIn(f'<loc>{MAKER_PAGE}</loc>', (await self.client.get('/sitemap.xml')).text)
+        for path in ('/', '/rosebud-alternative', '/open-world-browser-games'):
+            links = [a.get('href') for t, a in _Document((await self.client.get(path)).text).tags if t == 'a']
+            self.assertIn('/ai-open-world-game-maker', links, path)
+        ids = {a.get('id') for _, a in self.doc.tags if a.get('id')}
+        for tag, a in self.doc.tags:
+            href = a.get('href', '') if tag == 'a' else ''
+            if href.startswith('#'):
+                self.assertIn(href[1:], ids)
+            elif href.startswith('/'):
+                self.assertEqual((await self.client.get(href.split('#')[0])).status_code, 200, href)
+
+    async def test_default_railway_host_moves_the_page_to_the_real_domain(self):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url='https://open-world-studio-production.up.railway.app') as client:
+            with patch.dict(os.environ, {'RAILWAY_ENVIRONMENT_NAME': 'production'}):
+                r = await client.get('/ai-open-world-game-maker')
+        self.assertEqual(r.status_code, 301)
+        self.assertEqual(r.headers['location'], MAKER_PAGE)
+
+
 class _Names(HTMLParser):
     """Text of every link and button, which field has a label, and the words for readers without scripts."""
     def __init__(self, text):
@@ -267,7 +369,7 @@ class HomePage(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.client.get(a['href'], follow_redirects=False)).status_code, 200, a['href'])
 
     async def test_pages_ask_for_https_and_load_no_plugins(self):
-        for path in ('/', '/contact', '/terms', '/privacy', '/account', '/rosebud-alternative', '/open-world-browser-games', '/api/store'):
+        for path in ('/', '/contact', '/terms', '/privacy', '/account', '/rosebud-alternative', '/open-world-browser-games', '/ai-open-world-game-maker', '/api/store'):
             headers = (await self.client.get(path)).headers
             self.assertEqual(headers['strict-transport-security'], 'max-age=31536000', path)
             self.assertIn("object-src 'none'; base-uri 'self'", headers['content-security-policy'], path)
