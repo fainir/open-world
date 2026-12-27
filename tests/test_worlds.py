@@ -1,0 +1,164 @@
+"""The ready-made worlds: every file still builds from this city, and the server adds them once and touches nothing else."""
+import os
+import re
+import secrets
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import test_security  # installs the existing disposable SQLite environment first
+from test_security import _Document
+import httpx
+from app.backend import main, worlds as ready
+from app.backend.database import SessionLocal, init_db
+from app.backend.models import ChatSession, GameVersion, User
+
+CITY = Path('index.html').read_text(encoding='utf-8')
+STATIC = Path('app/static')
+PAGE = 'https://open-world.gg/worlds'
+DASHES = ['–', '—', '&ndash;', '&mdash;', '&#8211;', '&#8212;', '&#x2013;', '&#x2014;']
+
+
+class WorldFiles(unittest.TestCase):
+    def test_every_world_still_builds_from_the_city_of_this_build(self):
+        self.assertGreaterEqual(len(ready.worlds()), 8)
+        for world in ready.worlds():
+            with self.subTest(world=world['slug']):
+                html = ready.build_world(world, CITY)
+                self.assertIn(f"<title>{world['title']}</title>", html)
+                self.assertIn(f"<h1>{world['title'].upper()}</h1>", html)
+                self.assertTrue(html.rstrip().endswith('</html>'))
+                self.assertNotRegex(html, r'<<<SEARCH|>>>SEARCH')
+
+    def test_the_words_of_a_world_are_fit_for_the_page(self):
+        found = ready.worlds()
+        for key in ('slug', 'title', 'place', 'about', 'picture'):
+            self.assertEqual(len({world[key] for world in found}), len(found), key)
+        for world in found:
+            words = ' '.join([world['title'], world['about'], world['picture'], *world['typed']])
+            with self.subTest(world=world['slug']):
+                self.assertLessEqual(len(world['title']), 40)
+                self.assertGreater(len(world['picture']), 30)
+                self.assertNotRegex(words, r'[<>&"]')
+                for dash in DASHES:
+                    self.assertNotIn(dash, words)
+
+    def test_a_world_that_no_longer_fits_the_city_is_an_error(self):
+        world = ready.worlds()[0]
+        with self.assertRaisesRegex(ValueError, world['slug']):
+            ready.build_world(world, CITY.replace(world['edits'][-1][0], '', 1))
+
+
+class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        init_db()
+        self.db = SessionLocal()
+        self.versions = Path(os.environ['VERSIONS_DIR'])
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=main.app), base_url='https://open-world.gg')
+
+    async def asyncTearDown(self):
+        await self.client.aclose()
+        self.db.close()
+
+    def rows(self):
+        self.db.expire_all()
+        return {row.id: (row.session_id, row.user_id, row.file_path, row.share_slug, row.is_published, row.publish_title, row.description, str(row.published_at))
+                for row in self.db.query(GameVersion).all()}
+
+    async def test_they_are_added_once_and_a_changed_one_keeps_its_address(self):
+        suffix = secrets.token_hex(5)
+        visitor = User(email=suffix + '@owner.invalid', username='owner' + suffix, password_hash='unused')
+        self.db.add(visitor); self.db.flush()
+        chat = ChatSession(user_id=visitor.id); self.db.add(chat); self.db.flush()
+        own = self.versions / f'{suffix}.html'
+        own.write_text('a world of a visitor')
+        self.db.add(GameVersion(session_id=chat.id, user_id=visitor.id, version_number=1, description='mine', file_path=own.name, is_shared=True, share_slug=suffix))
+        self.db.commit()
+        main._add_worlds()
+        slugs = {world['slug'] for world in ready.worlds()}
+        first = self.rows()
+        self.assertEqual({row[3] for row in first.values()} & slugs, slugs)
+        # Nobody else's world may ever get one of these addresses, and none of these rows belongs to a visitor.
+        self.assertEqual({row[1] for row in first.values() if row[3] in slugs}, {main._demo_owner(self.db).id})
+        self.assertEqual(ready.add_worlds(self.db, main._demo_owner(self.db), self.versions), [])
+        self.assertEqual(self.rows(), first)
+        changed = [{**ready.worlds()[0], 'about': 'New words.', 'edits': [*ready.worlds()[0]['edits'], ('</html>', '<!-- new --></html>')]}, *ready.worlds()[1:]]
+        with patch.object(ready, 'worlds', return_value=changed):
+            self.assertEqual(ready.add_worlds(self.db, main._demo_owner(self.db), self.versions), [changed[0]['slug']])
+        second = self.rows()
+        self.assertEqual(set(second), set(first))
+        self.assertEqual([key for key in first if first[key] != second[key]], [key for key, row in first.items() if row[3] == changed[0]['slug']])
+        for key, row in first.items():
+            self.assertEqual((row[2], row[3], row[7]), (second[key][2], second[key][3], second[key][7]))
+        self.assertEqual(own.read_text(), 'a world of a visitor')
+        self.assertEqual(list(self.versions.glob('*.new')), [])
+
+    async def test_the_site_starts_when_a_world_is_broken(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(ready, 'FOLDER', Path(folder)):
+            Path(folder, 'broken.txt').write_text('title: x\n\nnothing')
+            ready.worlds.cache_clear()
+            try:
+                with patch('builtins.print') as said:
+                    main._add_worlds()
+                self.assertIn('Not added', str(said.call_args))
+            finally:
+                ready.worlds.cache_clear()
+
+    async def test_new_demo_worlds_leave_them_alone(self):
+        main._add_worlds()
+        main._seed_store()
+        shared = {row[3] for row in self.rows().values() if row[4]}
+        self.assertLessEqual({world['slug'] for world in ready.worlds()}, shared)
+
+    async def test_the_page_shows_every_world_and_each_one_opens(self):
+        main._add_worlds()
+        response = await self.client.get('/worlds')
+        self.assertEqual(response.status_code, 200)
+        page = _Document(response.text)
+        pictures = {a['src']: a for tag, a in page.tags if tag == 'img'}
+        links = [a.get('href') for tag, a in page.tags if tag == 'a']
+        for world in ready.worlds():
+            slug = world['slug']
+            with self.subTest(world=slug):
+                picture = pictures[f'/static/worlds/{slug}.webp']
+                self.assertEqual((picture['width'], picture['height'], picture['alt']), ('640', '360', world['picture']))
+                sent = await self.client.get(picture['src'])
+                self.assertEqual((sent.status_code, sent.headers['content-type']), (200, 'image/webp'))
+                self.assertLess(len(sent.content), 45000)
+                self.assertEqual(links.count(f'/shared/{slug}'), 2)
+                self.assertIn(f'/remix/{slug}', links)
+                self.assertEqual((await self.client.get(f'/shared/{slug}')).status_code, 200)
+                game = await self.client.get(f'/game/shared/{slug}')
+                self.assertIn(f"<title>{world['title']}</title>", game.text)
+                self.assertEqual((await self.client.get(f'/remix/{slug}', follow_redirects=False)).status_code, 302)
+                for line in world['typed']:
+                    self.assertIn(f'<li>{line}</li>', response.text)
+        self.assertEqual(len(pictures), len(ready.worlds()))
+        self.assertEqual({path.stem for path in (STATIC / 'worlds').glob('*')}, {world['slug'] for world in ready.worlds()})
+        store = (await self.client.get('/api/store/versions?limit=50')).json()
+        self.assertLessEqual({world['title'] for world in ready.worlds()}, {row['title'] for row in store})
+
+    async def test_the_page_is_fit_for_search_and_can_be_reached(self):
+        response = await self.client.get('/worlds')
+        page = _Document(response.text)
+        meta = {a.get('name') or a.get('property'): a.get('content') for tag, a in page.tags if tag == 'meta'}
+        title = re.search(r'<title>(.*?)</title>', response.text)[1]
+        self.assertLessEqual(len(title), 60)
+        self.assertLessEqual(len(meta['description']), 155)
+        self.assertEqual((meta['og:title'], meta['og:description'], meta['og:url']), (title, meta['description'], PAGE))
+        self.assertIn(('link', {'rel': 'canonical', 'href': PAGE}), page.tags)
+        self.assertEqual(sum(tag == 'h1' for tag, _ in page.tags), 1)
+        for dash in DASHES:
+            self.assertNotIn(dash, response.text)
+        self.assertIn(f'<loc>{PAGE}</loc>', (await self.client.get('/sitemap.xml')).text)
+        for path in ('/', '/rosebud-alternative', '/open-world-browser-games', '/ai-open-world-game-maker'):
+            self.assertIn('/worlds', [a.get('href') for tag, a in _Document((await self.client.get(path)).text).tags if tag == 'a'], path)
+        for tag, a in page.tags:
+            href = a.get('href', '') if tag == 'a' else ''
+            if href.startswith('/') and not href.startswith(('/shared/', '/remix/')):
+                self.assertEqual((await self.client.get(href.split('#')[0])).status_code, 200, href)
+
+
+if __name__ == '__main__':
+    unittest.main()

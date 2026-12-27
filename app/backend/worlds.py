@@ -24,12 +24,12 @@ SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 
 
 def read_world(path):
-    """The header lines (title, about, typed), then the edits in the editor's own format."""
+    """The header lines (title, about, picture, typed), then the edits in the editor's own format."""
     head, _, edits = path.read_text(encoding='utf-8').partition('\n\n')
     lines = [line.partition(': ')[::2] for line in head.splitlines()]
     world = {'slug': path.stem, 'typed': [value for key, value in lines if key == 'typed'],
              'edits': PATCH_BLOCK.findall(edits), **{key: value for key, value in lines if key != 'typed'}}
-    if not SLUG.fullmatch(path.stem) or not world['typed'] or not world['edits'] or not world.get('title') or not world.get('about'):
+    if not SLUG.fullmatch(path.stem) or not world['typed'] or not world['edits'] or not all(world.get(key) for key in ('title', 'about', 'picture', 'place')):
         raise ValueError(f'{path.name} is not a complete world')
     return world
 
@@ -79,8 +79,8 @@ def add_worlds(db, owner, versions_dir):
 def _card(world):
     slug, title = world['slug'], escape(world['title'])
     typed = ''.join(f'<li>{escape(line)}</li>' for line in world['typed'])
-    return (f'<article class="world"><a class="picture" href="/shared/{slug}" tabindex="-1" aria-hidden="true">'
-            f'<img src="/static/worlds/{slug}.webp" width="640" height="360" alt="" loading="lazy"></a>'
+    return (f'<article class="world"><a class="picture" href="/shared/{slug}">'
+            f'<img src="/static/worlds/{slug}.webp" width="640" height="360" alt="{escape(world["picture"])}" loading="lazy"></a>'
             f'<h2>{title}</h2><p>{escape(world["about"])}</p><p class="typed-by">Typed to make it:</p><ol class="typed">{typed}</ol>'
             f'<p class="go"><a class="button" href="/shared/{slug}">Play<span class="for-readers"> {title}</span></a>'
             f'<a href="/remix/{slug}">Change it<span class="for-readers">: {title}</span></a></p></article>')

@@ -1,6 +1,6 @@
 """Write app/worlds/<slug>.txt from a world the editor made.
 
-    python qa/make-world.py <slug> <changed game.html> <place> "<title>" "<about>" "<typed>" ["<typed>" ...]
+    python qa/make-world.py <slug> <changed game.html> <place> "<title>" "<about>" "<picture in words>" "<typed>" ["<typed>" ...]
 
 The file holds only what differs from index.html, in the editor's own SEARCH/REPLACE format, each piece
 with as many lines around it as it needs to name one place. The result is built again and compared.
@@ -42,7 +42,7 @@ def pieces(before, after):
     return found
 
 
-def main(slug, game, place, title, about, *typed):
+def main(slug, game, place, title, about, picture, *typed):
     from app.backend.worlds import build_world, read_world
     city = (ROOT / 'index.html').read_text(encoding='utf-8')
     changed = Path(game).read_text(encoding='utf-8')
@@ -50,7 +50,7 @@ def main(slug, game, place, title, about, *typed):
         if changed.count(old) == 1:
             changed = changed.replace(old, new)
     edits = pieces(city, changed)
-    head = '\n'.join([f'title: {title}', f'about: {about}', f'place: {place}', *(f'typed: {line}' for line in typed)])
+    head = '\n'.join([f'title: {title}', f'about: {about}', f'picture: {picture}', f'place: {place}', *(f'typed: {line}' for line in typed)])
     target = ROOT / 'app/worlds' / f'{slug}.txt'
     target.write_text(head + '\n\n' + '\n'.join(f'<<<SEARCH\n{a}\n===\n{b}\n>>>SEARCH' for a, b in edits) + '\n', encoding='utf-8')
     if build_world(read_world(target), city) != changed:
