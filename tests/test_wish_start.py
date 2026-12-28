@@ -92,6 +92,14 @@ class WishStart(unittest.TestCase):
             for x, z in trees:
                 self.assertTrue(a - 35 <= x <= b + 35 and c - 35 <= z <= d + 35, f'the tree at {x}, {z} can stand before a player at the {name}')
 
+    def test_a_crate_of_the_city_is_nobodys_wish(self):
+        # The city puts 25 to 41 crates down at random. In two of a hundred visits one stood in the empty block and was taken for the wish.
+        self.assertIn('const x=-CH+100+Math.random()*(CS-200),z=-CH+100+Math.random()*(CS-200);', GAME)
+        streets = int(re.search(r'\bCH=(\d+)', GAME)[1]) - 100
+        self.assertEqual(re.findall(r'position\.[xz]\)<=(\d+)', FINDER), [str(streets)] * 2)
+        reached = [name for name, (_, (x0, x1, z0, z1), _) in PLACES.items() if x0 < streets and x1 > -streets and z0 < streets and z1 > -streets]
+        self.assertEqual(reached, ['city'])
+
     def test_only_a_marked_game_looks_for_the_wish_and_the_saved_file_never_holds_the_finder(self):
         self.assertEqual(re.findall('__.*?__', FINDER), ['__ONLY__'])
         for game in (GAME, starting('meadow', ''), GAME.replace(START, START + MARK + MARK), GAME.replace(START, START + MARK + CHOSEN)):

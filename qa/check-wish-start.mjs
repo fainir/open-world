@@ -19,7 +19,7 @@ game = sys.stdin.read(); end = game.rindex('</script>')
 print(json.dumps([{name: wish.start_lines(name) for name in ('air', *wish.PLACES)}, {name: stand for name, (_, _, stand) in wish.PLACES.items()}, [wish.FINDER.replace('__ONLY__', only) for only in ('false', 'true')], wish.looks_for_the_wish(wish.with_start(game[:end] + castle + game[end:], ''))]))`,
   fileURLToPath(new URL('../app/backend/wish_start.py', import.meta.url))], { encoding: 'utf8', input: html, maxBuffer: 1e8 }));
 const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
-window.game={scene,cam,P,V,getH,colBldg,_addBldg,startGame,THREE,keys,get yaw(){return yaw},get isFlying(){return isFlying},find:{${Object.entries(starts).flatMap(([name, lines]) => [`${name}(){${lines}${finder[0]}}`, `${name}Chosen(){${lines}${finder[1]}}`])}}};
+window.game={scene,cam,P,V,getH,colBldg,_addBldg,startGame,THREE,keys,targets,get yaw(){return yaw},get isFlying(){return isFlying},find:{${Object.entries(starts).flatMap(([name, lines]) => [`${name}(){${lines}${finder[0]}}`, `${name}Chosen(){${lines}${finder[1]}}`])}}};
 ${html.slice(end)}`; };
 assert.equal(html.split(starts.air).length, 2, 'the usual start stands in the game once');
 const at = Object.fromEntries(Object.entries(starts).slice(1).map(([name, lines]) => [name, lines.match(/P\.set\((-?\d+),.*?,(-?\d+)\);/).slice(1).map(Number)]));
@@ -38,6 +38,11 @@ const cases = {
   'a chest in the grass': [[[1, 1, 1, -430, 1100]], 'air', 'meadow', .95, 12],
   'six people': [people, 'air', 'meadow', .5, 30], // the camera of the older city stands a little farther back
   'a dinosaur on each side': [[[12, 14, 30, -490, 1100], [12, 14, 30, -410, 1100]], 'air', 'meadow', .9, 60],
+  // From afar something flat is only a line, so the last number is how high it must look.
+  'a football field where the text wants it': [[[60, .4, 120, -450, 925]], 'meadow', at.meadow, .4, 400, 100],
+  'a race track with a gate where the text wants it': [[[132, .3, 110, -440, 922], [30, 11.7, 1, -470, 872]], 'meadow', at.meadow, .1, 250, 40],
+  'a football field far out on the meadow': [[[60, .4, 120, -590, 1290]], 'air', 'meadow', .6, 300, 40],
+  'a pool in the desert': [[[24, .5, 12, 300, -1000]], 'desert', 'desert', .8, 150, 30],
   'something to the side of the picture': [[[10, 10, 10, -395, 905]], 'meadow', 'meadow', .95, 60],
   'something behind the start': [[[10, 10, 10, -450, 815]], 'meadow', 'meadow', .95, 60], // the picture never turns around: the player steps back
   // The model does not always keep to the strip that its rules name.
@@ -52,6 +57,8 @@ const cases = {
   'a house on the beach': [[[15, 10, 15, 800, -650]], 'air', 'beach', .95, 80],
   'a pyramid in the desert': [[[60, 40, 60, -280, -960]], 'air', 'desert', .95, 200],
   'a house in the empty block': [[[15, 12, 15, -471, 75]], 'air', 'city', .95, 80],
+  'a crate that the city itself put into the empty block': [[[1, 1, 1, -471, 75, 0, 1, 'crate']], 'air', 'air', 0, 0], // it puts 25 to 41 down at random
+  'such a crate, put on the meadow by a wish': [[[1, 1, 1, -430, 1100, 0, 1, 'crate']], 'air', 'meadow', .95, 12],
   'the answer named the meadow and built on the beach': [[[15, 10, 15, 800, -650]], 'meadow', 'beach', .95, 80],
   'a castle on the meadow and the answer named the sea, where a boat lies': [[[70, 40, 50, -450, 1180], [4, 3, 10, 890, -610]], 'sea', at.sea, 0, 0],
   'a tower in the city': [[[20, 80, 20, -730, 520]], 'air', 'air', 0, 0],
@@ -81,17 +88,17 @@ const open = async (body, width, height) => {
     window.play = pictures => { while (pictures--) { time += 1000 / 60; const now = waiting; waiting = []; now.forEach(next => next(time)); } };
     // Which share of these boxes is in the picture, and how many pixels does the largest one measure?
     window.look = boxes => {
-      const { cam, THREE } = game; cam.updateMatrixWorld(); let shown = 0, all = 0, pixels = 0;
+      const { cam, THREE } = game; cam.updateMatrixWorld(); let shown = 0, all = 0, pixels = 0, high = 0;
       for (const { min, max } of boxes) {
         const seen = new THREE.Box2();
         for (let i = 0; i < 125; i++) {
           const p = new THREE.Vector3(...[[i % 5, 'x'], [Math.floor(i / 5) % 5, 'y'], [Math.floor(i / 25), 'z']].map(([n, way]) => min[way] + (max[way] - min[way]) * n / 4)).project(cam);
           all++; if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) { shown++; seen.expandByPoint(new THREE.Vector2(p.x * innerWidth / 2, p.y * innerHeight / 2)); }
         }
-        if (!seen.isEmpty()) pixels = Math.max(pixels, seen.max.x - seen.min.x, seen.max.y - seen.min.y);
+        if (!seen.isEmpty()) { pixels = Math.max(pixels, seen.max.x - seen.min.x, seen.max.y - seen.min.y); high = Math.max(high, seen.max.y - seen.min.y); }
       }
       const middle = boxes.reduce((whole, box) => whole.union(box), new THREE.Box3()).getCenter(new THREE.Vector3()).project(cam);
-      return { shown: all ? shown / all : 0, pixels, beside: Math.abs(middle.x) };
+      return { shown: all ? shown / all : 0, pixels, high, beside: Math.abs(middle.x) };
     };
   });
   await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body: page(body) }));
@@ -106,14 +113,15 @@ try {
     // The game sends people and cars to wherever the player is. They came for the last case, so they leave before the next one.
     await tab.evaluate(() => { play(2); const city = new Set(game.scene.children); game.startGame(); play(60); window.tidy = () => { for (const o of [...game.scene.children]) if (!city.has(o)) game.scene.remove(o); }; });
     let slowest = 0;
-    for (const [name, [boxes, start, where, share, pixels]] of Object.entries(cases)) {
+    for (const [name, [boxes, start, where, share, pixels, high = 0]] of Object.entries(cases)) {
       const r = await tab.evaluate(([boxes, start]) => {
-        const { scene, P, THREE, getH, colBldg, _addBldg, keys, find } = game; tidy();
+        const { scene, P, THREE, getH, colBldg, _addBldg, keys, find, targets } = game; tidy();
         const made = boxes.map(([w, h, d, x, z, up = 0, parts = 1, solid]) => {
           const thing = new THREE.Group(), paint = new THREE.MeshLambertMaterial({ color: 0xcc3333 });
           for (let i = 0; i < parts; i++) { const box = new THREE.Mesh(new THREE.BoxGeometry(w / parts, h, d), paint); box.position.set(((i + .5) / parts - .5) * w, h / 2, 0); thing.add(box); }
           thing.position.set(x, Math.max(getH(x, z), -.8) + up, z); scene.add(thing);
-          thing.wall = solid && _addBldg({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h: getH(x, z) + h });
+          if (solid === 'crate') targets.push({ mesh: thing, hp: 50, r: .7, alive: true });
+          thing.wall = solid === 'solid' && _addBldg({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h: getH(x, z) + h });
           return thing;
         });
         const began = Date.now(); find[start](); const took = Date.now() - began;
@@ -122,16 +130,16 @@ try {
         const all = made.map(thing => new THREE.Box3().setFromObject(thing)), r = { x, z, yaw, flies, took, inside, ...look(all.slice(boxes.length > 1 && boxes[0].length === 7 ? -1 : 0)) };
         r.covers = all.some(b => !flies && P.x > b.min.x - 1 && P.x < b.max.x + 1 && P.z > b.min.z - 1 && P.z < b.max.z + 1);
         if (!flies) { keys.KeyW = true; play(90); keys.KeyW = false; r.walked = Math.hypot(P.x - x, P.z - z); play(30); } // to a stop, or the next start on the shallow water slides away
-        made.forEach(thing => { scene.remove(thing); if (thing.wall) { thing.wall.minX = thing.wall.maxX = thing.wall.minZ = thing.wall.maxZ = 9e4; } });
+        made.forEach(thing => { scene.remove(thing); const n = targets.findIndex(crate => crate.mesh === thing); if (n >= 0) targets.splice(n, 1); if (thing.wall) { thing.wall.minX = thing.wall.maxX = thing.wall.minZ = thing.wall.maxZ = 9e4; } });
         return r;
       }, [boxes, start]);
       slowest = Math.max(slowest, r.took);
-      console.log(`${width} x ${height}, ${name}: starts at ${place(r)} (${r.x.toFixed(0)} ${r.z.toFixed(0)}), ${Math.round(100 * r.shown)}% in the picture, ${Math.round(r.pixels)} px, ${Math.round(100 * r.beside)}% beside the middle, ${r.took} ms${r.flies ? '' : `, walks ${r.walked.toFixed(1)}`}${troubles.length ? ` ${troubles}` : ''}`);
+      console.log(`${width} x ${height}, ${name}: starts at ${place(r)} (${r.x.toFixed(0)} ${r.z.toFixed(0)}), ${Math.round(100 * r.shown)}% in the picture, ${Math.round(r.pixels)} px, ${Math.round(r.high)} px high, ${Math.round(100 * r.beside)}% beside the middle, ${r.took} ms${r.flies ? '' : `, walks ${r.walked.toFixed(1)}`}${troubles.length ? ` ${troubles}` : ''}`);
       if (typeof where === 'function') assert.ok(where(r), `${name}: the player stands before it, not in it`);
       else if (Array.isArray(where)) assert.deepEqual([r.x, r.z, r.flies], [...where, false], `${name}: the start of the place stays exactly`);
       else assert.equal(place(r), where, `${name}: the player stands where the wish is`);
       assert.ok(r.shown >= share, `${name}: it is in the picture`);
-      assert.ok(r.pixels >= pixels * (height === 390 ? .5 : 1), `${name}: it is large enough to notice`);
+      assert.ok(r.pixels >= pixels * (height === 390 ? .5 : 1) && r.high >= high * (height === 390 ? .5 : 1), `${name}: it is large enough to notice`);
       assert.ok(!r.inside && !r.covers && (r.flies || r.walked > (r.x > 800 ? .5 : 3)), `${name}: the player stands free and can walk`); // in the water one wades
     }
     // Things that are not plain boxes: a wood in one InstancedMesh, one large shape, a broken shape, and one as large as the world.
@@ -161,5 +169,6 @@ try {
   assert.deepEqual(troubles, [], 'no error');
   console.log('A changed game starts in front of the wish.');
 } finally {
-  await browser.close();
+  await Promise.race([browser.close(), new Promise(done => setTimeout(done, 5000))]); // now and then it never answers, although Chrome has gone
 }
+process.exit();

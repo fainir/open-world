@@ -99,7 +99,8 @@ def without_start(answer: str) -> str:
 
 FINDER = """  try{
     const places=__PLACES__,trees=__TREES__,only=__ONLY__,box=new THREE.Box3(),v=new THREE.Vector3(),m4=new THREE.Matrix4();
-    const others=new Set([charG,...sharks.slice(0,8).map(s=>s.mesh)]); // the player, and the city's own sharks
+    const crates=(typeof targets==='undefined'?[]:targets).map(t=>t.mesh).filter(m=>m&&Math.abs(m.position.x)<=650&&Math.abs(m.position.z)<=650);
+    const others=new Set([charG,...sharks.slice(0,8).map(s=>s.mesh),...crates]); // the player, the city's own sharks, and the crates it puts down in its streets at random
     const own=isFlying?-1:places.findIndex(([[x,z]])=>P.x===x&&P.z===z);
     // The things that stand at each place. What is less than 10 units apart is one thing, or an old castle of
     // forty parts would count more than the new dragon. Points on it: x, height, z, and how much each counts.
@@ -137,8 +138,9 @@ FINDER = """  try{
     for(const things of found){
       const every=Math.ceil(things.reduce((n,thing)=>n+thing.points.length,0)/300);
       for(const thing of things){
-        const size=thing.walls.reduce((most,wall)=>Math.max(most,...wall.getSize(v).toArray()),0); // of its largest part: a crowd is as small as its people
-        thing.counts=Math.min(30,Math.max(15,size));thing.reach=size<8?15:Math.max(30,1.5*size);thing.least=size<8?6:30;
+        let size=0,looks=0,high=0; // of its largest part: a crowd is as small as its people. A field is long, but from afar only a line
+        for(const wall of thing.walls){const {x,y,z}=wall.getSize(v),long=Math.max(x,z);size=Math.max(size,long,y);looks=Math.max(looks,y,Math.min(long,6*y));high=Math.max(high,y)}
+        thing.counts=Math.min(30,Math.max(15,size));thing.reach=size<8?15:Math.max(30,1.5*looks);thing.least=high<8?6:30;thing.flat=high<8&&size>6*high;
         thing.points=thing.points.filter((p,k)=>k%every===0);
         const all=thing.points.reduce((n,p)=>n+p[3],0)||1;for(const p of thing.points)p[3]*=thing.counts/all;
       }
@@ -150,20 +152,27 @@ FINDER = """  try{
       const ax=-Math.sin(turn),az=-Math.cos(turn),wide=Math.tan(cam.fov*Math.PI/360)*cam.aspect*.85;
       // How much of the things is in the picture from here, and how far ahead do they begin? Beyond its reach a thing looks small.
       const look=(x,z)=>{
-        const eye=getH(x,z)+2.5,free=!colBldg(x,z,2);let seen=0,near=1e9,room=free;
+        const eye=getH(x,z)+2.5,free=!colBldg(x,z,2),edge=[9,-9,9,-9];let seen=0,cut=0,turn=0,near=1e9,room=free;
         for(const {points,walls,reach,least} of found[i]){
           let begins=1e9;
           for(const [px,py,pz,counts] of points){
-            const ahead=(px-x)*ax+(pz-z)*az,aside=Math.abs((px-x)*az-(pz-z)*ax);
+            const ahead=(px-x)*ax+(pz-z)*az,side=(px-x)*az-(pz-z)*ax,aside=Math.abs(side);
             if(aside<3&&Math.abs(ahead)<3)room=false;
-            if(ahead<2||aside>ahead*wide||py-eye>ahead*.44)continue;
-            seen+=counts*Math.sqrt(Math.min(1,reach/ahead))*(aside<ahead*.12&&py<eye+ahead*.1?.3:1); // .3 behind the player's own back
+            if(ahead<2||aside>ahead*wide)continue;
+            const up=(py-eye)/ahead;
+            if(up>.44){cut+=counts;continue}
+            edge[0]=Math.min(edge[0],side/ahead);edge[1]=Math.max(edge[1],side/ahead);edge[2]=Math.min(edge[2],Math.max(up,-.7));edge[3]=Math.max(edge[3],up);
+            const much=counts*Math.sqrt(Math.min(1,reach/ahead))*(aside<ahead*.12&&py<eye+ahead*.1?.3:1); // .3 behind the player's own back
+            seen+=much;turn+=much*side/ahead/wide;
             begins=Math.min(begins,ahead);
           }
           if(begins<least||walls.some(({min,max})=>x>min.x-2&&x<max.x+2&&z>min.z-2&&z<max.z+2&&min.y<eye&&max.y>eye))room=false;
           near=Math.min(near,begins);
         }
-        return {x,z,seen,near,free,room};
+        const tall=edge[3]-edge[2],fills=seen>2*cut&&(edge[1]-edge[0])*tall>.42*wide; // a sixth of the picture or more, and its top is not cut off
+        const aside=seen?Math.abs(turn/seen):1; // 0 in the middle of the picture, 1 at its edge
+        if(found[i].every(thing=>thing.flat))seen*=Math.min(1,tall/.2); // a field or a pool is seen from close by only
+        return {x,z,seen,near,free,room,fills,aside};
       };
       const usual=look(x0,z0),from=[];
       const ask=(x,z)=>{
@@ -176,17 +185,20 @@ FINDER = """  try{
       };
       box.makeEmpty();for(const {whole} of found[i])box.union(whole);
       const mx=(box.min.x+box.max.x)/2,mz=(box.min.z+box.max.z)/2,half=Math.hypot(box.max.x-box.min.x,box.max.z-box.min.z)/2;
+      const far=(xb-xa)*(zb-za)<5e4?500:250; // on the shore there are few places to stand, and one sees far over the water
       for(let x=xa;x<=xb;x+=10)for(let z=za;z<=zb;z+=8){ // nowhere else would they be in the picture
         const ahead=(mx-x)*ax+(mz-z)*az;
-        if(ahead>-half&&ahead<half+250&&Math.abs((mx-x)*az-(mz-z)*ax)<half+100)ask(x,z);
+        if(ahead>-half&&ahead<half+far&&Math.abs((mx-x)*az-(mz-z)*ax)<half+far*.4)ask(x,z);
       }
       if(usual.free)from.push(usual);
       if(!usual.free||!from.some(p=>p.seen))for(let back=8;back<70;back+=6)ask(x0-ax*back,z0-az*back); // built right on the start, or close beside it
       const most=Math.max(0,...from.map(p=>p.seen));
-      const fits=usual.free&&usual.seen>=.75*most&&Math.abs((mx-x0)*az-(mz-z0)*ax)<.6*((mx-x0)*ax+(mz-z0)*az); // what the model placed by its rules, ahead and not off to the side, stays as it is
+      const fits=usual.free&&usual.aside<.5&&(usual.seen>=.75*most||found[i].length===1&&usual.fills); // what the model placed by its rules, ahead and not off to the side, stays as it is
       if(most>0&&(i!==own||!fits)){ // most is 0 for what can only be seen from the air
-        const side=p=>Math.round(5*Math.abs((mx-p.x)*az-(mz-p.z)*ax)/Math.max(1,(mx-p.x)*ax+(mz-p.z)*az)/wide); // in the middle of the picture, or how far beside it?
-        const best=fits?usual:from.filter(p=>p.seen>=.95*most).sort((a,b)=>Math.round(a.near/8)-Math.round(b.near/8)||side(a)-side(b)||Math.abs(a.x-x0)+Math.abs(a.z-z0)-Math.abs(b.x-x0)-Math.abs(b.z-z0))[0];
+        const beside=found[i].every(thing=>thing.counts<20)?.3:0; // where in the picture: the middle, but nothing as small as a house, or the player hides it
+        const side=p=>Math.round(5*Math.abs(p.aside-beside));
+        const close=p=>Math.round(3*Math.log2(p.near)); // only a quarter closer counts
+        const best=fits?usual:from.filter(p=>p.seen>=.95*most).sort((a,b)=>close(a)-close(b)||side(a)-side(b)||Math.abs(a.x-x0)+Math.abs(a.z-z0)-Math.abs(b.x-x0)-Math.abs(b.z-z0))[0];
         P.set(best.x,getH(best.x,best.z)+1,best.z);
         yaw=turn;pitch=-0.1;isFlying=false;mode='walk';V.set(0,0,0);
       }

@@ -86,3 +86,19 @@ Checked:
 - The title screen left open for three minutes, in `index.html` and in the city of the live server, looked at every five seconds: none of the game's own people, cars or animals comes to the five places. Only one of its sharks swims at the sea, and the finder leaves the city's eight sharks out.
 - Known and left alone: a crowd that is one group counts as one large thing, so the player starts about 34 units away from it instead of 12; and many loose trees all over the city can put a player who would glide onto the meadow, in front of a few of them.
 - `tests/test_wish_start.py`: every place from every start, answers without or with an unknown place, starts of other kinds, the numbers of the text, and that a saved file never holds the finder.
+
+## December 28, evening: the third real edit stood beside the strip
+
+The first castle that a test visitor wished for on the new release was saved after 9 seconds, and its answer named the meadow. But it stood at x=-300, z=1050, and the strip that the text gives for the meadow ends at x=-340. The finder searched that strip only. It saw two of the six small houses around the castle, stood the player in front of those, and the castle was cut off at the left edge of the picture.
+
+A small model does not keep to every number, so the finder is more generous than the text now:
+
+- It searches all the ground that is free: the meadow from the park to the hills (x=-700 to -255, z=780 to 1500), the whole desert north of the city, the beach and the sea down to z=-210. Both cities, `index.html` and the older file on the live server, have the same ground there: the same heights on a grid of 12,513 points, nothing built, and 69 trees, palms and cactuses.
+- The player may stand anywhere on it, except in the water (one only wades there), on the ramps beside the meadow and close behind one of the city's trees.
+- What stands far off to the side of the usual start no longer counts as seen well, even if three quarters of it are in the picture. Among spots that show the wish equally well and closely, the one with the wish nearest to the middle of the picture wins. Something as small as a house stands a little beside the middle, or the player would hide it.
+- Something flat, a field or a pool, is a thin line from 80 units away, although all of it is in the picture. How far off something may be depends on how high it looks, not on how long it is. Without this rule the football field and the race track of /worlds would have started 90 units behind their usual start, the field as a green line on the horizon. The random boxes of the test had not shown it, the comparison of all sample worlds did.
+- One thing that fills a sixth of the picture before the player already stays as it is.
+- The city puts 25 to 41 wooden crates and barrels into its streets at random (`spawnTarget`). In two of a hundred visits one of them stands in the empty block, and the finder took it for the wish: a night with a big moon started on a street, in front of a crate. That was live for some hours on this day. The check failed once in four runs because of it, and only the search for that one failure found it.
+
+Checked:
+
