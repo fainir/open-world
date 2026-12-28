@@ -43,6 +43,7 @@ const cases = {
   'a race track with a gate where the text wants it': [[[132, .3, 110, -440, 922], [30, 11.7, 1, -470, 872]], 'meadow', at.meadow, .1, 250, 40],
   'a football field far out on the meadow': [[[60, .4, 120, -590, 1290]], 'air', 'meadow', .6, 300, 40],
   'a pool in the desert': [[[24, .5, 12, 300, -1000]], 'desert', 'desert', .8, 150, 30],
+  'a football field beside the strip': [[[120, .4, 60, -625, 915]], 'air', 'meadow', .4, 550, 40], // wider than the picture, and nobody starts on the field itself
   'something to the side of the picture': [[[10, 10, 10, -395, 905]], 'meadow', 'meadow', .95, 60],
   'something behind the start': [[[10, 10, 10, -450, 815]], 'meadow', 'meadow', .95, 60], // the picture never turns around: the player steps back
   // The model does not always keep to the strip that its rules name.
@@ -91,8 +92,8 @@ const open = async (body, width, height) => {
       const { cam, THREE } = game; cam.updateMatrixWorld(); let shown = 0, all = 0, pixels = 0, high = 0;
       for (const { min, max } of boxes) {
         const seen = new THREE.Box2();
-        for (let i = 0; i < 125; i++) {
-          const p = new THREE.Vector3(...[[i % 5, 'x'], [Math.floor(i / 5) % 5, 'y'], [Math.floor(i / 25), 'z']].map(([n, way]) => min[way] + (max[way] - min[way]) * n / 4)).project(cam);
+        for (let i = 0; i < 2197; i++) { // 13 points along each side: with fewer, most of a wide field lies between two of them
+          const p = new THREE.Vector3(...[[i % 13, 'x'], [Math.floor(i / 13) % 13, 'y'], [Math.floor(i / 169), 'z']].map(([n, way]) => min[way] + (max[way] - min[way]) * n / 12)).project(cam);
           all++; if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) { shown++; seen.expandByPoint(new THREE.Vector2(p.x * innerWidth / 2, p.y * innerHeight / 2)); }
         }
         if (!seen.isEmpty()) { pixels = Math.max(pixels, seen.max.x - seen.min.x, seen.max.y - seen.min.y); high = Math.max(high, seen.max.y - seen.min.y); }

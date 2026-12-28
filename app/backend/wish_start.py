@@ -120,7 +120,8 @@ FINDER = """  try{
         else{
           if(!part.geometry.boundingBox)part.geometry.computeBoundingBox();
           const {min:a,max:b}=part.geometry.boundingBox;
-          for(const i of [0,.5,1])for(const j of [0,.5,1])for(const k of [0,.5,1])some.push(new THREE.Vector3(a.x+(b.x-a.x)*i,a.y+(b.y-a.y)*j,a.z+(b.z-a.z)*k).applyMatrix4(part.matrixWorld));
+          const along=(from,to)=>{const n=to-from>40?6:2;return Array.from({length:n+1},(_,k)=>from+(to-from)*k/n)}; // a wide field needs more than its edges and its middle
+          for(const px of along(a.x,b.x))for(const py of along(a.y,b.y))for(const pz of along(a.z,b.z))some.push(new THREE.Vector3(px,py,pz).applyMatrix4(part.matrixWorld));
         }
         const counts=Math.min(30,box.setFromPoints(some).getSize(v).length())/some.length;
         for(const p of some)if(p.y>-60&&p.y<400)points.push([p.x,p.y,p.z,counts]);
@@ -136,12 +137,11 @@ FINDER = """  try{
       found[i].push({whole,walls,points});
     }
     for(const things of found){
-      const every=Math.ceil(things.reduce((n,thing)=>n+thing.points.length,0)/300);
       for(const thing of things){
         let size=0,looks=0,high=0; // of its largest part: a crowd is as small as its people. A field is long, but from afar only a line
         for(const wall of thing.walls){const {x,y,z}=wall.getSize(v),long=Math.max(x,z);size=Math.max(size,long,y);looks=Math.max(looks,y,Math.min(long,6*y));high=Math.max(high,y)}
         thing.counts=Math.min(30,Math.max(15,size));thing.reach=size<8?15:Math.max(30,1.5*looks);thing.least=high<8?6:30;thing.flat=high<8&&size>6*high;
-        thing.points=thing.points.filter((p,k)=>k%every===0);
+        const every=Math.ceil(thing.points.length*things.length/300);thing.points=thing.points.filter((p,k)=>k%every===0); // an equal share for the old castle and the new dragon
         const all=thing.points.reduce((n,p)=>n+p[3],0)||1;for(const p of thing.points)p[3]*=thing.counts/all;
       }
     }
@@ -149,7 +149,7 @@ FINDER = """  try{
     const i=only||found[own]?.length?own:found.reduce((best,things,i)=>much(things)>much(found[best])?i:best,0);
     if(found[i]?.length){
       const [[x0,z0,turn],,[xa,xb,za,zb]]=places[i];
-      const ax=-Math.sin(turn),az=-Math.cos(turn),wide=Math.tan(cam.fov*Math.PI/360)*cam.aspect*.85;
+      const ax=-Math.sin(turn),az=-Math.cos(turn),wide=Math.tan(cam.fov*Math.PI/360)*cam.aspect*.85,level=found[i].every(thing=>thing.flat); // level: only a field, a pool, a track
       // How much of the things is in the picture from here, and how far ahead do they begin? Beyond its reach a thing looks small.
       const look=(x,z)=>{
         const eye=getH(x,z)+2.5,free=!colBldg(x,z,2),edge=[9,-9,9,-9];let seen=0,cut=0,turn=0,near=1e9,room=free;
@@ -166,12 +166,12 @@ FINDER = """  try{
             seen+=much;turn+=much*side/ahead/wide;
             begins=Math.min(begins,ahead);
           }
-          if(begins<least||walls.some(({min,max})=>x>min.x-2&&x<max.x+2&&z>min.z-2&&z<max.z+2&&min.y<eye&&max.y>eye))room=false;
+          if(begins<least||walls.some(({min,max})=>x>min.x-2&&x<max.x+2&&z>min.z-2&&z<max.z+2&&(level||min.y<eye&&max.y>eye)))room=false;
           near=Math.min(near,begins);
         }
         const tall=edge[3]-edge[2],fills=seen>2*cut&&(edge[1]-edge[0])*tall>.42*wide; // a sixth of the picture or more, and its top is not cut off
         const aside=seen?Math.abs(turn/seen):1; // 0 in the middle of the picture, 1 at its edge
-        if(found[i].every(thing=>thing.flat))seen*=Math.min(1,tall/.2); // a field or a pool is seen from close by only
+        if(level)seen*=Math.min(1,tall/.2); // it is seen from close by only, and not from its middle
         return {x,z,seen,near,free,room,fills,aside};
       };
       const usual=look(x0,z0),from=[];
