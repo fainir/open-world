@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Open worlds to play now: free 3D games in your browser</title>
-<meta name="description" content="Play free 3D open worlds in your browser: ride a dragon, race cars, walk on the moon, run from a T-rex. No account, no download. Change any of them.">
+<meta name="description" content="Play free 3D open worlds in your browser: ride a dragon, drive a taxi, walk on the moon, run from a T-rex. No account, no download. Change any of them.">
 <link rel="canonical" href="https://open-world.gg/worlds">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Open World">
 <meta property="og:title" content="Open worlds to play now: free 3D games in your browser">
-<meta property="og:description" content="Play free 3D open worlds in your browser: ride a dragon, race cars, walk on the moon, run from a T-rex. No account, no download. Change any of them.">
+<meta property="og:description" content="Play free 3D open worlds in your browser: ride a dragon, drive a taxi, walk on the moon, run from a T-rex. No account, no download. Change any of them.">
 <meta property="og:url" content="https://open-world.gg/worlds">
 <meta property="og:image" content="https://open-world.gg/static/worlds/card.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -14,12 +14,12 @@
 <meta property="og:image:alt" content="Twelve open worlds: a dragon over a city, a zombie castle, dinosaurs, fighter jets, the moon, a race, a pirate ship, a giant robot, whales in the sky, a stunt park, football and snow">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Open worlds to play now: free 3D games in your browser">
-<meta name="twitter:description" content="Play free 3D open worlds in your browser: ride a dragon, race cars, walk on the moon, run from a T-rex. No account, no download. Change any of them.">
+<meta name="twitter:description" content="Play free 3D open worlds in your browser: ride a dragon, drive a taxi, walk on the moon, run from a T-rex. No account, no download. Change any of them.">
 <meta name="twitter:image" content="https://open-world.gg/static/worlds/card.jpg">
 <meta name="twitter:image:alt" content="Twelve open worlds: a dragon over a city, a zombie castle, dinosaurs, fighter jets, the moon, a race, a pirate ship, a giant robot, whales in the sky, a stunt park, football and snow">
 <link rel="stylesheet" href="/static/css/account.css">
 <style>
-main{max-width:1080px}
+main{max-width:1080px;container-type:inline-size}
 .lede{font-size:18px;color:#cfd8e6;max-width:44em}
 .phone{display:none}
 .text{max-width:44em}
@@ -42,23 +42,33 @@ nav{gap:0 24px}
 .world .go{display:flex;align-items:center;gap:8px 20px;margin:0 20px 16px}
 .go a{display:inline-flex;min-height:44px;min-width:44px}
 .for-readers{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.typed-by~div details{margin:4px 0 0}
+summary{padding:10px 0;cursor:pointer;color:#a9c6ff;font-size:15px}
+details .typed{margin-top:0}
+/* the last card fills its row, however many worlds stand before it */
+.own{grid-row:span 6;margin:0 0 24px;padding:20px 24px 24px;border:1px solid #4d86ff;border-radius:14px;background:#10192c}
+.own h2{margin:0 0 8px}
+.own .actions{margin:18px 0 0}
+@container(min-width:664px) and (max-width:1007.9px){.own:nth-child(odd){grid-column:span 2}}
+@container(min-width:1008px){.own:nth-child(3n+2){grid-column:span 2}.own:nth-child(3n+1){grid-column:span 3}}
 .fine{font-size:14px}
 .fine p{color:#8f9bb0}
 </style></head><body><main>
 <nav aria-label="Website"><a href="/">Play OpenWorld</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/terms">Terms &amp; costs</a></nav>
 
 <h1>Open worlds to play now</h1>
-<p class="lede">Twelve free 3D worlds in your browser. No account, no download. Pick one and press <strong>Play</strong>. Want it different? Press <strong>Change it</strong> and type.<span class="phone"> On a phone, hold it sideways.</span></p>
+<p class="lede">Thirteen free 3D worlds in your browser. No account, no download. Pick one and press <strong>Play</strong>. Want it different? Press <strong>Change it</strong> and type.<span class="phone"> On a phone, hold it sideways.</span></p>
 
 <div class="worlds">
 <!-- WORLDS -->
+<section class="own" id="make"><h2>Make one yourself</h2>
+<p class="text">Press <strong>Change it</strong> under a world and type what should be different, or start from the city with your own idea. You get your own private version, and you share it only if you want to.</p>
+<p class="text">Two changes in 24 hours are free and need no account. All players share one budget for this, so it can run out, and a try that fails may count. <a href="/terms#costs">Terms &amp; costs</a> has the details.</p>
+<p class="actions"><a class="button" href="/ai-open-world-game-maker">Type your own idea</a></p></section>
 </div>
 
-<h2 id="make">Make one yourself</h2>
-<p class="text">Press <strong>Change it</strong> under a world and type what should be different, or <a href="/ai-open-world-game-maker">start from the city with your own idea</a>. You get your own private version, and you share it only if you want to. Two changes in 24 hours are free and need no account. All players share one budget for this, so it can run out, and a try that fails may count. <a href="/terms#costs">Terms &amp; costs</a> has the details.</p>
-
 <h2 id="how">How we made these</h2>
-<p class="text">All twelve began as the same city. We typed the sentences you see on each card, and Claude, an AI by Anthropic, changed the game's code after each one, the way it does when you type a change here. Some sentences took more than one try. When something went wrong, we typed that too: see the last sentence under the pirate ship. By hand we only put each world's name on its start screen. We opened and tried every world before it went on this page.</p>
+<p class="text">All of them began as the same city. We typed the sentences you see on each card, and Claude, an AI by Anthropic, changed the game's code after each one, the way it does when you type a change here. Some sentences took more than one try. When something went wrong, we typed that too: see the last sentence under the pirate ship. By hand we only put each world's name on its start screen. We opened and tried every world before it went on this page.</p>
 
 <h2 id="play">How to play</h2>
 <ul class="text">
@@ -68,7 +78,7 @@ nav{gap:0 24px}
 </ul>
 
 <div class="fine text">
-<p>Looking for games by other people? We tested <a href="/open-world-browser-games">11 open world games that run in the browser</a>. OpenWorld is open source: <a href="https://github.com/fainir/open-world">read its code on GitHub</a>.</p>
+<p>You only want to drive? Read <a href="/open-world-driving-game">what you can drive here, and where the roads go</a>. Looking for games by other people? We tested <a href="/open-world-browser-games">11 open world games that run in the browser</a>. OpenWorld is open source: <a href="https://github.com/fainir/open-world">read its code on GitHub</a>.</p>
 </div>
 <nav class="foot" aria-label="Website, at the foot of the page"><a href="/">Play OpenWorld</a><a href="/privacy">Privacy</a><a href="/contact">Contact</a><a href="/terms">Terms &amp; costs</a></nav>
 </main></body></html>

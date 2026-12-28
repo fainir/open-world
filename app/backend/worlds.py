@@ -83,15 +83,23 @@ def share_picture(share_slug):
         return f'/static/worlds/{share_slug}-card.jpg', read_world(path)['picture']
 
 
+def _typed(lines):
+    """What somebody typed. A long story is folded after its first wish, or its card would be three times as high as the others."""
+    items = [f'<li>{escape(line)}</li>' for line in lines]
+    if len(items) < 4:
+        return f'<ol class="typed">{"".join(items)}</ol>'
+    return (f'<div><ol class="typed">{items[0]}</ol><details><summary>And {len(items) - 1} more wishes</summary>'
+            f'<ol class="typed">{"".join(items[1:])}</ol></details></div>')
+
+
 def _card(world):
     slug, title = world['slug'], escape(world['title'])
-    typed = ''.join(f'<li>{escape(line)}</li>' for line in world['typed'])
     return (f'<article class="world"><a class="picture" href="/shared/{slug}">'
             f'<img src="/static/worlds/{slug}.webp" width="640" height="360" alt="{escape(world["picture"])}" loading="lazy"></a>'
             f'<h2>{title}</h2><p>{escape(world["about"])}</p>'
             f'<p class="go"><a class="button" href="/shared/{slug}">Play<span class="for-readers"> {title}</span></a>'
             f'<a href="/remix/{slug}">Change it<span class="for-readers">: {title}</span></a></p>'
-            f'<p class="typed-by">We typed this to make it:</p><ol class="typed">{typed}</ol></article>')
+            f'<p class="typed-by">We typed this to make it:</p>{_typed(world["typed"])}</article>')
 
 
 @lru_cache(maxsize=1)
