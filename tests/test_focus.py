@@ -281,6 +281,12 @@ class FocusedEdit(unittest.TestCase):
         for line in (world, frame):
             self.assertEqual((code.count(line), said.count(f'`{line}`'), self.game.count(line)), (1, 1, 1), line)
         self.assertEqual(saved, with_start(self.game.replace(world, 'const castle=1;\n' + world).replace(frame, '  castleFrame(dt);\n' + frame), ''), result)
+        # A world in which one of them stands twice names only the other one.
+        path = Path(os.environ['VERSIONS_DIR'], 'twice.html')
+        path.write_text(self.game.replace(world, f'{world}\n{world}'))
+        _, _, shown = self.edit('Add a castle', '<description>-</description>', path)
+        said = shown['text'].partition('\n</current_game_code>')[2]
+        self.assertEqual((said.count(world), said.count(f'`{frame}`')), (0, 1))
         # Everything that is declared at the top of the game stands before the first place, so new code there can use all of it.
         after = self.game[self.game.index(world):]
         self.assertEqual(re.findall(r'^(?:const|let|class)\s+([\w$]+)', after, re.MULTILINE), ['introTime'])
@@ -288,6 +294,15 @@ class FocusedEdit(unittest.TestCase):
         update = self.game[self.game.index('\nfunction update(dt){'):self.game.index(frame)]
         self.assertEqual([line for line in update.split('\n') if re.match(r'(?:  )?return\b|  if\(.*\breturn\b', line)],
                          ['  if(zoneManager.activeZone){zoneManager.update(dt);return}'])
+
+    def test_the_log_names_the_line_of_our_city_that_a_refused_quote_is_most_like(self):
+        with patch('builtins.print') as log:
+            result, saved, _ = self.edit('Add a castle', '<<<SEARCH\n// ══════════════ PARTICLE SYSTEM ══════════════\n===\nconst castle=1;\n>>>SEARCH')
+        self.assertIsNone(saved)
+        self.assertEqual(result, {'error': NO_FIT, 'refused': True})
+        said, = [call.args[1] for call in log.call_args_list if call.args[0] == '[Edit] refused:']
+        self.assertEqual(said, "block 1 of 1 quotes no single place: 1 lines, 48 signs, found 0 times in what was shown and 0 times in the file, "
+                               "first line 0 times, most like our line '// ══════════════ PARTICLES ══════════════'")
 
     def test_a_place_that_was_not_shown_is_never_changed(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))

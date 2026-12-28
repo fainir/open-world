@@ -34,7 +34,7 @@ PR #15 squash-merged as 625a53d after hosted CI passed. Before deploying, live 8
 
 ## Weekly read
 
-Count AI edit attempts as `POST /api/chat` (typed in the editor) plus `POST /api/chat/idea` (one-click idea); status 200 is a completed edit, and a saved version is followed by `GET /v/<id>`. Shares are `POST /api/versions/share`; shared plays are `GET /shared/<slug>`.
+Count AI edit attempts as `POST /api/chat` (typed in the editor) plus `POST /api/chat/idea` (one-click idea) plus `POST /api/chat/again` (the same wish after an answer that could not be used, since December 28); status 200 is a completed edit, and a saved version is followed by `GET /v/<id>`. Shares are `POST /api/versions/share`; shared plays are `GET /shared/<slug>`.
 
 ## December 26, 2026: a first edit could open a black screen
 
