@@ -53,6 +53,7 @@ const cases = {
   'an old castle on the meadow, and the beach was chosen later': [[old], 'beachChosen', at.beach, 0, 0],
   'an old castle on the meadow, and the air was chosen later for a tower': [[old, [20, 80, 20, -730, 520]], 'airChosen', 'air', 0, 0],
   'a ship on the sea, chosen later, with an old castle on the meadow': [[old, [15, 25, 60, 1050, -600]], 'seaChosen', 'sea', .95, 100],
+  'a house close to the start and far to the side': [[[14, 10, 14, -400, 885]], 'air', away, .5, 60],
   'a castle built over the start': [[[70, 30, 70, -450, 880, 0, 1, 'solid']], 'meadow', away, .5, 300],
   'a castle on the mountain': [[[40, 30, 40, -890, 450]], 'air', 'air', 0, 0],
   'nothing, no place named': [[], 'air', 'air', 0, 0],

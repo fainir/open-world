@@ -32,7 +32,9 @@ class WishStart(unittest.TestCase):
         for answer in ('', '<<<SEARCH\nx\n===\ny\n>>>SEARCH', '<start>same</start>', '<start>own</start>', '<start>harbor</start>', '<start></start>'):
             for now in NAMES:
                 for mark in ('', MARK, CHOSEN):
-                    self.assertEqual(with_start(starting(now, mark), answer), starting(now, mark or MARK), (answer, now, mark))
+                    # Up in the air an answer without the line may have built anywhere: only an answer that says so keeps "chosen".
+                    after = MARK if now == 'air' and '<start>' not in answer else mark or MARK
+                    self.assertEqual(with_start(starting(now, mark), answer), starting(now, after), (answer, now, mark))
 
     def test_a_place_that_was_chosen_later_is_not_left_for_an_older_wish(self):
         castle = with_start(GAME, '<start>meadow</start>')
@@ -93,11 +95,11 @@ class WishStart(unittest.TestCase):
     def test_a_player_does_not_read_the_name_of_the_place(self):
         for text in ('<start>meadow</start>\nA castle stands there.', '<start></start>\nA castle stands there.', '<start>"meadow"</start>\nA castle stands there.',
                      '<start>meadow\nA castle stands there.', '<start>meadow</start>A castle stands there.', 'A castle <start>meadow</start>stands there.',
-                     '<start place="meadow">\nA castle stands there.', '<START> the meadow </START>\nA castle stands there.', 'A castle stands there.'):
+                     '<start place="meadow">\nA castle stands there.', '<start>the meadow, ' + 'and more words ' * 9 + '</start>\nA castle stands there.', '<START> the meadow </START>\nA castle stands there.', 'A castle stands there.'):
             self.assertEqual(without_start(text).strip(), 'A castle stands there.', text)
 
     def test_code_stays_as_it_is(self):
-        for code in ('if(t<start||t>end)return;', 'for(let i=0;i<startIdx;i++)a[i]>b;', 'x<start &&y>0', '<div class="start">Start</div>', GAME):
+        for code in ("sign('PRESS <START>');", 'if(t<start||t>end)return;', 'for(let i=0;i<startIdx;i++)a[i]>b;', 'x<start &&y>0', '<div class="start">Start</div>', GAME):
             self.assertEqual(without_start(code), code)
 
     def test_a_long_odd_answer_is_read_at_once(self):

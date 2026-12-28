@@ -34,7 +34,7 @@ PLACES = {
 }
 NAMED = re.compile(r'<start>\W{0,4}(?:the\s+)?([a-z]{1,20})\b', re.IGNORECASE)
 # The line that names it, also when the model forgets to close it, puts it among the code or writes it twice.
-TAG = re.compile(r'^[ \t]*<start>[^<\n]{0,80}(?:</start>)?[ \t]*(?:\n|\Z)|<start>[^<\n]{0,80}</start>|</?start(?:\s+\w+=[^>\n]{0,40})?\s*/?>', re.IGNORECASE | re.MULTILINE)
+TAG = re.compile(r'^[ \t]*<start>[^<\n]{0,300}(?:</start>)?[ \t]*(?:\n|\Z)|<start>[^<\n]{0,300}</start>|</?(?-i:start)(?:\s+\w+=[^>\n]{0,40})?\s*/?>', re.IGNORECASE | re.MULTILINE)
 MARK = '  // Somebody built at one of the free places around the city: the start looks for it.\n'
 CHOSEN = '  // This place was chosen when something stood elsewhere already: the start looks only here.\n'
 MOVED_LATER = re.compile(r"\b[PV]\.(?:set\w*|copy|add\w*|sub\w*|lerp\w*|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter(?!Full)|goTo|teleport|moveTo|spawnAt|respawn|placePlayer|warp)\w*\(")
@@ -74,6 +74,8 @@ def with_start(code: str, answer: str) -> str:
     place = named_place(answer) or now
     if place != now and (mark or now != 'air'):
         mark = CHOSEN
+    elif now == 'air' and not NAMED.search(answer):  # it forgot the line: up here nothing would look for the wish
+        mark = MARK
     return code.replace(start_lines(now), start_lines(place) + (mark or MARK), 1)
 
 
@@ -158,7 +160,7 @@ FINDER = """  try{
       };
       for(let x=xa;x<=xb;x+=10)for(let z=za;z<=zb;z+=8)ask(x,z);
       if(usual.free)from.push(usual);
-      else for(let back=8;back<70;back+=6)ask(x0-ax*back,z0-az*back); // something was built right on the start
+      if(!usual.free||!from.some(p=>p.seen))for(let back=8;back<70;back+=6)ask(x0-ax*back,z0-az*back); // built right on the start, or close beside it
       const most=Math.max(0,...from.map(p=>p.seen));
       const fits=usual.free&&usual.seen>=.75*most; // what the model placed by its rules stays as it is
       if(most>0&&(i!==own||!fits)){ // most is 0 for what can only be seen from the air

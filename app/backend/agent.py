@@ -570,8 +570,10 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
     # The reply is the text blocks; Opus 5.5 puts a thinking block first.
     answer = "".join(block.text for block in response.content if block.type == "text")
     response_text = without_start(answer)
-    # "Let me start at the beach" needs no code: the name of the place is the whole change.
-    moved = now is not None and named_place(answer) not in (None, now) and "<description>" in response_text
+    # "Let me start at the beach" needs no code: the name of the place is the whole change. The meadow is what most
+    # answers name first, so there a missing block is a mistake, and so is a block that cannot be read.
+    moved = (now is not None and named_place(answer) not in (None, now, "meadow")
+             and "<description>" in response_text and not PATCH_MARK.search(response_text))
 
     # Apply SEARCH/REPLACE patches to the text Claude saw, then put the parts it did not see back
     new_code = game_code_for_prompt if hidden else game_code

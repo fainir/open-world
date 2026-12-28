@@ -259,10 +259,18 @@ class FocusedEdit(unittest.TestCase):
         self.assertEqual(saved, self.game.replace(START, start_lines('beach') + MARK_OF_THE_START))
         self.assertEqual(result['description'], 'You start at the beach.')
         # An answer in words that only begins with the line out of habit saves nothing, and neither does the start one has.
-        for answer in ('<start>meadow</start>\nI cannot do that.', '<start>same</start>\n<description>Nothing to do.</description>', '<start>air</start>\n<description>Nothing to do.</description>'):
+        for answer in ('<start>beach</start>\nI cannot do that.', '<start>same</start>\n<description>Nothing to do.</description>', '<start>air</start>\n<description>Nothing to do.</description>'):
             result, saved, _ = self.edit('Do something else', answer)
             self.assertIsNone(saved, answer)
             self.assertNotIn('<start>', result['message'])
+
+    def test_a_block_that_cannot_be_read_is_never_saved_as_done(self):
+        # The start alone would move, and the player would read about a castle that nobody built.
+        for block in ('<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE', '```js\nconst castle=1;\n```', '<<< SEARCH\na\n===\nb\n>>> SEARCH', '<<<SEARCH>>>\na\n===\nb\n<<<END>>>', ''):
+            for place in ('meadow', 'beach')[:2 if block else 1]:
+                result, saved, _ = self.edit('Add a castle', f'<start>{place}</start>\n{block}\n<description>Added a big stone castle.</description>')
+                self.assertIsNone(saved, (place, block))
+                self.assertIsNone(result.get('version_id'))
 
     def test_a_place_that_was_not_shown_is_never_changed(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
