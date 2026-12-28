@@ -70,3 +70,19 @@ What changed:
 - The conversation Claude gets always starts with the visitor's own words. From the fourth edit in one chat on it used to start with an answer.
 
 Checks: six of the new tests fail with the old code. One of them sends the longest wish beside the real `index.html`, so it fails when the game has grown too large for it. `qa/check-first-edit.mjs` passes at 320, 375 and 1440 px.
+
+## December 28, 2026: the finished change did not say what it was
+
+Claude ends every change with a short text: what is new, where it stands and which keys use it. Nobody could read it. The chat in the editor was 32 px high after a change, on every screen, because the rows above it, the next ideas and the links below had taken the room. The card over the game said "Your version is ready" and nothing about the version. Its button "Try another idea" offered snow, a purple sky and a dragon, although Claude had just named three ideas for this very world.
+
+What changed:
+
+- The card says what Claude built and how to play it ([375](after-change/card-375.png), [on its side](after-change/card-812.png), [1440](after-change/card-1440.png)).
+- "Try another idea" offers Claude's three ideas for this world. A remix of somebody else's game still starts with the general ones.
+- The chat is at least 200 px high and shows the newest answer. In a window that is too low for everything the edit box stays in sight ([1280 x 720](after-change/editor-1280.png)).
+- The cross that closes the editor stands in the corner where the edit button was, however far the editor is scrolled. On a phone held sideways it used to scroll away.
+- The card never grows out of a low window; it scrolls.
+
+The text about the change stays in the tab's own storage and goes when somebody else signs in.
+
+Check: `qa/check-after-change.mjs`, against `python qa/local.py --lightweight-game --included-beta --network-tries 40`, at 320 x 568, 375 x 812, 812 x 375, 1280 x 720 and 1440 x 900.

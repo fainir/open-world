@@ -55,7 +55,7 @@
   color:#d0d4dc;padding:7px 10px;font-size:13px;font-family:monospace;outline:none}
 .ow-apikey input:focus{border-color:rgba(255,255,255,.3)}
 
-#ow-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+#ow-messages{flex:1 0 200px;box-sizing:border-box;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
 #ow-messages::-webkit-scrollbar{width:5px}
 #ow-messages::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
 
@@ -237,10 +237,14 @@
 #ow-panel button:focus-visible,#ow-overlay-root a:focus-visible,#ow-overlay-root input:focus-visible,#ow-overlay-root textarea:focus-visible,#ow-overlay-root button:focus-visible{outline:3px solid #a9c6ff;outline-offset:2px}
 .ow-welcome,.ow-welcome p,.ow-form-group label,.ow-store-empty,.ow-input-footer{color:#a4afc1}
 @media(max-width:600px){#ow-panel.ow-open{padding-top:56px;box-sizing:border-box}}
+/* In the corner where the edit button was, however far the editor is scrolled. */
+#ow-panel-close{display:none;position:fixed;top:2px;right:8px;z-index:9999;pointer-events:all}#ow-panel.ow-open~#ow-panel-close{display:block}
+/* The chat above keeps room to read an answer, so not everything fits into a low window: the edit box stays in sight. */
+@media(min-height:600px){.ow-input-area{position:sticky;bottom:0;z-index:1;background:#0c0f16}#ow-panel{scroll-padding-bottom:130px}}
 
 /* First AI edit: one-click ideas, progress and a share prompt over the game. */
 #ow-ideas{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#e8ecf0}
-.ow-ideas-card{position:fixed;z-index:9990;top:64px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 16px));box-sizing:border-box;
+.ow-ideas-card{position:fixed;z-index:9990;top:64px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 76px);overflow-y:auto;box-sizing:border-box;
   background:rgba(12,15,22,.94);border:1px solid rgba(168,85,247,.5);border-radius:14px;padding:12px 14px 14px;
   box-shadow:0 10px 32px rgba(0,0,0,.45);pointer-events:auto;outline:none}
 .ow-ideas-pill{position:fixed;z-index:9990;top:64px;right:12px;pointer-events:auto}
@@ -251,6 +255,7 @@
 #ow-ideas .ow-ideas-hide{background:none;border:none;color:#a4afc1;font-size:22px;line-height:1;cursor:pointer;border-radius:8px;margin-right:-8px;padding:0}
 #ow-ideas .ow-ideas-hide:hover{color:#fff}
 .ow-ideas-sub{margin:2px 0 10px;font-size:13px;line-height:1.5;color:#c5cddb}
+.ow-ideas-made{margin:2px 0 8px;font-size:14px;line-height:1.5;color:#f3f4f6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}
 .ow-ideas-list,.ow-ideas-actions{display:flex;flex-wrap:wrap;gap:8px}
 #ow-ideas .ow-idea{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:999px;color:#f3f4f6;
   padding:8px 12px;font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .15s}
@@ -273,11 +278,8 @@
   #ow-ideas .ow-ideas-pill{max-width:140px;padding-inline:10px;white-space:normal;text-wrap:balance}
 }
 #ow-ideas button:focus-visible{outline:3px solid #a9c6ff;outline-offset:2px}
-@media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}}
-@media(max-height:500px){
-  .ow-ideas-card:has(:is(#ow-ideas-keep-playing,#ow-ideas-again):not([hidden])){max-height:calc(100dvh - 76px);overflow-y:auto}
-  .ow-ideas-card:has(:is(#ow-ideas-keep-playing,#ow-ideas-again):not([hidden])) .ow-ideas-sub{display:block}
-}
+@media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}.ow-ideas-made{-webkit-line-clamp:4}}
+@media(max-height:500px){.ow-ideas-card:has(:is(#ow-ideas-keep-playing,#ow-ideas-again):not([hidden])) .ow-ideas-sub{display:block}}
 @media(prefers-reduced-motion:reduce){.ow-ideas-bar span{transition:none}}
 </style>
 
@@ -293,7 +295,6 @@
         <button class="ow-hdr-btn" id="ow-btn-versions">Versions</button>
         <button class="ow-hdr-btn" id="ow-btn-store" style="background:linear-gradient(135deg,rgba(124,58,237,.3),rgba(168,85,247,.3));border-color:rgba(168,85,247,.3)">Store</button>
         <button class="ow-hdr-btn" id="ow-btn-auth">Sign In</button>
-        <button class="ow-close" id="ow-panel-close" aria-label="Close game editor">&times;</button>
       </div>
     </div>
     <div style="padding:8px 16px;color:#a4afc1;font-size:12px;line-height:1.6">
@@ -339,6 +340,7 @@
     </div>
     <p style="padding:0 16px;color:#a4afc1;font-size:12px;line-height:1.6"><strong>Free:</strong> play and browse. <strong>Included beta:</strong> limited Claude text edits when available. <strong>Bring your own key:</strong> optional heavier edits, billed by Anthropic. <strong>Paid plan:</strong> none sold by OpenWorld. <a href="/terms" target="_blank" rel="noopener noreferrer" style="color:#a9c6ff;text-underline-offset:3px">Terms &amp; costs</a></p><nav class="ow-footer-links" aria-label="Account and information"><button type="button" class="site-analytics-choice" data-analytics-open>Analytics choices</button><a href="/account">Account</a><a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy</a><a href="/contact" target="_blank" rel="noopener noreferrer">Contact</a><a href="/ai-open-world-game-maker" target="_blank" rel="noopener noreferrer">AI open world game maker</a><a href="/open-world-browser-games" target="_blank" rel="noopener noreferrer">Open world browser games</a><a href="/rosebud-alternative" target="_blank" rel="noopener noreferrer">OpenWorld vs Rosebud</a><a href="https://nirfeinste.in">Made by Nir Feinstein</a></nav>
   </div>
+  <button class="ow-close" id="ow-panel-close" aria-label="Close game editor">&times;</button>
 
   <!-- First AI edit: one-click ideas, progress and the share prompt, over the game -->
   <section id="ow-ideas" aria-labelledby="ow-ideas-title" hidden>
@@ -347,6 +349,7 @@
         <h2 class="ow-ideas-title" id="ow-ideas-title">Change this game with words</h2>
         <button type="button" class="ow-ideas-hide" id="ow-ideas-hide" aria-label="Hide this card">&times;</button>
       </div>
+      <p class="ow-ideas-made" id="ow-ideas-made" hidden></p>
       <p class="ow-ideas-sub" id="ow-ideas-sub">Pick an idea and Claude edits the game for you. No signup.</p>
       <button type="button" class="ow-ideas-primary" id="ow-ideas-again" hidden>Try the same wish again</button>
       <div class="ow-ideas-list" id="ow-ideas-list"></div>
@@ -555,10 +558,10 @@ function openPanel(){
   document.exitPointerLock&&document.exitPointerLock();
   panel.classList.add('ow-open');panelOpen=true;panel.inert=false;panel.setAttribute('aria-hidden','false');
   gc.classList.add('ow-pushed');
-  fab.style.display='none';
+  fab.style.display='none';msgs.scrollTop=msgs.scrollHeight;
   localStorage.setItem(SK.PANEL,'true');
   window.dispatchEvent(new Event('resize'));
-  input.focus();
+  input.focus({preventScroll:matchMedia('(min-height:600px)').matches});
 }
 function closePanel(){
   panel.classList.remove('ow-open');panelOpen=false;panel.inert=true;panel.setAttribute('aria-hidden','true');
@@ -750,13 +753,19 @@ const IDEAS=[
   {label:'🌆 Turn the sky purple',prompt:'Turn the sky a purple sunset color and make the fog match it.'},
   {label:'🐉 Add a dragon',prompt:'Add a big friendly dragon built from simple shapes, with flapping wings. It always flies with me: a little ahead, to the left and just above me, facing the same way, so I see it from the first second.'}
 ];
-const IDEAS_PREF='ow_ideas_card',SHARE_PROMPT='ow_share_prompt';
+const IDEAS_PREF='ow_ideas_card',SHARE_PROMPT='ow_share_prompt',WHAT_IS_NEW=previewPrefix+'what_is_new';
 const ideasBox=$('ow-ideas'),ideasCard=$('ow-ideas-card'),ideasPill=$('ow-ideas-pill');
 let ideasMode=null,ideasCollapsed=false,ideasDetail='',ideasBudgetPaused=false,ideasTimer=null,ideasStarted=0,editSource='';
 function readStore(store,key){try{return store.getItem(key)}catch{return null}}
 function writeStore(store,key,value){try{value===null?store.removeItem(key):store.setItem(key,value)}catch{}}
 function freeEditsText(){return includedRemaining===1?'1 free AI edit left':includedRemaining+' free AI edits left'}
 function ideaButton(className,label,onclick){const b=document.createElement('button');b.type='button';b.className=className;b.textContent=label;b.onclick=onclick;return b}
+// After a change Claude names three next ideas that fit it. They are worth more than snow in a finished world.
+function ideasForThisGame(){
+  let own=[];
+  if(currentVersionId&&!previewOnly)try{own=JSON.parse(localStorage.getItem(SK.SUGG)||'[]').filter(s=>typeof s==='string'&&s.trim()).slice(0,3)}catch{}
+  return own.length?own.map(s=>({label:s,prompt:s})):IDEAS;
+}
 function runIdea(idea){
   if(isProcessing)return;
   mp('example_prompt_clicked');
@@ -790,9 +799,11 @@ function renderIdeas(){
   const ideaPrompt=remixing?'Pick an idea to make your own copy. No signup.':'Pick an idea and Claude edits the game for you. No signup.';
   const sub=busy?'Your new version opens here by itself when it is ready.':ready?'Only you can see it. Share the link and friends can play your version.':failed?ideasDetail:canTry?ideaPrompt:'';
   $('ow-ideas-sub').textContent=sub;$('ow-ideas-sub').hidden=!sub;
+  const made=ready?readStore(sessionStorage,WHAT_IS_NEW)||'':''; // what Claude built and how to play it
+  $('ow-ideas-made').textContent=made;$('ow-ideas-made').hidden=!made;
   const list=$('ow-ideas-list');list.hidden=!canTry;
   if(canTry&&!list.childElementCount){
-    IDEAS.forEach(idea=>list.appendChild(ideaButton('ow-idea',idea.label,()=>runIdea(idea))));
+    ideasForThisGame().forEach(idea=>list.appendChild(ideaButton('ow-idea',idea.label,()=>runIdea(idea))));
     list.appendChild(ideaButton('ow-idea ow-idea-own','\u270F\uFE0F Write your own',writeOwn));
   }
   $('ow-ideas-again').hidden=!(failed&&canTry&&wishAgain);
@@ -988,7 +999,7 @@ async function sendMessage(){
         localStorage.setItem(SK.VERSION,currentVersionId);
         showSuggestions(data.suggestions||[]);
         saveChatHistory();
-        writeStore(sessionStorage,SHARE_PROMPT,data.version_id);ideasEnded(null);
+        writeStore(sessionStorage,SHARE_PROMPT,data.version_id);writeStore(sessionStorage,WHAT_IS_NEW,data.description||null);ideasEnded(null);
         window.location.href='/v/'+data.version_id;
       }
     }
@@ -1098,7 +1109,7 @@ function showSuggestions(list){
     btn.onclick=()=>{input.value=s;sendMessage();suggArea.style.display='none'};
     suggList.appendChild(btn);
   });
-  suggArea.style.display='block';
+  suggArea.style.display='block';msgs.scrollTop=msgs.scrollHeight;
 }
 
 // ── Share / Suggest ──
