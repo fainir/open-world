@@ -13,6 +13,7 @@ from app.backend.agent import PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, run_ag
 from app.backend.database import SessionLocal, init_db
 from app.backend.focus import ALWAYS, LEAST, LIMIT, MARK, RULE, focus, spoken_words, unfold
 from app.backend.models import ChatMessage, ChatSession, GameVersion
+from app.backend.wish_start import CHOSEN, MARK as MARK_OF_THE_START, START, start_lines, with_start
 
 GAME = Path(__file__).parents[1] / 'index.html'
 WISHES = ('Add a dragon', 'make all cars blue and twice as fast', 'zombies that chase me and die when I shoot them',
@@ -198,7 +199,7 @@ class FocusedEdit(unittest.TestCase):
         self.addCleanup(self.db.close)
         self.game = GAME.read_text()
 
-    def edit(self, wish, answer):
+    def edit(self, wish, answer, source=None):
         session = ChatSession(guest_access_hash='f' * 64)
         self.db.add(session)
         self.db.commit()
@@ -210,16 +211,66 @@ class FocusedEdit(unittest.TestCase):
             shown['system'], shown['text'] = system, messages[-1]['content']
             text = answer(shown['text']) if callable(answer) else answer
             return SimpleNamespace(stop_reason='end_turn', content=[SimpleNamespace(type='text', text=text)])
-        result = run_agent('', wish, session, self.db, str(GAME), included_provider=provider)
+        result = run_agent('', wish, session, self.db, str(source or GAME), included_provider=provider)
         saved = self.db.get(GameVersion, result['version_id']) if result.get('version_id') else None
         return result, saved and Path(os.environ['VERSIONS_DIR'], saved.file_path).read_text(), shown
 
     def test_an_edit_changes_its_own_lines_and_nothing_else(self):
         mark = '// ══════════════ ZIPLINE NETWORK ══════════════\n'
         result, saved, shown = self.edit('Add a dragon', f'<<<SEARCH\n{mark}===\nconst dragon=1;\n{mark}>>>SEARCH\n<description>A dragon.</description>')
-        self.assertEqual(saved, self.game.replace(mark, 'const dragon=1;\n' + mark), result)
+        self.assertEqual(saved, with_start(self.game.replace(mark, 'const dragon=1;\n' + mark), ''), result)
         self.assertIn('You receive the parts of the game HTML that matter here', shown['system'])
         self.assertIn('never remove or repeat a //// HIDDEN line', shown['text'])
+
+    def test_the_place_that_an_answer_names_is_the_start_of_the_saved_game(self):
+        mark = '// ══════════════ ZIPLINE NETWORK ══════════════\n'
+        answer = lambda place, name: f'<start>{place}</start>\n<<<SEARCH\n{mark}===\nconst {name}=1;\n{mark}>>>SEARCH\n<description>A {name}.</description>'
+        result, castle, shown = self.edit('Add a castle', answer('meadow', 'castle'))
+        self.assertEqual(castle, self.game.replace(mark, 'const castle=1;\n' + mark).replace(START, start_lines('meadow') + MARK_OF_THE_START))
+        self.assertEqual(result['description'], 'A castle.')
+        self.assertIn('The very first line of your answer is <start>meadow</start>, or beach, sea, desert, city, air, same or own in place of meadow.', shown['text'])
+        # The next wish in this world is told where the player stands now, and may go somewhere else.
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder, 'game.html')
+            source.write_text(castle)
+            for place, comment in (('meadow', MARK_OF_THE_START), ('sea', CHOSEN)):
+                result, saved, shown = self.edit('Add a dragon', answer(place, 'dragon'), source)
+                self.assertEqual(saved.count(start_lines(place) + comment), 1, result)
+                self.assertEqual(saved.count(MARK_OF_THE_START) + saved.count(CHOSEN), 1)
+                self.assertIn('The game starts on foot at the meadow, x=-450, z=862', shown['system'])
+                self.assertIn('The very first line of your answer is <start>meadow</start>, or another place that the request names.', shown['text'])
+
+    def test_the_line_that_names_the_place_never_becomes_code_or_chat(self):
+        mark = '// ══════════════ ZIPLINE NETWORK ══════════════\n'
+        code = 'function castle(){\n  const g=1;\n%s  return g;\n}\n'
+        clean = self.edit('Add a castle', f'<start>meadow</start>\n<<<SEARCH\n{mark}===\n{code % ""}{mark}>>>SEARCH\n<description>A castle.</description>')[1]
+        self.assertIn(code % '', clean)
+        for name, answer in {'inside a function': f'<<<SEARCH\n{mark}===\n{code % ("<start>meadow</start>" + chr(10))}{mark}>>>SEARCH\n<description>A castle.</description>',
+                             'first in the new code': f'<<<SEARCH\n{mark}===\n<start>meadow</start>\n{code % ""}{mark}>>>SEARCH\n<description>A castle.</description>',
+                             'behind a block that nobody closed': f'<<<SEARCH\n{mark}===\n{code % ""}{mark}<start>meadow</start>\n<description>A castle.</description>',
+                             'in the description': f'<<<SEARCH\n{mark}===\n{code % ""}{mark}>>>SEARCH\n<description><start>meadow</start>\nA castle.</description>'}.items():
+            with self.subTest(name):
+                result, saved, _ = self.edit('Add a castle', answer)
+                self.assertEqual(result['description'], 'A castle.')
+                self.assertEqual(saved, clean)
+
+    def test_a_wish_for_another_start_needs_no_code(self):
+        result, saved, _ = self.edit('Let me start at the beach', '<start>beach</start>\n<description>You start at the beach.</description>')
+        self.assertEqual(saved, self.game.replace(START, start_lines('beach') + MARK_OF_THE_START))
+        self.assertEqual(result['description'], 'You start at the beach.')
+        # An answer in words that only begins with the line out of habit saves nothing, and neither does the start one has.
+        for answer in ('<start>beach</start>\nI cannot do that.', '<start>same</start>\n<description>Nothing to do.</description>', '<start>air</start>\n<description>Nothing to do.</description>'):
+            result, saved, _ = self.edit('Do something else', answer)
+            self.assertIsNone(saved, answer)
+            self.assertNotIn('<start>', result['message'])
+
+    def test_a_block_that_cannot_be_read_is_never_saved_as_done(self):
+        # The start alone would move, and the player would read about a castle that nobody built.
+        for block in ('<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE', '```js\nconst castle=1;\n```', '<<< SEARCH\na\n===\nb\n>>> SEARCH', '<<<SEARCH>>>\na\n===\nb\n<<<END>>>', ''):
+            for place in ('meadow', 'beach')[:2 if block else 1]:
+                result, saved, _ = self.edit('Add a castle', f'<start>{place}</start>\n{block}\n<description>Added a big stone castle.</description>')
+                self.assertIsNone(saved, (place, block))
+                self.assertIsNone(result.get('version_id'))
 
     def test_a_place_that_was_not_shown_is_never_changed(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
@@ -234,7 +285,7 @@ class FocusedEdit(unittest.TestCase):
         line = next(line for line in view.split('\n') if len(line.strip()) > 12 and view.count(line) == 1 and line in away)
         at = unfold(view.replace(line, 'CHANGED HERE'), hidden)
         _, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{line}\n===\nCHANGED HERE\n>>>SEARCH')
-        self.assertEqual(saved, at)
+        self.assertEqual(saved, with_start(at, ''))
         self.assertEqual(saved.count('CHANGED HERE'), 1)
 
     def test_an_edit_that_removes_a_hidden_part_is_not_saved(self):
@@ -269,8 +320,8 @@ class FocusedEdit(unittest.TestCase):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
         line, part = next(value for value in hidden.values() if '<style>' not in value[0])
         _, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{line}\n===\n{line}\nconst dragon=1;\n>>>SEARCH')
-        self.assertEqual(saved, unfold(view.replace(line, line + '\nconst dragon=1;'), hidden))
-        self.assertEqual(saved.replace('\nconst dragon=1;', '', 1), self.game)
+        self.assertEqual(saved, with_start(unfold(view.replace(line, line + '\nconst dragon=1;'), hidden), ''))
+        self.assertEqual(saved.replace('\nconst dragon=1;', '', 1).replace(MARK_OF_THE_START, ''), self.game)
         self.assertIn(part, saved)
 
     def test_a_world_can_be_changed_again_after_an_edit_added_a_style_behind_a_blank_line(self):
@@ -280,7 +331,7 @@ class FocusedEdit(unittest.TestCase):
             GAME.write_text(world)
             for n in range(1, 3):  # the same world again: nothing doubles
                 _, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n</body>\n===\n<i>{n}</i></body>\n>>>SEARCH')
-                world = world.replace('</body>', f'<i>{n}</i></body>')
+                world = with_start(world.replace('</body>', f'<i>{n}</i></body>'), '')
                 self.assertEqual(saved, world)
                 GAME.write_text(saved)
 

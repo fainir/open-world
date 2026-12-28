@@ -47,6 +47,7 @@ from app.backend.accounts import export_account, delete_account, account_action
 from app.backend import contact_delivery
 from app.backend import included_ai
 from app.backend.island_design import router as island_design_router
+from app.backend.wish_start import without_start
 from app.backend.worlds import add_worlds, share_picture, worlds, worlds_page
 from app.backend.agent import (
     run_agent,
@@ -1310,10 +1311,11 @@ def api_chat_history(session_id: str, request: Request, db: Session = Depends(ge
         content = msg.content
         if msg.role == "assistant":
             # Strip out code blocks and SEARCH/REPLACE blocks for display
+            text = without_start(content)
             content = _re.sub(
                 r"<game_code>.*?</game_code>",
                 "[Game code updated]",
-                content,
+                text,
                 flags=_re.DOTALL,
             )
             content = _re.sub(
@@ -1324,10 +1326,10 @@ def api_chat_history(session_id: str, request: Request, db: Session = Depends(ge
             )
             # Extract just description and suggestions
             desc_match = _re.search(
-                r"<description>(.*?)</description>", msg.content, _re.DOTALL
+                r"<description>(.*?)</description>", text, _re.DOTALL
             )
             sugg_match = _re.search(
-                r"<suggestions>(.*?)</suggestions>", msg.content, _re.DOTALL
+                r"<suggestions>(.*?)</suggestions>", text, _re.DOTALL
             )
             if desc_match:
                 content = desc_match.group(1).strip()

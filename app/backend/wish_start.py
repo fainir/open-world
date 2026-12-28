@@ -1,0 +1,182 @@
+"""Start a changed game in front of the wish.
+
+The city game starts in the air, and from up there a castle on the meadow is a small spot. The model that
+edits the game builds at one of a few places that are free in the city, and names the place in its answer.
+It is not asked to move the player: it answers without thinking first, and in the first two real edits it
+built on the meadow, wrote "in view at the start", and left the player in the air 800 units away.
+
+So the server does that. While saving, `with_start` puts the named place into `startGame()` and leaves one
+comment there, the mark. While sending, `looks_for_the_wish` puts the finder behind the mark: the ground
+at these places is empty in the city, so whatever stands there is somebody's wish. The finder measures it
+and starts the player where they see it whole and close, also when no place was named or nothing stands at
+the named one. Without anything at any of them, the start stays as it is.
+
+A later change may choose another place ("let me start at the beach", a tower in the city after a castle on
+the meadow). Then the other mark stands there, and the finder looks at that place alone, or an older wish
+would pull the player back. A start that somebody wrote in another way loses the mark. Games without a mark
+are never touched, and a saved game stays playable by itself.
+"""
+import re
+
+START = """  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+"""
+# name: where one stands and which way one looks; the ground to search; where else one may stand
+PLACES = {
+    'meadow': ((-450, 862, 'Math.PI'), (-560, -340, 800, 1360), (-490, -410, 862, 1250)),
+    'beach': ((785, -460, '0'), (762, 845, -760, -440), (775, 825, -640, -460)),
+    'sea': ((860, -620, '-Math.PI/2'), (850, 1160, -760, -480), (860, 860, -690, -550)),
+    'desert': ((-160, -960, 'Math.PI/2'), (-360, -130, -1070, -845), (-260, -160, -1000, -915)),
+    'city': ((-418, 75, 'Math.PI/2'), (-488, -454, 58, 92), (-418, -418, 75, 75)),
+}
+NAMED = re.compile(r'<start>\W{0,4}(?:the\s+)?([a-z]{1,20})\b', re.IGNORECASE)
+# The line that names it, also when the model forgets to close it, puts it among the code or writes it twice.
+TAG = re.compile(r'^[ \t]*<start>[^<\n]{0,300}(?:</start>)?[ \t]*(?:\n|\Z)|<start>[^<\n]{0,300}</start>|</?(?-i:start)(?:\s+\w+=[^>\n]{0,40})?\s*/?>', re.IGNORECASE | re.MULTILINE)
+MARK = '  // Somebody built at one of the free places around the city: the start looks for it.\n'
+CHOSEN = '  // This place was chosen when something stood elsewhere already: the start looks only here.\n'
+MOVED_LATER = re.compile(r"\b[PV]\.(?:set\w*|copy|add\w*|sub\w*|lerp\w*|[xyz]\s*[-+*/]?=(?!=))|\b(?:yaw|isFlying|mode|currentVeh)\s*=(?!=)|\b(?:mount|enter(?!Full)|goTo|teleport|moveTo|spawnAt|respawn|placePlayer|warp)\w*\(")
+
+
+def start_lines(place: str) -> str:
+    """The lines in startGame() for a start at this place."""
+    if place == 'air':
+        return START
+    (x, z, yaw), _, _ = PLACES[place]
+    return f"  P.set({x},getH({x},{z})+1,{z});\n  yaw={yaw}; pitch=-0.1;\n  isFlying=false;mode='walk';\n  V.set(0,0,0);\n"
+
+
+def known_start(code: str):
+    """The place where this game starts, 'air' for the usual start, or None when somebody moved it to another place."""
+    if re.search(r'\bCH=750\b', code):
+        for place in ('air', *PLACES):
+            _, found, later = code.partition(start_lines(place))
+            if found and start_lines(place) not in later:
+                return None if MOVED_LATER.search(later[:later.find('\n}')]) else place
+    return None
+
+
+def named_place(answer: str):
+    """The place that an answer names, or None when it names none of the list: "same", a start of its own, nothing."""
+    said = NAMED.search(answer)
+    place = said[1].lower() if said else None
+    return place if place in ('air', *PLACES) else None
+
+
+def with_start(code: str, answer: str) -> str:
+    """The changed game with the start that the answer names, and with the mark for the finder."""
+    now, mark = known_start(code), CHOSEN if CHOSEN in code else MARK if MARK in code else ''
+    code = code.replace(CHOSEN, '').replace(MARK, '')
+    if now is None:
+        return code
+    place = named_place(answer) or now
+    if place != now and (mark or now != 'air'):
+        mark = CHOSEN
+    elif now == 'air' and not NAMED.search(answer):  # it forgot the line: up here nothing would look for the wish
+        mark = MARK
+    return code.replace(start_lines(now), start_lines(place) + (mark or MARK), 1)
+
+
+def without_start(answer: str) -> str:
+    """The answer without the line that names the place: for the blocks of code, and for what a player reads."""
+    return TAG.sub('', answer)
+
+
+FINDER = """  try{
+    const places=__PLACES__,only=__ONLY__,box=new THREE.Box3(),v=new THREE.Vector3(),m4=new THREE.Matrix4();
+    const others=new Set([charG,...sharks.slice(0,8).map(s=>s.mesh)]); // the player, and the city's own sharks
+    const own=isFlying?-1:places.findIndex(([[x,z]])=>P.x===x&&P.z===z);
+    // The things that stand at each place. What is less than 10 units apart is one thing, or an old castle of
+    // forty parts would count more than the new dragon. Points on it: x, height, z, and how much each counts.
+    const found=places.map(()=>[]);
+    scene.updateMatrixWorld();
+    for(const o of scene.children){
+      if(others.has(o)||box.setFromObject(o).isEmpty())continue;
+      const {min,max}=box,x=(min.x+max.x)/2,z=(min.z+max.z)/2;
+      const i=places.findIndex(([,[x0,x1,z0,z1]])=>x>x0&&x<x1&&z>z0&&z<z1);
+      if(i<0||max.x-min.x>600||max.z-min.z>600)continue;
+      const whole=box.clone(),walls=[box.clone()];let points=[];
+      o.traverse(part=>{
+        const all=part.geometry?.attributes?.position,n=part.isInstancedMesh?part.count:all?.count,some=[];
+        if(!n)return;
+        if(part.isInstancedMesh)for(let k=0;k<n;k+=Math.ceil(n/40)){part.getMatrixAt(k,m4);some.push(v.setFromMatrixPosition(m4).applyMatrix4(part.matrixWorld).clone())}
+        else if(n>400)for(let k=0;k<n;k+=Math.ceil(n/60))some.push(v.fromBufferAttribute(all,k).applyMatrix4(part.matrixWorld).clone());
+        else{
+          if(!part.geometry.boundingBox)part.geometry.computeBoundingBox();
+          const {min:a,max:b}=part.geometry.boundingBox;
+          for(const i of [0,.5,1])for(const j of [0,.5,1])for(const k of [0,.5,1])some.push(new THREE.Vector3(a.x+(b.x-a.x)*i,a.y+(b.y-a.y)*j,a.z+(b.z-a.z)*k).applyMatrix4(part.matrixWorld));
+        }
+        const counts=Math.min(30,box.setFromPoints(some).getSize(v).length())/some.length;
+        for(const p of some)if(p.y>-60&&p.y<400)points.push([p.x,p.y,p.z,counts]);
+      });
+      if(!points.length)continue;
+      found[i]=found[i].filter(other=>{
+        if(!box.copy(whole).expandByScalar(10).intersectsBox(other.whole))return true;
+        whole.union(other.whole);for(const wall of other.walls)walls.push(wall);
+        if(other.points.length>points.length)[points,other.points]=[other.points,points];
+        for(const p of other.points)points.push(p);
+        return false;
+      });
+      found[i].push({whole,walls,points});
+    }
+    for(const things of found){
+      const every=Math.ceil(things.reduce((n,thing)=>n+thing.points.length,0)/300);
+      for(const thing of things){
+        const size=thing.walls.reduce((most,wall)=>Math.max(most,...wall.getSize(v).toArray()),0); // of its largest part: a crowd is as small as its people
+        thing.counts=Math.min(30,Math.max(15,size));thing.reach=size<8?15:Math.max(30,1.5*size);thing.least=size<8?6:30;
+        thing.points=thing.points.filter((p,k)=>k%every===0);
+        const all=thing.points.reduce((n,p)=>n+p[3],0)||1;for(const p of thing.points)p[3]*=thing.counts/all;
+      }
+    }
+    const much=things=>things.reduce((n,thing)=>n+thing.counts,0);
+    const i=only||found[own]?.length?own:found.reduce((best,things,i)=>much(things)>much(found[best])?i:best,0);
+    if(found[i]?.length){
+      const [[x0,z0,turn],,[xa,xb,za,zb]]=places[i];
+      const ax=-Math.sin(turn),az=-Math.cos(turn),wide=Math.tan(cam.fov*Math.PI/360)*cam.aspect*.85;
+      // How much of the things is in the picture from here, and how far ahead do they begin? Beyond its reach a thing looks small.
+      const look=(x,z)=>{
+        const eye=getH(x,z)+2.5,free=!colBldg(x,z,2);let seen=0,near=1e9,room=free;
+        for(const {points,walls,reach,least} of found[i]){
+          let begins=1e9;
+          for(const [px,py,pz,counts] of points){
+            const ahead=(px-x)*ax+(pz-z)*az,aside=Math.abs((px-x)*az-(pz-z)*ax);
+            if(aside<3&&Math.abs(ahead)<3)room=false;
+            if(ahead<2||aside>ahead*wide||py-eye>ahead*.44)continue;
+            seen+=counts*Math.sqrt(Math.min(1,reach/ahead))*(aside<ahead*.12&&py<eye+ahead*.1?.3:1); // .3 behind the player's own back
+            begins=Math.min(begins,ahead);
+          }
+          if(begins<least||walls.some(({min,max})=>x>min.x-2&&x<max.x+2&&z>min.z-2&&z<max.z+2&&min.y<eye&&max.y>eye))room=false;
+          near=Math.min(near,begins);
+        }
+        return {x,z,seen,near,free,room};
+      };
+      const usual=look(x0,z0),from=[];
+      const ask=(x,z)=>{
+        if(getH(x,z)<-.5||Math.abs(x+476)<9&&z>960&&z<995)return; // the one tree on the meadow
+        const place=look(x,z);
+        if(place.room)from.push(place);
+      };
+      for(let x=xa;x<=xb;x+=10)for(let z=za;z<=zb;z+=8)ask(x,z);
+      if(usual.free)from.push(usual);
+      if(!usual.free||!from.some(p=>p.seen))for(let back=8;back<70;back+=6)ask(x0-ax*back,z0-az*back); // built right on the start, or close beside it
+      const most=Math.max(0,...from.map(p=>p.seen));
+      const fits=usual.free&&usual.seen>=.75*most; // what the model placed by its rules stays as it is
+      if(most>0&&(i!==own||!fits)){ // most is 0 for what can only be seen from the air
+        const best=fits?usual:from.filter(p=>p.seen>=.95*most).sort((a,b)=>Math.round(a.near/8)-Math.round(b.near/8)||Math.abs(a.x-x0)+Math.abs(a.z-z0)-Math.abs(b.x-x0)-Math.abs(b.z-z0))[0];
+        P.set(best.x,getH(best.x,best.z)+1,best.z);
+        yaw=turn;pitch=-0.1;isFlying=false;mode='walk';V.set(0,0,0);
+      }
+    }
+  }catch(e){console.warn('The start stays where it was:',e)}
+""".replace('__PLACES__', '[' + ','.join(
+    f"[[{x},{z},{yaw}],{list(area)},{list(stand)}]".replace(' ', '') for (x, z, yaw), area, stand in PLACES.values()) + ']')
+
+
+def looks_for_the_wish(html: str) -> str:
+    if html.count(MARK) + html.count(CHOSEN) != 1 or START + CHOSEN in html:
+        return html
+    for mark, only in ((MARK, 'false'), (CHOSEN, 'true')):
+        html = html.replace(mark, mark + FINDER.replace('__ONLY__', only), 1)
+    return html
