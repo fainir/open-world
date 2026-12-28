@@ -238,16 +238,18 @@ class OpenWorldDrivingGame(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn(dash, self.response.text)
 
     async def test_what_it_says_about_the_game_is_what_the_game_holds(self):
-        # The speeds were driven by hand; the numbers in the list of vehicles are the same, so a change there shows up here.
+        # The speeds were driven (qa/open-world-driving-game.md); the game's list holds the same numbers, so a change there shows up here.
         game = Path('index.html').read_text(encoding='utf-8')
         listed = game.partition('const VDEFS={')[2].partition('\n};')[0]
         speeds = dict(re.findall(r"^  (\w+):\{pt:'\w+',ms:(\d+)", listed, re.M))
         self.assertIn(f'pick one of {len(speeds)}', self.response.text)
-        for words, name in (('motorbike {} km/h', 'motorcycle'), ('car {}', 'car'), ('quad bike {}', 'atv'), ('go-kart {}', 'gokart'), ('horse {}', 'horse'), ('kick scooter {}', 'scooter'), ('bicycle {}', 'bike')):
-            self.assertIn(words.format(speeds[name]), self.response.text)
+        self.assertIn('The motorbike is the quickest, then the car and the snowmobile, the quad bike, the go-kart, the horse, the kick scooter and the bicycle.', self.response.text)
+        order = [int(speeds[name]) for name in ('motorcycle', 'car', 'snowmobile', 'atv', 'gokart', 'horse', 'scooter', 'bike')]
+        self.assertEqual(order, sorted(order, reverse=True))
         taxi = read_world(Path('app/worlds/taxi.txt'))
         code = ''.join(after for _, after in taxi['edits'])
-        self.assertIn('The taxi does ' + re.search(r"taxiDef=\{pt:'ground',ms:(\d+)", code)[1], self.response.text)
+        self.assertIn('The taxi is a little slower than the horse', self.response.text)
+        self.assertLess(int(re.search(r"taxiDef=\{pt:'ground',ms:(\d+)", code)[1]), int(speeds['horse']))
         self.assertIn('DRIVE ON', code)
         self.assertIn("keys['KeyZ']", code)
         self.assertEqual(('We typed five wishes' in self.response.text, len(taxi['typed'])), (True, 5))
