@@ -17,4 +17,4 @@ The repair is in one place now, `app/backend/upright_phone.py`. It is used while
 
 Run it again: `node qa/check-upright-phone.mjs <Playwright entry> [game file]` (about 30 seconds, no server). On the code before this change it stops at the first push of the stick in a changed world.
 
-Not tested: a real phone, Safari.
+Since December 28, 2026 the home page and the twelve worlds were also started in WebKit, the engine of the iPhone's Safari, at 390 x 844: they run without errors. Steering with a finger was not tried there. Not tested: a real phone.

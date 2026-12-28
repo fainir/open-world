@@ -623,6 +623,8 @@ fsBtn.addEventListener('touchstart',(e)=>{
   e.stopPropagation();e.preventDefault();toggleFS();
 },{passive:false});
 fsBtn.onclick=(e)=>{e.stopPropagation();e.preventDefault();toggleFS()};
+// An iPhone has no full screen for web pages: no button there that does nothing.
+fsBtn.hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 
 // ── Keyboard handling ──
 document.addEventListener('keydown',(e)=>{

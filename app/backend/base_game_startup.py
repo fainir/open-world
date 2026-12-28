@@ -46,6 +46,8 @@ async function toggleGameFullscreen(){
   }catch{}
 }
 document.getElementById('btn-fs').addEventListener('click',toggleGameFullscreen);
+if(!(document.fullscreenEnabled||document.webkitFullscreenEnabled)) // an iPhone has no full screen for web pages
+  document.getElementById('btn-fs').style.setProperty('display','none','important');
 { // X is the same as a click and the SHOOT button: a world's own robot or snowman looks at these, not at the key.
 const holdFire=on=>{shooting=keys['mouse0']=keys._keyboardShoot=keys['_shooting']=on};
 document.addEventListener('keydown',event=>{
