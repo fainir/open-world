@@ -1,13 +1,14 @@
 // The offer to send a refused wish again, where it could go wrong: somebody else's game, a click whose answer nobody sees,
 // a lost connection, other words in the box, an image, the keyboard, another person in the same browser, a tab left open.
 // And what a refused wish must not touch: the visitor's own saved game, its versions, its ideas.
-// Against `python qa/local.py --lightweight-game --included-beta --network-tries 40`. Seven edits reach that studio; the
+// Against `python qa/local.py --lightweight-game --included-beta --network-tries 40`. Nine edits reach that studio; the
 // other refusals are answered here with the server's own words, so nothing depends on the ten edits an hour of one address.
 // Usage: PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs node qa/check-try-again-edges.mjs http://127.0.0.1:PORT
 import assert from 'node:assert/strict';import {pathToFileURL} from 'node:url';
 const base=process.argv[2];assert.equal(new URL(base).hostname,'127.0.0.1');
 const {chromium}=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
-const browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
+// Playwright crashes now and then when the sandboxed game changes its process after a sign-in or sign-out, so all frames share one here.
+const browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--disable-features=IsolateSandboxedIframes']});
 const NO_FIT="Claude's change did not fit into your game, so nothing was saved and your game is as it was. The same wish often works on the next try.";
 const CHAT='11111111-1111-4111-8111-111111111111',SAID='A castle stands on the meadow in front of you.',IDEAS=['Deepen the moat','Raise the drawbridge','Put guards on the towers'];
 const GENERAL=['Make it snow','Turn the sky purple','Add a dragon'];
@@ -31,6 +32,7 @@ const refused=p=>p.locator('#ow-included-status').filter({hasText:NO_FIT}).waitF
 const offered=async p=>[await p.locator('#ow-again').evaluate(e=>!e.hidden),await p.locator('#ow-ideas-again').evaluate(e=>!e.hidden),/again/.test(await p.locator('#ow-ideas-pill').textContent())];
 const stored=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('ow_chat_msgs')||'{}').again?.wish??null);
 const mine=p=>p.evaluate(()=>['ow_session_id','ow_current_version','ow_chat_msgs'].map(k=>localStorage.getItem(k)));
+const lines=p=>p.locator('#ow-messages .ow-bubble').allTextContents();
 const ideas=async p=>(await p.locator('#ow-ideas-list button').allTextContents()).slice(0,3).map(t=>GENERAL.find(g=>t.endsWith(g))||t);
 const editor=async p=>{if(!await p.locator('#ow-panel.ow-open').count())await p.locator('#ow-fab').click();await p.locator('#ow-panel.ow-open').waitFor();};
 const versions=async p=>{await editor(p);await p.locator('#ow-btn-versions').click();await p.locator('#ow-versions-list .ow-ver-item').first().waitFor();};
@@ -89,21 +91,33 @@ try{
   const t=await open(desktop,'/',['refuse','hold']),p=t.p;await wish(p,'Add a castle');await refused(p);await p.locator('#ow-again').focus();await p.keyboard.press('Enter');
   await p.waitForFunction(()=>document.getElementById('ow-again').hidden);await p.waitForTimeout(100);assert.equal(await p.evaluate(()=>document.activeElement.id),'ow-messages');await t.done();}
  {// Another person in the same browser (here: another tab changed the guest) is not offered the wish, also not after a reload.
-  const t=await open(phone,'/',['refuse']),p=t.p;await wish(p,'Add a castle');await refused(p);assert.deepEqual(await offered(p),[true,true,true]);
+  const t=await open(phone,'/',['refuse']),p=t.p,back=()=>p.evaluate(()=>{window.kept=true;dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))});
+  await p.locator('#ow-ideas-pill').waitFor();await back();await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>window.kept),true,'a new visitor comes back to the same page');
+  await wish(p,'Add a castle');await refused(p);assert.deepEqual(await offered(p),[true,true,true]);
   const other=await t.page('/');await other.evaluate(()=>localStorage.setItem('ow_guest_token','another-guest-in-the-same-browser-000000000'));
   await p.waitForFunction(()=>document.getElementById('ow-again').hidden);assert.deepEqual(await offered(p),[false,false,false]);assert.equal(await p.locator('#ow-ideas-title').textContent(),'Change this game with words');
-  await p.reload();await p.locator('#ow-ideas-pill').waitFor();assert.deepEqual(await offered(p),[false,false,false]);assert.equal(t.posts.length,1);await t.done();}
+  await p.reload();await p.locator('#ow-ideas-pill').waitFor();assert.deepEqual(await offered(p),[false,false,false]);assert.equal(t.posts.length,1);
+  // A page that the browser had put aside is loaded anew when it comes back for somebody else, and only then.
+  await wish(p,'Add a moat');await refused(p);await back();await p.waitForTimeout(300);assert.equal(await p.evaluate(()=>window.kept),true);
+  await p.evaluate(()=>localStorage.setItem('ow_guest_token','a-third-guest-in-the-same-browser-0000000000'));await back().catch(()=>{});
+  await p.waitForFunction(()=>!window.kept&&document.readyState==='complete');await t.done();}
  {// A refused wish for somebody else's game leaves the visitor's own game, its versions and its chat where they are, and waits on that page.
   const t=await open(desktop,'/',['named','refuse','refuse']),p=t.p;await wish(p,'Add a castle');await p.waitForURL(/\/v\/[0-9a-f-]{36}$/);
   await p.locator('#ow-ideas-title').filter({hasText:'Your version is ready'}).waitFor();await p.waitForTimeout(300);const before=await mine(p),own=p.url();assert.ok(before.every(Boolean));
-  await p.goto(base+'/v/'+dragon);await wish(p,'make it night');await refused(p);assert.deepEqual(await mine(p),before);
-  await p.reload();const pill=p.locator('#ow-ideas-pill');await pill.filter({hasText:'Try your wish again'}).waitFor();assert.deepEqual(await mine(p),before);
+  await p.goto(base+'/v/'+dragon);await wish(p,'make it night');await refused(p);assert.deepEqual(await mine(p),before);assert.deepEqual(await lines(p),['make it night',NO_FIT]);
+  await p.reload();const pill=p.locator('#ow-ideas-pill');await pill.filter({hasText:'Try your wish again'}).waitFor();assert.deepEqual(await mine(p),before);assert.deepEqual(await lines(p),['make it night',NO_FIT]);
   await p.goto(own);assert.deepEqual(await offered(p),[false,false,false]);await versions(p);
   assert.deepEqual(await p.locator('#ow-versions-list .ow-ver-num').allTextContents(),['v2','Base']);
   // Claude's ideas belong to the version they were made for: the plain city does not offer to deepen a moat.
   await p.locator('#ow-versions-list .ow-ver-item').filter({hasText:'Base'}).getByRole('button',{name:'Use'}).click();await p.waitForURL(base+'/');
   await wish(p,'make it night');await p.locator('#ow-included-status').filter({hasText:NO_FIT}).waitFor({state:'attached'});await p.reload();
   await pill.filter({hasText:'Try your wish again'}).waitFor();await pill.click();assert.deepEqual(await ideas(p),GENERAL);assert.equal(await p.locator('#ow-sugg-list button').count(),0);await t.done();}
+ {// A wish that works at once on somebody else's game starts the chat of the new game: no line of the game before stands in it.
+  const t=await open(desktop,'/',['named','named']),p=t.p;await wish(p,'Make a red castle');await p.waitForURL(/\/v\/[0-9a-f-]{36}$/);await p.locator('#ow-ideas-made').filter({hasText:SAID}).waitFor();
+  await p.goto(base+'/v/'+dragon);await wish(p,'Add a castle');await p.waitForURL(u=>/^\/v\/[0-9a-f-]{36}$/.test(u.pathname)&&!u.pathname.endsWith(dragon));
+  await p.locator('#ow-ideas-made').filter({hasText:SAID}).waitFor();assert.deepEqual(await lines(p),['Add a castle',SAID]);
+  // Signing up to keep the game is no change of person: the card still says what is new, also after a reload.
+  await join(p,'keeps_it');await p.reload();await p.locator('#ow-ideas-made').filter({hasText:SAID}).waitFor();await t.done();}
  {// A new visitor whose first wish failed on somebody else's game changes the city at home, not that game.
   const t=await open(phone,'/v/'+dragon,['refuse','refuse']);await wish(t.p,'make it red');await refused(t.p);assert.deepEqual(await mine(t.p),[null,null,null]);
   const p=await t.page('/');await wish(p,'make it red');await refused(p);assert.deepEqual([t.posts[1].session_id,t.posts[1].current_version_id],[null,null]);await t.done();}
@@ -112,6 +126,17 @@ try{
   await p.reload();await p.locator('#ow-ideas-list button').first().waitFor({state:'attached'});assert.deepEqual(await offered(p),[false,false,false]);await t.done();
   const u=await open(desktop,'/',['refuse']),q=u.p;await wish(q,'Add a castle');await refused(q);await q.goto(base+'/v/'+dragon);await join(q,'castle_fan',true);
   await q.goto(base+'/');await q.locator('#ow-ideas-pill').waitFor();assert.deepEqual(await offered(q),[false,false,false]);await u.done();}
+ {// What a tab kept for one person is gone for the next one, whichever way the first one left: the account closed in this tab, or signed out in another.
+  for(const leave of ['close','elsewhere']){
+   const t=await open(desktop,'/v/'+dragon,['refuse','refuse']),p=t.p;await join(p,'guest_'+leave);await wish(p,'a private wish');await refused(p);assert.deepEqual(await lines(p),['a private wish',NO_FIT]);
+   if(leave==='close'){await p.goto(base+'/account');await p.locator('#delete').click();await p.locator('#password').fill('synthetic-password-1');await p.locator('#confirm').fill('DELETE');await p.locator('#submit-delete').click();
+    await p.waitForFunction(()=>!localStorage.getItem('ow_auth_token')&&!document.querySelector('dialog[open]'));}
+   else{await p.goto(base+'/privacy');const other=await t.page('/');await editor(other);await other.locator('#ow-btn-auth').click();await other.locator('#ow-btn-auth').filter({hasText:'Sign In'}).waitFor();}
+   await p.goto(base+'/v/'+dragon);await p.locator('#ow-ideas-list button').first().waitFor({state:'attached'});assert.deepEqual(await lines(p),[]);assert.deepEqual(await offered(p),[false,false,false]);
+   await wish(p,'make it night');await refused(p);assert.equal(t.posts[1].session_id,null,'the next person starts a chat of their own');await t.done();}}
+ {// Signing in while Claude works leaves the progress on the card; nothing there can be pressed in vain.
+  const t=await open(desktop,'/',['hold']),p=t.p;await wish(p,'Add a castle');const title=p.locator('#ow-ideas-title');await title.filter({hasText:'Claude is editing your game'}).waitFor();
+  await join(p,'early_bird');assert.equal(await title.textContent(),'Claude is editing your game');assert.equal(await p.locator('#ow-ideas-list').isVisible(),false);await t.done();}
  {// Whoever comes after a sign-out finds neither the text about the private game nor its ideas nor a draft.
   const u=await open(desktop,'/',['named','named']),q=u.p,nothingLeft=async()=>{await editor(q);await q.locator('#ow-input').fill('a private draft');await q.locator('#ow-btn-auth').click();
    await q.locator('#ow-btn-auth').filter({hasText:'Sign In'}).waitFor();await q.locator('#ow-ideas-list button').first().waitFor({state:'attached'});
