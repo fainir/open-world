@@ -9,11 +9,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_security
-from app.backend.agent import GOOD_PLACES, NO_FIT, PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, run_agent
+from app.backend.agent import GOOD_PLACES, NO_FIT, PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, good_places, run_agent
 from app.backend.database import SessionLocal, init_db
 from app.backend.focus import ALWAYS, LEAST, LIMIT, MARK, RULE, focus, spoken_words, unfold
 from app.backend.models import ChatMessage, ChatSession, GameVersion
 from app.backend.wish_start import CHOSEN, MARK as MARK_OF_THE_START, START, start_lines, with_start
+from app.backend.worlds import build_world, worlds
 
 GAME = Path(__file__).parents[1] / 'index.html'
 WISHES = ('Add a dragon', 'make all cars blue and twice as fast', 'zombies that chase me and die when I shoot them',
@@ -278,6 +279,9 @@ class FocusedEdit(unittest.TestCase):
         result, saved, shown = self.edit('Add a castle', answer)
         code, _, said = shown['text'].partition('\n</current_game_code>')
         self.assertIn('The safest SEARCH text is one of these lines alone', said)
+        # Two edits in a row may both write `const t=...` for every frame, and new things need new names.
+        self.assertIn('put that code into its own { }', said)
+        self.assertIn('names that the code does not have yet', said)
         for line in (world, frame):
             self.assertEqual((code.count(line), said.count(f'`{line}`'), self.game.count(line)), (1, 1, 1), line)
         self.assertEqual(saved, with_start(self.game.replace(world, 'const castle=1;\n' + world).replace(frame, '  castleFrame(dt);\n' + frame), ''), result)
@@ -287,13 +291,23 @@ class FocusedEdit(unittest.TestCase):
         _, _, shown = self.edit('Add a castle', '<description>-</description>', path)
         said = shown['text'].partition('\n</current_game_code>')[2]
         self.assertEqual((said.count(world), said.count(f'`{frame}`')), (0, 1))
-        # Everything that is declared at the top of the game stands before the first place, so new code there can use all of it.
-        after = self.game[self.game.index(world):]
-        self.assertEqual(re.findall(r'^(?:const|let|class)\s+([\w$]+)', after, re.MULTILINE), ['introTime'])
         # The second place is part of update() itself, behind no return but the one inside a mini game.
         update = self.game[self.game.index('\nfunction update(dt){'):self.game.index(frame)]
         self.assertEqual([line for line in update.split('\n') if re.match(r'(?:  )?return\b|  if\(.*\breturn\b', line)],
                          ['  if(zoneManager.activeZone){zoneManager.update(dt);return}'])
+
+    def test_every_name_of_the_game_exists_at_the_first_place_also_in_the_public_worlds(self):
+        # Code that runs before a name behind it is declared stops the whole game: the screen stays black.
+        first, frame = (line for line, _ in GOOD_PLACES)
+        for name, game in [('city', self.game), *((made['slug'], build_world(made, self.game)) for made in worlds())]:
+            behind = game.partition(first)[2].partition('</script>')[0]
+            self.assertEqual(re.findall(r'^(?:const|let|var|class)\s+([\w$]+)', behind, re.MULTILINE), [], name)
+            self.assertEqual([place.split('`')[1] for place in good_places(game, game)], [first, frame], name)
+            view, _ = focus(game, 'Add two more of them', base=self.game, limit=LIMIT)
+            self.assertEqual((view.count(first), view.count(frame)), (1, 1), name)
+        # A world with a name behind it is told the other place alone.
+        late = self.game.replace(first, first + '\nconst castleStone=1;')
+        self.assertEqual([place.split('`')[1] for place in good_places(late, late)], [frame])
 
     def test_the_log_names_the_line_of_our_city_that_a_refused_quote_is_most_like(self):
         with patch('builtins.print') as log:

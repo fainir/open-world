@@ -1,3 +1,4 @@
+import filecmp
 import hashlib
 import json
 import os
@@ -577,7 +578,8 @@ async def api_chat(req: ChatRequest, request: Request, db: Session = Depends(get
             try:
                 actor, network = included_ai.identities(request, owned_user, guest_hash(request) or 'unsecured')
                 remaining = included_ai.allowance(owned_db, actor, network)
-            except included_ai.IncludedError:remaining = 0
+            except Exception:  # also an account that was closed while the answer was being made
+                owned_db.rollback();remaining = 0
             return JSONResponse({'detail': str(error), 'code': error.code,
                 'dispatched': error.dispatched, 'included_remaining': remaining,
                 **({'session_id': error.session_id} if error.session_id else {})}, status_code=error.status)
@@ -647,6 +649,17 @@ def creation_result(request: Request, db: Session = Depends(get_db),
     return JSONResponse(result, headers=headers)
 
 
+def holds_only_a_copy(db, session, game):
+    """True when nothing was saved in this chat yet and it began with a copy of this game as it is today."""
+    versions = db.query(GameVersion).filter(GameVersion.session_id == session.id).limit(2).all()
+    if len(versions) != 1:
+        return False
+    try:
+        return filecmp.cmp(os.path.join(VERSIONS_DIR, versions[0].file_path), os.path.join(VERSIONS_DIR, game.file_path), shallow=False)
+    except OSError:
+        return False
+
+
 async def _api_chat_impl(
     req: ChatRequest,
     request: Request,
@@ -675,7 +688,11 @@ async def _api_chat_impl(
             # The browser remembers its newest world. Someone who opens an older one of theirs
             # by its address goes on in that world's own chat.
             try:session = require_session(db, selected.session_id, request, user)
-            except HTTPException:raise HTTPException(400, "Start a new chat to branch another game") from None
+            except HTTPException:
+                # Somebody else's game. When the first wish for it was refused, this chat holds an untouched copy
+                # and goes on with it. Any other chat stays as it is, and the wish starts a new one with a copy.
+                if holds_only_a_copy(db, session, selected):selected = None
+                else:session = None
     record = None
     if included:
         proof = guest_hash(request)
@@ -777,7 +794,7 @@ async def _api_chat_impl(
         elif error.code == 'invalid_result' and error.dispatched is True:
             status = 'failed'
         included_ai.finish(db, record, status, saved_session_id)
-        if status == 'failed':error.session_id = keep_refusal(db, saved_session_id, str(error))
+        if status == 'failed':error.session_id = await asyncio.to_thread(keep_refusal, db, saved_session_id, str(error))
         raise
     except Exception:
         if not included:raise
@@ -787,9 +804,10 @@ async def _api_chat_impl(
     if result.get("error"):
         if record:included_ai.finish(db, record, 'rejected' if result.get('not_dispatched') else 'failed', saved_session_id)
         if result.get('refused'):
-            kept = keep_refusal(db, saved_session_id, result['error'])
+            kept = await asyncio.to_thread(keep_refusal, db, saved_session_id, result['error'])
             # The answer came and cost this try. The studio may offer the same wish again, in the same chat.
             if record:raise included_ai.IncludedError('not_applied', result['error'], dispatched=True, status=400, session_id=kept)
+            return JSONResponse({'detail': result['error'], **({'session_id': kept} if kept else {})}, status_code=400)
         raise HTTPException(status_code=400, detail=result["error"])
     if record:included_ai.finish(db, record, 'complete', saved_session_id, result.get('version_id'))
 
