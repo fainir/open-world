@@ -11,14 +11,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const [entry, game = 'index.html'] = process.argv.slice(2);
 const { chromium } = await import(pathToFileURL(entry).href);
 const told = JSON.parse(execFileSync(process.env.PYTHON ?? 'python3', ['-c', `
-import ast, json, sys
+import ast, importlib.util, json, sys
 known = {}
 def value(n):
     return known[n.id] if isinstance(n, ast.Name) else value(n.left) + value(n.right) if isinstance(n, ast.BinOp) else n.value
 for n in ast.parse(open(sys.argv[1], encoding='utf-8').read()).body:
-    if isinstance(n, ast.Assign) and n.targets[0].id in ('FIRST_SIGHT', 'START', 'ON_FOOT', 'PLACES', 'CITY_START', 'FLIES'):
+    if isinstance(n, ast.Assign) and n.targets[0].id in ('FIRST_SIGHT', 'PLACES', 'ANOTHER', 'CITY_START', 'OTHER_PLACE', 'FLIES'):
         known[n.targets[0].id] = value(n.value)
-print(json.dumps(known))`, fileURLToPath(new URL('../app/backend/agent.py', import.meta.url))], { encoding: 'utf8' }));
+spec = importlib.util.spec_from_file_location('wish_start', sys.argv[2]); wish = importlib.util.module_from_spec(spec); spec.loader.exec_module(wish)
+print(json.dumps({**known, 'START': wish.START, 'ON_FOOT': wish.start_lines('meadow')}))`, ...['agent', 'wish_start'].map(name => fileURLToPath(new URL(`../app/backend/${name}.py`, import.meta.url)))], { encoding: 'utf8' }));
 const numbers = (text, pattern) => (text.match(pattern) ?? assert.fail(`agent.py no longer says: ${pattern}`)).slice(1).map(Number);
 const turn = words => ({ 'yaw=0': 0, 'yaw=Math.PI': Math.PI, 'yaw=Math.PI/2': Math.PI / 2, 'yaw=-Math.PI/2': -Math.PI / 2 }[words] ?? assert.fail(`no such direction: ${words}`));
 
@@ -40,7 +41,7 @@ const [skyEnds, skyLeft, skyUp, skyAhead, planetBig, planetFar] = numbers(told.F
 const planet = [skyAhead, skyUp, skyLeft].map(part => planetFar * part / Math.hypot(skyLeft, skyUp, skyAhead)); // ahead, up and to the left, for a player who looks toward +z
 const [behind, shake] = numbers(told.FIRST_SIGHT, /The camera follows (\d+) units behind the player.*? is at most ([\d.]+)\./);
 const [margin] = numbers(told.FIRST_SIGHT, /the level ground reaches (\d+) units farther than the flat thing/);
-const [mountainX, mountainZ, mountainLow, mountainHigh] = numbers(told.PLACES, /The mountains: .*? Stand it at x=(-?\d+), z=(-?\d+), on a foundation, because the ground there rises from (\d+) to (\d+)/);
+const [mountainX, mountainZ, mountainLow, mountainHigh] = numbers(told.PLACES, /on the mountains: stand it at x=(-?\d+), z=(-?\d+), on a foundation, because the ground there rises from (\d+) to (\d+)/);
 const [least60] = numbers(told.PLACES, /It is at least (\d+) high there/);
 const [houseNear] = numbers(told.FIRST_SIGHT, /is (\d+) units ahead, or as far as it is wide, or twice as far as it is high, whichever is the most/);
 const [flat] = numbers(told.FIRST_SIGHT, /Something flat .*? begins (\d+) units ahead/);
@@ -69,15 +70,15 @@ const place = (name, line) => {
   return { name, x: +x, z: +z, yaw: turn(yaw), free: [Math.min(x1, x2), Math.max(x1, x2), Math.min(z1, z2), Math.max(z1, z2)] };
 };
 const places = [...told.PLACES.matchAll(/^- The (.*?)(?: \(.*?\))?: start at .*$/gm)].map(([line, name]) => place(`the ${name}`, line));
-assert.deepEqual(places.map(p => p.name), ['the meadow', 'the beach', 'the sea', 'the desert', 'the middle of the city']);
+assert.deepEqual(places.map(p => p.name), ['the meadow', 'the beach', 'the sea', 'the desert', 'the city']);
 const [treeX, treeZ] = numbers(told.PLACES, /but for one tree at x=(-?\d+), z=(-?\d+)/);
 const sea = places[2], [surface, deepest] = numbers(told.PLACES, /surface is at y=(-?[\d.]+), the ground up to (\d+) units lower/);
-const [tall, tallX, tallZ] = numbers(told.PLACES, /taller than (\d+), keep the start in the air and stand it at x=(-?\d+), z=(-?\d+)/);
-assert.equal(told.ON_FOOT, `  P.set(${places[0].x},getH(${places[0].x},${places[0].z})+1,${places[0].z});\n  yaw=Math.PI; pitch=-0.1;\n  isFlying=false;mode='walk';\n  V.set(0,0,0);\n`, 'the lines to copy have the numbers of the meadow');
+const [tall, tallX, tallZ] = numbers(told.PLACES, /taller than (\d+): stand it at x=(-?\d+), z=(-?\d+)/);
+assert.equal(told.ON_FOOT, `  P.set(${places[0].x},getH(${places[0].x},${places[0].z})+1,${places[0].z});\n  yaw=Math.PI; pitch=-0.1;\n  isFlying=false;mode='walk';\n  V.set(0,0,0);\n`, 'the lines of the start on foot have the numbers of the meadow');
 assert.equal(places[0].yaw, Math.PI);
 
 const html = await readFile(game, 'utf8');
-assert.equal(html.split(told.START).length, 2, 'the lines to replace stand in the game once');
+assert.equal(html.split(told.START).length, 2, 'the lines of the usual start stand in the game once');
 assert.equal(html.split(cameraLine).length, 2, 'the line that places the camera behind a ride stands in the game once');
 assert.equal(html.split('id="fight-flash"').length, 2, 'the game has the red flash');
 const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
@@ -157,7 +158,7 @@ try {
 
   const rock = await tab.evaluate(([x, z]) => { const h = []; for (let i = -15; i <= 15; i += 5) for (let j = -15; j <= 15; j += 5) h.push(game.getH(x + i, z + j)); return [Math.min(...h), Math.max(...h)]; }, [mountainX, mountainZ]);
   assert.ok(Math.abs(rock[0] - mountainLow) < 2 && Math.abs(rock[1] - mountainHigh) < 2, `the ground on the mountain rises as the text says (${rock})`);
-  assert.ok(told.PLACES.includes(`\`P.set(${startX},${startY},${startZ})\`, \`yaw=Math.PI\`, \`isFlying=true\`, \`V.set(0,8,60)\``), 'the start to put back is the usual one');
+  assert.ok(told.OTHER_PLACE.includes(`\`P.set(${startX},${startY},${startZ})\`, \`yaw=Math.PI\`, \`isFlying=true\` and \`V.set(0,8,60)\``), 'the start to put back is the usual one');
   await tab.evaluate(() => { play(2); game.startGame(); });
   const where = () => tab.evaluate(() => ({ x: game.P.x, y: game.P.y, z: game.P.z, high: game.P.y - game.getH(game.P.x, game.P.z) }));
   // Companions of 2, 14 and 30 units, where the text puts them.
