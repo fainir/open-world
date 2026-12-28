@@ -10,9 +10,11 @@ from app.backend import agent
 from app.backend.focus import focus
 from app.backend.game_security import game_response
 from app.backend.included_ai import IncludedError
+from app.backend.wish_start import START, start_lines
 
 GAME = (Path(__file__).parents[1] / 'index.html').read_text(encoding='utf-8')
-MOVED = GAME.replace(agent.START, agent.ON_FOOT)
+BEACH = GAME.replace(START, start_lines('beach'))
+MOVED = GAME.replace(START, start_lines('beach').replace('785', '690'))
 BIGGER = GAME.replace('CH=750,', 'CH=1500,')
 
 
@@ -32,26 +34,30 @@ class FirstSight(unittest.TestCase):
         return sent[0]
 
     def test_the_city_gets_its_measured_places_and_a_moved_start_the_general_rule(self):
-        self.assertEqual(GAME.count(agent.START), 1)
-        self.assertNotEqual(MOVED, GAME)
+        self.assertEqual(GAME.count(START), 1)
         for own_key in (False, True):
             with self.subTest(own_key=own_key):
-                city, moved, bigger = self.told(GAME, own_key), self.told(MOVED, own_key), self.told(BIGGER, own_key)
+                city, beach, moved, bigger = (self.told(game, own_key) for game in (GAME, BEACH, MOVED, BIGGER))
                 self.assertIn(agent.CITY_START, city)
                 self.assertNotIn(agent.OTHER_START, city)
+                self.assertIn('The game starts on foot at the beach, x=785, z=-460 with `yaw=0`, because an earlier change built something there.', beach)
+                self.assertIn('the very first line of your answer be `<start>beach</start>`', beach)
+                self.assertIn(agent.PLACES, beach)
+                self.assertNotIn(agent.CITY_START, beach)
+                self.assertNotIn(agent.OTHER_START, beach)
                 self.assertIn(agent.OTHER_START, moved)
                 self.assertNotIn(agent.CITY_START, moved)
                 self.assertIn(agent.PLACES, moved)
                 # In a city of another size the measured places lie somewhere else.
                 self.assertIn(agent.OTHER_START, bigger)
                 self.assertNotIn(agent.PLACES, bigger)
-                for text in (city, moved, bigger):
+                for text in (city, beach, moved, bigger):
                     self.assertEqual(text.count('## WHAT THE PLAYER SEES FIRST'), 1)
-                    self.assertNotRegex(text, r'\{(first_sight|start)\}')
+                    self.assertNotRegex(text, r'\{(first_sight|start|place|x|z|yaw)\}')
 
-    def test_the_lines_that_the_text_asks_to_replace_are_shown_with_every_wish(self):
+    def test_the_lines_that_place_the_player_are_shown_with_every_wish(self):
         for wish in ('add a castle', 'اجعل الثلج يتساقط', 'x', 'A rule of my game. ' * 1500):
-            for game, start in ((GAME, agent.START), (MOVED, agent.ON_FOOT)):
+            for game, start in ((GAME, START), (BEACH, start_lines('beach')), (MOVED, start_lines('beach').replace('785', '690'))):
                 self.assertEqual(focus(game, wish, base=GAME)[0].count(start), 1, wish[:20])
 
     def test_a_start_that_an_earlier_change_moved_in_another_way_gets_the_general_rule_too(self):
@@ -70,7 +76,7 @@ class FirstSight(unittest.TestCase):
     def test_only_a_player_who_flies_is_told_that_they_fly(self):
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder, 'game.html')
-            for game in (GAME, MOVED):
+            for game in (GAME, BEACH, MOVED):
                 file.write_text(game, encoding='utf-8')
                 sent = game_response(file).body.decode()
                 self.assertEqual(sent.count("if(locked&&isFlying)showTip(isMobile?'Flying from the mountains!"), 1)
@@ -91,7 +97,7 @@ class FirstSight(unittest.TestCase):
 
     def test_the_line_with_the_first_words_is_shown_with_every_wish(self):
         self.assertIn('stand in the only line with `showTip(isMobile?`', self.told(GAME))
-        for game in (GAME, MOVED):
+        for game in (GAME, BEACH, MOVED):
             self.assertEqual(game.count('showTip(isMobile?'), 1)
             for wish in ('add a castle', 'make it night', 'A rule of my game. ' * 1500):
                 self.assertEqual(focus(game, wish, base=GAME)[0].count("showTip(isMobile?'"), 1, wish[:20])
@@ -102,7 +108,7 @@ class FirstSight(unittest.TestCase):
 
     def test_every_name_in_the_text_exists_in_the_game(self):
         text = self.told(GAME)
-        names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.CITY_START + agent.OTHER_START + agent.WALKS + agent.FLIES + agent.OTHER_PLACE))
+        names = set(re.findall(r'`([A-Za-z_]\w*)', text[text.index('### Key Variables & Objects'):text.index('### What NOT to do')] + agent.FIRST_SIGHT + agent.CITY_START + agent.PLACE_START + agent.OTHER_START + agent.WALKS + agent.FLIES + agent.OTHER_PLACE))
         self.assertGreater(len(names), 14)
         for name in names - {'Math', 'window', 'document', 'style', 'fog'}:  # fog: a switch of every Three.js material
             with self.subTest(name=name):

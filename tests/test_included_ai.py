@@ -11,6 +11,7 @@ from app.backend.auth import create_access_token
 from app.backend.main import app
 from app.backend import included_ai as beta
 from app.backend.request_limits import _buckets
+from app.backend.wish_start import with_start
 
 class IncludedBeta(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -235,7 +236,7 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(len(world.encode()), beta.MAX_CONTEXT_BYTES)
         result, saved, provider = await self.edit(world, f'<<<SEARCH\n{mark}===\nconst smallBlueBuilding=1;\n{mark}>>>SEARCH')
         self.assertEqual(result.status_code, 200, result.text)
-        self.assertEqual(saved, world.replace(mark, 'const smallBlueBuilding=1;\n' + mark))
+        self.assertEqual(saved, with_start(world.replace(mark, 'const smallBlueBuilding=1;\n' + mark), ''))
         self.assertLess(len(provider.call_args.args[1][-1]['content']), 175_000)
 
     async def test_pre_dispatch_refusal_does_not_consume(self):

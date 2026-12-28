@@ -47,6 +47,7 @@ from app.backend.accounts import export_account, delete_account, account_action
 from app.backend import contact_delivery
 from app.backend import included_ai
 from app.backend.island_design import router as island_design_router
+from app.backend.wish_start import without_start
 from app.backend.worlds import add_worlds, share_picture, worlds, worlds_page
 from app.backend.agent import (
     run_agent,
@@ -1313,7 +1314,7 @@ def api_chat_history(session_id: str, request: Request, db: Session = Depends(ge
             content = _re.sub(
                 r"<game_code>.*?</game_code>",
                 "[Game code updated]",
-                content,
+                without_start(content),
                 flags=_re.DOTALL,
             )
             content = _re.sub(
