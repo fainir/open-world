@@ -40,6 +40,8 @@ try{for(const [w,h] of [[320,568],[375,812],[667,375],[812,375],[1280,720],[1440
  assert.ok(chat.height>=200,at+'the chat is '+chat.height+' px high');
  if(h>=700)assert.ok(read.top>=chat.top&&read.bottom<=Math.min(chat.bottom,edit.top),at+'the whole answer can be read '+JSON.stringify({chat,read,edit}));
  await onTop(p.locator('#ow-input'),at+'edit box');await onTop(cross,at+'closing cross');
+ const signIn=await box(p.locator('#ow-btn-auth')),x=await box(cross);assert.ok(signIn.right<=x.left||signIn.top>=x.bottom||signIn.bottom<=x.top,at+'the cross lies over a button '+JSON.stringify({signIn,x}));
+ if(w<=600)assert.ok((await box(p.locator('#ow-panel'))).top>=52,at+'the editor starts below the buttons in the corners');
  if(w>600){const beside=await box(card);assert.ok(beside.left>=0&&beside.right<=w-300,at+'the card fits beside the editor '+JSON.stringify(beside));}
  assert.deepEqual(await p.locator('#ow-sugg-list button').allTextContents(),IDEAS);
  if(h>=700)await onTop(p.locator('#ow-sugg-list button').first(),at+'first idea');
@@ -52,6 +54,8 @@ try{for(const [w,h] of [[320,568],[375,812],[667,375],[812,375],[1280,720],[1440
  await p.locator('#ow-ideas-more').click();const list=p.locator('#ow-ideas-list button');
  assert.deepEqual((await list.allTextContents()).slice(0,3),IDEAS);assert.equal(await list.count(),4);
  const tall=await box(card);assert.ok(tall.top>=0&&tall.bottom<=h,at+'ideas inside the window '+JSON.stringify(tall));await p.screenshot({path:`qa/after-change/ideas-${w}.png`});
+ const kept=await list.first().textContent();await list.first().evaluate(b=>{b.textContent='x'.repeat(480)});
+ assert.equal(await card.evaluate(e=>e.scrollWidth>e.clientWidth),false,at+'a word without an end makes the card wider');await list.first().evaluate((b,t)=>{b.textContent=t},kept);
  await list.nth(1).click();await p.locator('#ow-ideas-title').filter({hasText:'That edit did not finish'}).waitFor();
  assert.deepEqual(posts,[['/api/chat','add a castle'],['/api/chat/idea',IDEAS[1]]]);
  if(w===375){

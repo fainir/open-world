@@ -94,7 +94,7 @@ class IdeaEditPath(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(html.count("startEdit('again'"),1)
         # Other words in the box go out with the normal button, and the click itself ends the stored offer.
         self.assertIn('return !!wishAgain&&(!draft||draft===wishAgain)}',html)
-        self.assertRegex(html,r"wishAgain=includedReason='';renderFunding\(\);\n  saveChatHistory\(\);")
+        self.assertRegex(html,r"wishAgain=includedReason='';renderFunding\(\);\n  const ownHistory=[^\n]*\n  saveChatHistory\(\);")
 
     async def test_default_off_idea_path_matches_chat_and_never_consumes(self):
         with patch.object(beta,'generate') as provider,patch('app.backend.agent.anthropic.Anthropic') as direct:

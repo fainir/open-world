@@ -411,7 +411,7 @@ NEXT_TRY = {
 # the title LOOP a few lines above it, because earlier changes have put their own `const` and `let` between the two.
 GOOD_PLACES = (("let introTime=0;", "for everything new that you build or define: all names of the game exist there, and what you add gets names that the code does not have yet"),
                ("  // Sky + shadow follow camera", "inside `update(dt)`, for what happens in every frame: put that code into its own { }"))
-DECLARED = re.compile(r"^(?:const|let|var|class)\s", re.MULTILINE)
+DECLARED = re.compile(r"^(?:const|let|var|class)\b", re.MULTILINE)
 
 
 def good_places(shown: str, whole: str) -> list:

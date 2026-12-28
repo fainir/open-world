@@ -78,12 +78,12 @@ Claude ends every change with a short text: what is new, where it stands and whi
 What changed:
 
 - The card says what Claude built and how to play it ([375](after-change/card-375.png), [on its side](after-change/card-812.png), [1440](after-change/card-1440.png)).
-- "Try another idea" offers Claude's three ideas for this world. A remix of somebody else's game still starts with the general ones.
+- "Try another idea" offers Claude's three ideas for this world. They are stored with the version they were made for: an older version, the plain city and a remix of somebody else's game start with the general ones.
 - The chat is at least 200 px high and shows the newest answer. In a window that is too low for everything the edit box stays in sight ([1280 x 720](after-change/editor-1280.png)).
-- The cross that closes the editor stands in the corner where the edit button was, however far the editor is scrolled. On a phone held sideways it used to scroll away.
+- The cross that closes the editor stands in the corner where the edit button was, however far the editor is scrolled. On a phone held sideways it used to scroll away. On a phone the editor starts below the buttons in the corners, so nothing of it slides under them.
 - The card never grows out of a low window; it scrolls.
 - After a refused wish a low window shows the part of the editor with the reason and the button. The larger chat had pushed it out of sight at 320 x 568.
 
-The text about the change stays in the tab's own storage and goes when somebody else signs in.
+The text about the change stays in the tab's own storage. When somebody signs out or somebody else signs in, it leaves the page at once, together with the ideas and a draft in the box.
 
-Check: `qa/check-after-change.mjs`, against `python qa/local.py --lightweight-game --included-beta --network-tries 40`, at 320 x 568, 375 x 812, 812 x 375, 1280 x 720 and 1440 x 900.
+Check: `qa/check-after-change.mjs`, against `python qa/local.py --lightweight-game --included-beta --network-tries 40`, at 320 x 568, 375 x 812, 667 x 375, 812 x 375, 1280 x 720 and 1440 x 900. The same steps were also played in WebKit, the engine of Safari on the iPhone, at 375 x 667 and 667 x 375. That showed a card of 440 px beside an editor that leaves 367: it is narrower there now.

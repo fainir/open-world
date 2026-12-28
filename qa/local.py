@@ -36,8 +36,11 @@ with tempfile.TemporaryDirectory(prefix='openworld-ui-') as temporary:
         if args.network_tries:included_ai.IP_LIMIT=args.network_tries
         included_ai.ready=lambda:True
         included_ai.generate=synthetic_generate
+        def own_key(**body): # an answer that was cut off comes back as it is; only the shared gateway makes an error of it
+            try:return synthetic_generate(body['system'],body['messages'])
+            except included_ai.IncludedError:return SimpleNamespace(stop_reason='max_tokens',content=[SimpleNamespace(type='text',text='')])
         class SyntheticClient:
-            def __init__(self,**kwargs):self.messages=SimpleNamespace(create=lambda **body:synthetic_generate(body['system'],body['messages']))
+            def __init__(self,**kwargs):self.messages=SimpleNamespace(create=own_key)
         agent.anthropic.Anthropic=SyntheticClient
     init_db();accounts=[]
     with SessionLocal() as db:
