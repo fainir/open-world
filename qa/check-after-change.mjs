@@ -34,6 +34,7 @@ try{for(const [w,h] of [[320,568],[375,812],[812,375],[1280,720],[1440,900]]){
  // 2. The editor. On a computer it opens by itself, on a phone with the button in the corner.
  const cross=p.locator('#ow-panel-close');if(touch){assert.equal(await cross.isVisible(),false);await p.locator('#ow-fab').tap();}
  await p.waitForFunction(()=>document.getElementById('ow-panel').getBoundingClientRect().right<=innerWidth);
+ if(h>=600)assert.equal(await p.locator('#ow-panel').evaluate(e=>e.scrollTop),0,at+'the editor opens at its top');
  const answer=p.locator('.ow-msg-assistant .ow-bubble').last();assert.equal(await answer.textContent(),SAID);
  const chat=await box(p.locator('#ow-messages')),read=await box(answer),edit=await box(p.locator('.ow-input-area'));
  assert.ok(chat.height>=200,at+'the chat is '+chat.height+' px high');

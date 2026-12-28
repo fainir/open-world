@@ -238,9 +238,9 @@
 .ow-welcome,.ow-welcome p,.ow-form-group label,.ow-store-empty,.ow-input-footer{color:#a4afc1}
 @media(max-width:600px){#ow-panel.ow-open{padding-top:56px;box-sizing:border-box}}
 /* In the corner where the edit button was, however far the editor is scrolled. */
-#ow-panel-close{display:none;position:fixed;top:2px;right:8px;z-index:9999;pointer-events:all}#ow-panel.ow-open~#ow-panel-close{display:block}
+#ow-panel-close{display:none;position:fixed;top:2px;right:8px;z-index:9999;pointer-events:all;background:#0c0f16;border-radius:8px}#ow-panel.ow-open~#ow-panel-close{display:block}
 /* The chat above keeps room to read an answer, so not everything fits into a low window: the edit box stays in sight. */
-@media(min-height:600px){.ow-input-area{position:sticky;bottom:0;z-index:1;background:#0c0f16}#ow-panel{scroll-padding-bottom:130px}}
+@media(min-height:600px){.ow-input-area{position:sticky;bottom:0;z-index:1;background:#0c0f16}#ow-panel :is(a,button,select):not(.ow-input-area *){scroll-margin-bottom:130px}}
 
 /* First AI edit: one-click ideas, progress and a share prompt over the game. */
 #ow-ideas{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#e8ecf0}
@@ -561,8 +561,10 @@ function openPanel(){
   fab.style.display='none';msgs.scrollTop=msgs.scrollHeight;
   localStorage.setItem(SK.PANEL,'true');
   window.dispatchEvent(new Event('resize'));
-  input.focus({preventScroll:matchMedia('(min-height:600px)').matches});
+  input.focus();showAgain();
 }
+// A low window shows only a part of the editor: after a refused wish the part with the reason and the button.
+function showAgain(){const b=$('ow-again'),r=b.getBoundingClientRect();if(panelOpen&&!b.hidden&&(r.top<56||r.bottom>innerHeight))b.scrollIntoView({block:'center'})}
 function closePanel(){
   panel.classList.remove('ow-open');panelOpen=false;panel.inert=true;panel.setAttribute('aria-hidden','true');
   gc.classList.remove('ow-pushed');
@@ -1022,7 +1024,7 @@ async function sendMessage(){
       clearInterval(ideasTimer);ideasTimer=null;
       if(ideasMode==='working'){ideasMode=null;syncIdeas();}
     }else saveChatHistory();
-    if(included){renderFunding();refreshAllowance();}
+    if(included){renderFunding();showAgain();refreshAllowance();}
   }
 }
 

@@ -82,6 +82,7 @@ What changed:
 - The chat is at least 200 px high and shows the newest answer. In a window that is too low for everything the edit box stays in sight ([1280 x 720](after-change/editor-1280.png)).
 - The cross that closes the editor stands in the corner where the edit button was, however far the editor is scrolled. On a phone held sideways it used to scroll away.
 - The card never grows out of a low window; it scrolls.
+- After a refused wish a low window shows the part of the editor with the reason and the button. The larger chat had pushed it out of sight at 320 x 568.
 
 The text about the change stays in the tab's own storage and goes when somebody else signs in.
 
