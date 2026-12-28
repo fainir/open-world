@@ -1378,7 +1378,7 @@ function saveChatHistory(){
     const bubble=el.querySelector('.ow-bubble');
     if(bubble)items.push({role,content:bubble.textContent});
   });
-  const history=JSON.stringify({sid:sessionId,items,again:wishAgain||undefined});
+  const history=JSON.stringify({sid:sessionId,items,again:wishAgain||undefined,in:wishAgain?currentVersionId||'':undefined});
   if(previewOnly){
     if(previewChatKey)writeStore(sessionStorage,previewChatKey,history);
   }else localStorage.setItem(SK.CHAT,history);
@@ -1390,7 +1390,7 @@ function restoreChatHistory(){
     if(!data||data.sid!==sessionId||!data.items||!data.items.length)return;
     const w=$('ow-welcome');if(w)w.remove();
     data.items.forEach(m=>addMsg(m.role,m.content));
-    if(typeof data.again==='string'&&data.again){ // still offered after a reload, folded into the small button
+    if(typeof data.again==='string'&&data.again&&data.in===(currentVersionId||'')){ // still offered after a reload of the same game, folded into the small button
       wishAgain=data.again;ideasMode='failed';ideasDetail=data.items.at(-1).content;ideasCollapsed=true;
     }
   }catch{}

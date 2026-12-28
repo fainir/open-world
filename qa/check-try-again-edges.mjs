@@ -26,15 +26,19 @@ const wish=async(p,text)=>{if(!await p.locator('#ow-panel.ow-open').count())awai
 const refused=p=>p.locator('#ow-included-status').filter({hasText:NO_FIT}).waitFor({state:'attached'});
 const offered=async p=>[await p.locator('#ow-again').evaluate(e=>!e.hidden),await p.locator('#ow-ideas-again').evaluate(e=>!e.hidden),/again/.test(await p.locator('#ow-ideas-pill').textContent())];
 const stored=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('ow_chat_msgs')||'{}').again??null);
+const world=await (await fetch(base+'/api/store/versions?limit=50')).json(),list=Array.isArray(world)?world:world.versions||world.items;
+const dragon=list.find(v=>/dragon/i.test(v.publish_title||v.title||v.description||''))?.id;assert.ok(dragon,'a public world to try it on');
 try{
  {// Somebody else's game at its plain address, also after a reload: the next try goes on in the visitor's own copy.
-  const world=await (await fetch(base+'/api/store/versions?limit=50')).json(),list=Array.isArray(world)?world:world.versions||world.items;
-  const id=list.find(v=>/dragon/i.test(v.publish_title||v.title||v.description||''))?.id;assert.ok(id,'a public world to try it on');
-  const t=await open(phone,'/v/'+id,['real','real']),p=t.p;await wish(p,'fixture misfit');await refused(p);await p.reload();
+  const t=await open(phone,'/v/'+dragon,['real','real']),p=t.p;await wish(p,'fixture misfit');await refused(p);await p.reload();
   const pill=p.locator('#ow-ideas-pill');await pill.filter({hasText:'Try your wish again'}).waitFor();await pill.tap();await p.locator('#ow-ideas-again').tap();
-  await p.waitForURL(u=>/^\/v\/[0-9a-f-]{36}$/.test(u.pathname)&&!u.pathname.endsWith(id));
-  assert.deepEqual(t.posts.map(x=>[x.path,x.message,x.current_version_id]),[['/api/chat','fixture misfit',id],['/api/chat/again','fixture misfit',id]]);
+  await p.waitForURL(u=>/^\/v\/[0-9a-f-]{36}$/.test(u.pathname)&&!u.pathname.endsWith(dragon));
+  assert.deepEqual(t.posts.map(x=>[x.path,x.message,x.current_version_id]),[['/api/chat','fixture misfit',dragon],['/api/chat/again','fixture misfit',dragon]]);
   await p.locator('#ow-ideas-title').filter({hasText:'Your version is ready'}).waitFor();await t.done();}
+ {// A wish for one game is not offered in another one, and waits where it was typed.
+  const t=await open(phone,'/',['refuse']);await wish(t.p,'Add a castle');await refused(t.p);
+  const p=await t.page('/v/'+dragon);await p.locator('#ow-ideas-list button').first().waitFor();assert.deepEqual(await offered(p),[false,false,false]);
+  await p.goto(base+'/');await p.locator('#ow-ideas-pill').filter({hasText:'Try your wish again'}).waitFor();assert.deepEqual(await offered(p),[true,true,true]);assert.equal(t.posts.length,1);await t.done();}
  {// The click ends the offer for good: the answer may come while nobody looks. Nothing is offered or sent when the tab is opened again.
   const t=await open(desktop,'/',['refuse','hold']);await wish(t.p,'Add a castle');await refused(t.p);assert.deepEqual(await offered(t.p),[true,true,true]);
   assert.equal(await stored(t.p),'Add a castle');await t.p.locator('#ow-ideas-again').click();await t.p.locator('#ow-ideas-title').filter({hasText:'Claude is editing your game'}).waitFor();
@@ -70,5 +74,5 @@ try{
   const other=await t.page('/');await other.evaluate(()=>localStorage.setItem('ow_guest_token','another-guest-in-the-same-browser-000000000'));
   await p.waitForFunction(()=>document.getElementById('ow-again').hidden);assert.deepEqual(await offered(p),[false,false,false]);assert.equal(await p.locator('#ow-ideas-title').textContent(),'Change this game with words');
   assert.equal(await stored(p),null);await p.reload();await p.locator('#ow-ideas-pill').waitFor();assert.deepEqual(await offered(p),[false,false,false]);assert.equal(t.posts.length,1);await t.done();}
- console.log("The offer of a refused wish: goes on in the visitor's own copy of somebody else's game, ends with the click, is not made for an unknown outcome, gives way to other words, says why an image stops it, keeps the keyboard in the editor and is not shown to another person; nothing is sent by itself.");
+ console.log("The offer of a refused wish: goes on in the visitor's own copy of somebody else's game, stays with the game it was typed for, ends with the click, is not made for an unknown outcome, gives way to other words, says why an image stops it, keeps the keyboard in the editor and is not shown to another person; nothing is sent by itself.");
 }finally{await browser.close();}
