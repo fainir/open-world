@@ -7,7 +7,7 @@ from pathlib import Path
 
 from app.backend import agent
 from app.backend.game_security import game_response
-from app.backend.wish_start import CHOSEN, FINDER, MARK, PLACES, START, known_start, looks_for_the_wish, start_lines, with_start, without_start
+from app.backend.wish_start import CHOSEN, FINDER, MARK, PLACES, START, TREES, known_start, looks_for_the_wish, start_lines, with_start, without_start
 
 GAME = (Path(__file__).parents[1] / 'index.html').read_text(encoding='utf-8')
 NAMES = ('air', *PLACES)
@@ -78,6 +78,19 @@ class WishStart(unittest.TestCase):
                 self.assertTrue(x0 <= min(free[:2]) and max(free[:2]) <= x1 and z0 <= min(free[2:]) and max(free[2:]) <= z1, 'what is built on the free ground is found')
                 self.assertTrue(a <= x <= b and c <= z <= d, 'the usual place is one of those where the player may stand')
                 self.assertIn(f'`<start>{name}</start>`', agent.CITY_START)
+
+    def test_a_thing_belongs_to_one_place_only(self):
+        # The model does not always keep to the strip it is told: the first castle of a visitor stood at x=-300, z=1050.
+        def at(x, z):
+            return [name for name, (_, (x0, x1, z0, z1), _) in PLACES.items() if x0 < x < x1 and z0 < z < z1]
+        self.assertEqual(at(-300, 1050), ['meadow'])
+        for x in range(-800, 1300, 7):
+            for z in range(-1350, 1600, 7):
+                self.assertLessEqual(len(at(x, z)), 1, (x, z))
+        for name, trees in TREES.items():
+            _, _, (a, b, c, d) = PLACES[name]
+            for x, z in trees:
+                self.assertTrue(a - 35 <= x <= b + 35 and c - 35 <= z <= d + 35, f'the tree at {x}, {z} can stand before a player at the {name}')
 
     def test_only_a_marked_game_looks_for_the_wish_and_the_saved_file_never_holds_the_finder(self):
         self.assertEqual(re.findall('__.*?__', FINDER), ['__ONLY__'])

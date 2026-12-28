@@ -24,13 +24,26 @@ START = """  P.set(-CH-60,getH(-CH-60,0)+100,0);
   const ff=fwd();
   V.set(ff.x*60,8,ff.z*60);
 """
-# name: where one stands and which way one looks; the ground to search; where else one may stand
+# name: where one stands and which way one looks; the ground to search; where else one may stand. The model does not
+# always keep to the strip that its rules name (its first castle for a visitor stood 100 units beside the one on the
+# meadow), so both reach as far as the ground is free. A ship far down the coast is seen from the sand.
 PLACES = {
-    'meadow': ((-450, 862, 'Math.PI'), (-560, -340, 800, 1360), (-490, -410, 862, 1250)),
-    'beach': ((785, -460, '0'), (762, 845, -760, -440), (775, 825, -640, -460)),
-    'sea': ((860, -620, '-Math.PI/2'), (850, 1160, -760, -480), (860, 860, -690, -550)),
-    'desert': ((-160, -960, 'Math.PI/2'), (-360, -130, -1070, -845), (-260, -160, -1000, -915)),
+    'meadow': ((-450, 862, 'Math.PI'), (-700, -255, 780, 1500), (-640, -270, 774, 1250)),
+    'beach': ((785, -460, '0'), (760, 845, -760, -290), (775, 825, -720, -300)),
+    'sea': ((860, -620, '-Math.PI/2'), (850, 1250, -760, -210), (775, 860, -692, -244)),
+    'desert': ((-160, -960, 'Math.PI/2'), (-740, 740, -1300, -770), (-690, 850, -1240, -800)),
     'city': ((-418, 75, 'Math.PI/2'), (-488, -454, 58, 92), (-418, -418, 75, 75)),
+}
+# The city's own trees, palms and cactuses there, x and z: nobody starts close behind one.
+TREES = {
+    'meadow': [(-646, 952), (-625, 889), (-623, 926), (-615, 838), (-605, 818), (-601, 1000), (-584, 815), (-578, 1057), (-533, 1065), (-521, 922), (-514, 801),
+               (-478, 988), (-474, 771), (-433, 776), (-394, 911)],
+    'beach': [(771, -289), (783, -451), (787, -302), (797, -386)],
+    'desert': [(-698, -857), (-682, -1031), (-664, -892), (-585, -887), (-552, -1044), (-543, -790), (-539, -878), (-528, -941), (-503, -1032), (-479, -1063), (-468, -1020),
+               (-459, -811), (-436, -1059), (-429, -781), (-399, -1070), (-382, -829), (-289, -825), (-286, -854), (-230, -917), (-197, -813), (-184, -932), (-152, -867),
+               (-98, -1042), (-56, -1067), (-47, -797), (-41, -963), (-35, -1048), (-24, -805), (12, -982), (24, -844), (78, -955), (138, -781), (218, -975),
+               (220, -845), (246, -844), (260, -955), (264, -775), (304, -778), (332, -1031), (340, -1025), (381, -899), (405, -796), (446, -823), (474, -1021),
+               (499, -912), (528, -974), (533, -958), (553, -977), (703, -948), (708, -925)],
 }
 NAMED = re.compile(r'<start>\W{0,4}(?:the\s+)?([a-z]{1,20})\b', re.IGNORECASE)
 # The line that names it, also when the model forgets to close it, puts it among the code or writes it twice.
@@ -85,7 +98,7 @@ def without_start(answer: str) -> str:
 
 
 FINDER = """  try{
-    const places=__PLACES__,only=__ONLY__,box=new THREE.Box3(),v=new THREE.Vector3(),m4=new THREE.Matrix4();
+    const places=__PLACES__,trees=__TREES__,only=__ONLY__,box=new THREE.Box3(),v=new THREE.Vector3(),m4=new THREE.Matrix4();
     const others=new Set([charG,...sharks.slice(0,8).map(s=>s.mesh)]); // the player, and the city's own sharks
     const own=isFlying?-1:places.findIndex(([[x,z]])=>P.x===x&&P.z===z);
     // The things that stand at each place. What is less than 10 units apart is one thing, or an old castle of
@@ -154,24 +167,34 @@ FINDER = """  try{
       };
       const usual=look(x0,z0),from=[];
       const ask=(x,z)=>{
-        if(getH(x,z)<-.5||Math.abs(x+476)<9&&z>960&&z<995)return; // the one tree on the meadow
+        if(x>800||getH(x,z)<-.5||x>-365&&x<-255&&z>1075||trees.some(([tx,tz])=>{ // in the water (one only wades there), on the ramps beside the meadow, close behind a tree
+          const ahead=(tx-x)*ax+(tz-z)*az;
+          return ahead>-6&&ahead<29&&Math.abs((tx-x)*az-(tz-z)*ax)<9;
+        }))return;
         const place=look(x,z);
         if(place.room)from.push(place);
       };
-      for(let x=xa;x<=xb;x+=10)for(let z=za;z<=zb;z+=8)ask(x,z);
+      box.makeEmpty();for(const {whole} of found[i])box.union(whole);
+      const mx=(box.min.x+box.max.x)/2,mz=(box.min.z+box.max.z)/2,half=Math.hypot(box.max.x-box.min.x,box.max.z-box.min.z)/2;
+      for(let x=xa;x<=xb;x+=10)for(let z=za;z<=zb;z+=8){ // nowhere else would they be in the picture
+        const ahead=(mx-x)*ax+(mz-z)*az;
+        if(ahead>-half&&ahead<half+250&&Math.abs((mx-x)*az-(mz-z)*ax)<half+100)ask(x,z);
+      }
       if(usual.free)from.push(usual);
       if(!usual.free||!from.some(p=>p.seen))for(let back=8;back<70;back+=6)ask(x0-ax*back,z0-az*back); // built right on the start, or close beside it
       const most=Math.max(0,...from.map(p=>p.seen));
-      const fits=usual.free&&usual.seen>=.75*most; // what the model placed by its rules stays as it is
+      const fits=usual.free&&usual.seen>=.75*most&&Math.abs((mx-x0)*az-(mz-z0)*ax)<.6*((mx-x0)*ax+(mz-z0)*az); // what the model placed by its rules, ahead and not off to the side, stays as it is
       if(most>0&&(i!==own||!fits)){ // most is 0 for what can only be seen from the air
-        const best=fits?usual:from.filter(p=>p.seen>=.95*most).sort((a,b)=>Math.round(a.near/8)-Math.round(b.near/8)||Math.abs(a.x-x0)+Math.abs(a.z-z0)-Math.abs(b.x-x0)-Math.abs(b.z-z0))[0];
+        const side=p=>Math.round(5*Math.abs((mx-p.x)*az-(mz-p.z)*ax)/Math.max(1,(mx-p.x)*ax+(mz-p.z)*az)/wide); // in the middle of the picture, or how far beside it?
+        const best=fits?usual:from.filter(p=>p.seen>=.95*most).sort((a,b)=>Math.round(a.near/8)-Math.round(b.near/8)||side(a)-side(b)||Math.abs(a.x-x0)+Math.abs(a.z-z0)-Math.abs(b.x-x0)-Math.abs(b.z-z0))[0];
         P.set(best.x,getH(best.x,best.z)+1,best.z);
         yaw=turn;pitch=-0.1;isFlying=false;mode='walk';V.set(0,0,0);
       }
     }
   }catch(e){console.warn('The start stays where it was:',e)}
 """.replace('__PLACES__', '[' + ','.join(
-    f"[[{x},{z},{yaw}],{list(area)},{list(stand)}]".replace(' ', '') for (x, z, yaw), area, stand in PLACES.values()) + ']')
+    f"[[{x},{z},{yaw}],{list(area)},{list(stand)}]".replace(' ', '') for (x, z, yaw), area, stand in PLACES.values()) + ']'
+).replace('__TREES__', '[' + ','.join(f'[{x},{z}]' for trees in TREES.values() for x, z in trees) + ']')
 
 
 def looks_for_the_wish(html: str) -> str:

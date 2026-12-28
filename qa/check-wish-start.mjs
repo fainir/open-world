@@ -23,12 +23,13 @@ window.game={scene,cam,P,V,getH,colBldg,_addBldg,startGame,THREE,keys,get yaw(){
 ${html.slice(end)}`; };
 assert.equal(html.split(starts.air).length, 2, 'the usual start stands in the game once');
 const at = Object.fromEntries(Object.entries(starts).slice(1).map(([name, lines]) => [name, lines.match(/P\.set\((-?\d+),.*?,(-?\d+)\);/).slice(1).map(Number)]));
+const turns = Object.fromEntries(Object.entries(starts).slice(1).map(([name, lines]) => [name, lines.match(/yaw=(-?)(Math\.PI)?(\/2)?(0)?;/).slice(1)]).map(([name, [minus, pi, half]]) => [name, (minus ? -1 : 1) * (pi ? Math.PI : 0) / (half ? 2 : 1)]));
 
 // What stands there: [wide, high, deep, x, z, how high above the ground, how many parts], the start in the saved game
 // ("Chosen": an answer chose this place later), where the player must be, the least share of the last thing that is in the
 // picture, and how many pixels it is wide or high at least (the picture is 680 high).
 const people = [[-466, 1000], [-456, 1012], [-438, 1004], [-430, 1018], [-470, 1030], [-444, 1034]].map(([x, z]) => [.6, 1.9, .5, x, z]);
-const old = [70, 40, 50, -450, 1180, 0, 40], away = ({ x, z, flies }) => !flies && x === at.meadow[0] && z < at.meadow[1] - 20; // a castle of forty parts, far out
+const old = [70, 40, 50, -450, 1180, 0, 40], away = ({ z, flies }) => !flies && z < at.meadow[1] - 20; // a castle of forty parts, far out
 const cases = {
   'a castle far out on the meadow, no place named': [[[70, 40, 50, -450, 1180]], 'air', 'meadow', .95, 250],
   'the same castle, and the answer named the meadow': [[[70, 40, 50, -450, 1180]], 'meadow', 'meadow', .95, 250],
@@ -38,7 +39,15 @@ const cases = {
   'six people': [people, 'air', 'meadow', .5, 30], // the camera of the older city stands a little farther back
   'a dinosaur on each side': [[[12, 14, 30, -490, 1100], [12, 14, 30, -410, 1100]], 'air', 'meadow', .9, 60],
   'something to the side of the picture': [[[10, 10, 10, -395, 905]], 'meadow', 'meadow', .95, 60],
-  'something behind the start': [[[10, 10, 10, -450, 815]], 'meadow', at.meadow, 0, 0], // the picture never turns around: out of reach
+  'something behind the start': [[[10, 10, 10, -450, 815]], 'meadow', 'meadow', .95, 60], // the picture never turns around: the player steps back
+  // The model does not always keep to the strip that its rules name.
+  'the first castle of a visitor, 100 units beside the strip': [[[80, 28, 80, -300, 1050]], 'meadow', 'meadow', .95, 250],
+  'a castle at the western end of the meadow': [[[70, 40, 50, -640, 1000]], 'meadow', 'meadow', .95, 250],
+  'a dog near the houses': [[[1, 1.2, 2.5, -300, 830]], 'meadow', 'meadow', .95, 12],
+  'a pyramid far west in the desert': [[[60, 40, 60, -620, -1000]], 'desert', 'desert', .95, 200],
+  'a camel far east in the desert': [[[3, 4, 6, 520, -1000]], 'desert', 'desert', .95, 40],
+  'a house far down the beach': [[[15, 10, 15, 805, -380]], 'beach', 'beach', .95, 80],
+  'a ship far down the coast': [[[15, 25, 60, 1000, -300]], 'sea', 'sea', .95, 80],
   'a ship on the sea': [[[15, 25, 60, 1050, -600]], 'air', 'sea', .95, 100],
   'a house on the beach': [[[15, 10, 15, 800, -650]], 'air', 'beach', .95, 80],
   'a pyramid in the desert': [[[60, 40, 60, -280, -960]], 'air', 'desert', .95, 200],
@@ -53,7 +62,7 @@ const cases = {
   'an old castle on the meadow, and the beach was chosen later': [[old], 'beachChosen', at.beach, 0, 0],
   'an old castle on the meadow, and the air was chosen later for a tower': [[old, [20, 80, 20, -730, 520]], 'airChosen', 'air', 0, 0],
   'a ship on the sea, chosen later, with an old castle on the meadow': [[old, [15, 25, 60, 1050, -600]], 'seaChosen', 'sea', .95, 100],
-  'a house close to the start and far to the side': [[[14, 10, 14, -400, 885]], 'air', away, .5, 60],
+  'a house close to the start and far to the side': [[[14, 10, 14, -400, 885]], 'air', 'meadow', .95, 100],
   'a castle built over the start': [[[70, 30, 70, -450, 880, 0, 1, 'solid']], 'meadow', away, .5, 300],
   'a castle on the mountain': [[[40, 30, 40, -890, 450]], 'air', 'air', 0, 0],
   'nothing, no place named': [[], 'air', 'air', 0, 0],
@@ -81,7 +90,8 @@ const open = async (body, width, height) => {
         }
         if (!seen.isEmpty()) pixels = Math.max(pixels, seen.max.x - seen.min.x, seen.max.y - seen.min.y);
       }
-      return { shown: all ? shown / all : 0, pixels };
+      const middle = boxes.reduce((whole, box) => whole.union(box), new THREE.Box3()).getCenter(new THREE.Vector3()).project(cam);
+      return { shown: all ? shown / all : 0, pixels, beside: Math.abs(middle.x) };
     };
   });
   await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body: page(body) }));
@@ -89,7 +99,7 @@ const open = async (body, width, height) => {
   await tab.waitForFunction(() => Boolean(window.game?.startGame), null, { polling: 100 });
   return tab;
 };
-const place = ({ x, z, flies }) => flies ? 'air' : Object.keys(stands).find(name => { const [x0, x1, z0, z1] = stands[name]; return x >= x0 && x <= x1 && z >= z0 && z <= z1; });
+const place = ({ x, z, yaw, flies }) => flies ? 'air' : Object.keys(stands).find(name => { const [x0, x1, z0, z1] = stands[name]; return Math.abs(yaw - turns[name]) < .01 && x >= x0 && x <= x1 && z >= z0 && z <= z1; });
 try {
   for (const [width, height] of [[724, 680], [844, 390]]) {
     const tab = await open(html, width, height);
@@ -107,22 +117,22 @@ try {
           return thing;
         });
         const began = Date.now(); find[start](); const took = Date.now() - began;
-        const { x, z } = P, flies = game.isFlying, inside = !flies && colBldg(x, z, 1);
+        const { x, z } = P, { yaw, isFlying: flies } = game, inside = !flies && colBldg(x, z, 1);
         play(180);
-        const all = made.map(thing => new THREE.Box3().setFromObject(thing)), r = { x, z, flies, took, inside, ...look(all.slice(boxes.length > 1 && boxes[0].length === 7 ? -1 : 0)) };
+        const all = made.map(thing => new THREE.Box3().setFromObject(thing)), r = { x, z, yaw, flies, took, inside, ...look(all.slice(boxes.length > 1 && boxes[0].length === 7 ? -1 : 0)) };
         r.covers = all.some(b => !flies && P.x > b.min.x - 1 && P.x < b.max.x + 1 && P.z > b.min.z - 1 && P.z < b.max.z + 1);
-        if (!flies) { keys.KeyW = true; play(90); keys.KeyW = false; r.walked = Math.hypot(P.x - x, P.z - z); }
+        if (!flies) { keys.KeyW = true; play(90); keys.KeyW = false; r.walked = Math.hypot(P.x - x, P.z - z); play(30); } // to a stop, or the next start on the shallow water slides away
         made.forEach(thing => { scene.remove(thing); if (thing.wall) { thing.wall.minX = thing.wall.maxX = thing.wall.minZ = thing.wall.maxZ = 9e4; } });
         return r;
       }, [boxes, start]);
       slowest = Math.max(slowest, r.took);
-      console.log(`${width} x ${height}, ${name}: starts at ${place(r)} (${r.x.toFixed(0)} ${r.z.toFixed(0)}), ${Math.round(100 * r.shown)}% in the picture, ${Math.round(r.pixels)} px, ${r.took} ms${r.flies ? '' : `, walks ${r.walked.toFixed(1)}`}${troubles.length ? ` ${troubles}` : ''}`);
+      console.log(`${width} x ${height}, ${name}: starts at ${place(r)} (${r.x.toFixed(0)} ${r.z.toFixed(0)}), ${Math.round(100 * r.shown)}% in the picture, ${Math.round(r.pixels)} px, ${Math.round(100 * r.beside)}% beside the middle, ${r.took} ms${r.flies ? '' : `, walks ${r.walked.toFixed(1)}`}${troubles.length ? ` ${troubles}` : ''}`);
       if (typeof where === 'function') assert.ok(where(r), `${name}: the player stands before it, not in it`);
       else if (Array.isArray(where)) assert.deepEqual([r.x, r.z, r.flies], [...where, false], `${name}: the start of the place stays exactly`);
       else assert.equal(place(r), where, `${name}: the player stands where the wish is`);
       assert.ok(r.shown >= share, `${name}: it is in the picture`);
       assert.ok(r.pixels >= pixels * (height === 390 ? .5 : 1), `${name}: it is large enough to notice`);
-      assert.ok(!r.inside && !r.covers && (r.flies || r.walked > 3), `${name}: the player stands free and can walk`);
+      assert.ok(!r.inside && !r.covers && (r.flies || r.walked > (r.x > 800 ? .5 : 3)), `${name}: the player stands free and can walk`); // in the water one wades
     }
     // Things that are not plain boxes: a wood in one InstancedMesh, one large shape, a broken shape, and one as large as the world.
     const odd = await tab.evaluate(() => {
