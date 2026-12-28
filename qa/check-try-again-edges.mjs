@@ -43,7 +43,7 @@ async function join(p,name,again){ // through the real dialog
  await p.locator('#ow-btn-auth').filter({hasText:name}).waitFor();
 }
 const world=await (await fetch(base+'/api/store/versions?limit=50')).json(),list=Array.isArray(world)?world:world.versions||world.items;
-const dragon=list.find(v=>/dragon/i.test(v.publish_title||v.title||v.description||''))?.id;assert.ok(dragon,'a public world to try it on');
+const {id:dragon,share_slug:slug}=list.find(v=>/dragon/i.test(v.publish_title||v.title||v.description||''));assert.ok(dragon&&slug,'a public world to try it on');
 try{
  {// Somebody else's game at its plain address, also after a reload: the next try goes on in the visitor's own copy.
   const t=await open(phone,'/v/'+dragon,['real','real']),p=t.p;await wish(p,'fixture misfit');await refused(p);await p.reload();
@@ -128,12 +128,15 @@ try{
   await q.goto(base+'/');await q.locator('#ow-ideas-pill').waitFor();assert.deepEqual(await offered(q),[false,false,false]);await u.done();}
  {// What a tab kept for one person is gone for the next one, whichever way the first one left: the account closed in this tab, or signed out in another.
   for(const leave of ['close','elsewhere']){
-   const t=await open(desktop,'/v/'+dragon,['refuse','refuse']),p=t.p;await join(p,'guest_'+leave);await wish(p,'a private wish');await refused(p);assert.deepEqual(await lines(p),['a private wish',NO_FIT]);
+   const t=await open(desktop,'/v/'+dragon,['refuse','lose','refuse']),p=t.p;await join(p,'guest_'+leave);await wish(p,'a private wish');await refused(p);assert.deepEqual(await lines(p),['a private wish',NO_FIT]);
+   await p.goto(base+'/');await wish(p,'a wish without an answer');await p.locator('#ow-check-previous').waitFor();
    if(leave==='close'){await p.goto(base+'/account');await p.locator('#delete').click();await p.locator('#password').fill('synthetic-password-1');await p.locator('#confirm').fill('DELETE');await p.locator('#submit-delete').click();
     await p.waitForFunction(()=>!localStorage.getItem('ow_auth_token')&&!document.querySelector('dialog[open]'));}
    else{await p.goto(base+'/privacy');const other=await t.page('/');await editor(other);await other.locator('#ow-btn-auth').click();await other.locator('#ow-btn-auth').filter({hasText:'Sign In'}).waitFor();}
+   await p.goto(base+'/remix/'+slug);await p.locator('#ow-ideas-list button').first().waitFor({state:'attached'});await p.goto(base+'/');await editor(p);
+   await p.locator('#ow-ideas-list button').first().waitFor({state:'attached'});assert.equal(await p.locator('#ow-check-previous').isVisible(),false,'nothing to look up from the person before');
    await p.goto(base+'/v/'+dragon);await p.locator('#ow-ideas-list button').first().waitFor({state:'attached'});assert.deepEqual(await lines(p),[]);assert.deepEqual(await offered(p),[false,false,false]);
-   await wish(p,'make it night');await refused(p);assert.equal(t.posts[1].session_id,null,'the next person starts a chat of their own');await t.done();}}
+   await wish(p,'make it night');await refused(p);assert.equal(t.posts[2].session_id,null,'the next person starts a chat of their own');await t.done();}}
  {// Signing in while Claude works leaves the progress on the card; nothing there can be pressed in vain.
   const t=await open(desktop,'/',['hold']),p=t.p;await wish(p,'Add a castle');const title=p.locator('#ow-ideas-title');await title.filter({hasText:'Claude is editing your game'}).waitFor();
   await join(p,'early_bird');assert.equal(await title.textContent(),'Claude is editing your game');assert.equal(await p.locator('#ow-ideas-list').isVisible(),false);await t.done();}

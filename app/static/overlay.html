@@ -677,6 +677,8 @@ $('ow-stop-waiting').onclick=()=>creationWait?.abort();
 function previousEdit(){
   try{return JSON.parse(sessionStorage.getItem(previousEditKey)||'null')}catch{return null}
 }
+// Of this page and of the home page: on a preview the two keys differ.
+function forgetPreviousEdits(){for(const key of [previousEditKey,'ow_included_request'])writeStore(sessionStorage,key,null)}
 function editViewer(){return Auth.getToken()||localStorage.getItem(SK.GUEST)}
 // Tells people apart in what this browser stores, without storing who they are.
 function viewerMark(){let n=0;for(const c of editViewer()||'')n=Math.imul(n,31)+c.charCodeAt(0)|0;return n.toString(36)}
@@ -685,7 +687,7 @@ function resetEditRecovery(){
   if(viewer===recoveryViewer)return;
   recoveryViewer=viewer;markTab();
   if(first)return; // a new visitor got a mark of their own, nobody else came
-  writeStore(sessionStorage,previousEditKey,null);recoveredEdit=null;includedReason='';
+  forgetPreviousEdits();recoveredEdit=null;includedReason='';
   // The next person finds neither the wish of this one nor what Claude wrote about their game.
   // The progress of an edit that is still running stays.
   wishAgain='';ideasMode=ideasMode==='working'?ideasMode:null;ideasDetail='';$('ow-ideas-list').textContent='';$('ow-ideas-made').textContent='';
@@ -703,7 +705,7 @@ const TAB_OF='ow_tab_of';
 function markTab(){writeStore(sessionStorage,TAB_OF,editViewer()?viewerMark():null)}
 function checkTabOwner(){
   const was=readStore(sessionStorage,TAB_OF);
-  if(was&&was!==viewerMark()){discardPreviewChats();writeStore(sessionStorage,previousEditKey,null);}
+  if(was&&was!==viewerMark()){discardPreviewChats();forgetPreviousEdits();}
   markTab();
 }
 // Back in a page that the browser had put aside, after the person changed: load it anew.
