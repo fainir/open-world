@@ -100,6 +100,9 @@ A small model does not keep to every number, so the finder is more generous than
 - Nobody starts on the field itself or in the pool: from there one does not see it. The rule that keeps the player out of walls did not help, because a field never reaches the eyes. One of 20 random fields showed it.
 - A wide thing is looked at in seven points along each side, not in three. With three, a field of 120 units was judged by its edges and its middle, and a start at its corner looked as good as one before it. Every thing has an equal share of the 300 points of one search, so that a large old castle does not take them from the small new dragon beside it.
 - One thing that fills a sixth of the picture before the player already stays as it is.
+- Nobody starts in or behind something that stands at another place. With an old castle on the sand and a new ship on the sea the player stood in the courtyard of the castle and looked at its wall.
+- Balloons, meteors or flying saucers over the whole land keep the flight: from the air one sees many of them, from the ground hardly one.
+- More than seven things strewn over a whole place leave the player where the answer put them, as long as something is well in view from there. And no search looks at more than 2,500 spots, so that the first click stays quick on a phone.
 - The city puts 25 to 41 wooden crates and barrels into its streets at random (`spawnTarget`). In two of a hundred visits one of them stands in the empty block, and the finder took it for the wish: a night with a big moon started on a street, in front of a crate. That was live for some hours on this day. The check failed once in four runs because of it, and only the search for that one failure found it.
 
 Checked:

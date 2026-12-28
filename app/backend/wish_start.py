@@ -38,7 +38,7 @@ PLACES = {
 TREES = {
     'meadow': [(-646, 952), (-625, 889), (-623, 926), (-615, 838), (-605, 818), (-601, 1000), (-584, 815), (-578, 1057), (-533, 1065), (-521, 922), (-514, 801),
                (-478, 988), (-474, 771), (-433, 776), (-394, 911)],
-    'beach': [(771, -289), (783, -451), (787, -302), (797, -386)],
+    'beach': [(771, -289), (783, -451), (787, -302), (794, -282), (797, -386)],
     'desert': [(-698, -857), (-682, -1031), (-664, -892), (-585, -887), (-552, -1044), (-543, -790), (-539, -878), (-528, -941), (-503, -1032), (-479, -1063), (-468, -1020),
                (-459, -811), (-436, -1059), (-429, -781), (-399, -1070), (-382, -829), (-289, -825), (-286, -854), (-230, -917), (-197, -813), (-184, -932), (-152, -867),
                (-98, -1042), (-56, -1067), (-47, -797), (-41, -963), (-35, -1048), (-24, -805), (12, -982), (24, -844), (78, -955), (138, -781), (218, -975),
@@ -99,7 +99,7 @@ def without_start(answer: str) -> str:
 
 FINDER = """  try{
     const places=__PLACES__,trees=__TREES__,only=__ONLY__,box=new THREE.Box3(),v=new THREE.Vector3(),m4=new THREE.Matrix4();
-    const crates=(typeof targets==='undefined'?[]:targets).map(t=>t.mesh).filter(m=>m&&Math.abs(m.position.x)<=650&&Math.abs(m.position.z)<=650);
+    const crates=(typeof targets==='undefined'?[]:targets).map(t=>t?.mesh).filter(m=>m?.position&&Math.abs(m.position.x)<=650&&Math.abs(m.position.z)<=650);
     const others=new Set([charG,...sharks.slice(0,8).map(s=>s.mesh),...crates]); // the player, the city's own sharks, and the crates it puts down in its streets at random
     const own=isFlying?-1:places.findIndex(([[x,z]])=>P.x===x&&P.z===z);
     // The things that stand at each place. What is less than 10 units apart is one thing, or an old castle of
@@ -147,18 +147,27 @@ FINDER = """  try{
     }
     const much=things=>things.reduce((n,thing)=>n+thing.counts,0);
     const i=only||found[own]?.length?own:found.reduce((best,things,i)=>much(things)>much(found[best])?i:best,0);
-    if(found[i]?.length){
+    const all=found.flat(),hang=all.filter(({whole:{min,max}})=>min.y>getH((min.x+max.x)/2,(min.z+max.z)/2)+30);
+    box.makeEmpty();for(const {whole} of hang)box.union(whole);
+    const sky=own<0&&hang.length>all.length/2&&Math.max(box.getSize(v).x,v.z)>500; // balloons over the whole land: one sees them best from the air
+    if(found[i]?.length&&!sky){
       const [[x0,z0,turn],,[xa,xb,za,zb]]=places[i];
       const ax=-Math.sin(turn),az=-Math.cos(turn),wide=Math.tan(cam.fov*Math.PI/360)*cam.aspect*.85,level=found[i].every(thing=>thing.flat); // level: only a field, a pool, a track
+      box.makeEmpty();for(const {whole} of found[i])box.union(whole);
+      const mx=(box.min.x+box.max.x)/2,mz=(box.min.z+box.max.z)/2,half=Math.hypot(box.max.x-box.min.x,box.max.z-box.min.z)/2;
+      // An old castle on the sand can stand before the new ship on the sea: nobody starts in it or behind it.
+      const others=found.flatMap((things,k)=>k===i?[]:things).filter(({whole:{min,max}})=>max.x>Math.min(xa,box.min.x)&&min.x<Math.max(xb,box.max.x)&&max.z>Math.min(za,box.min.z)&&min.z<Math.max(zb,box.max.z));
+      const ray=new THREE.Ray(),within=(walls,x,z,eye,level)=>walls.some(({min,max})=>x>min.x-2&&x<max.x+2&&z>min.z-2&&z<max.z+2&&(level||min.y<eye&&max.y>eye));
+      const hidden=(x,y,z,px,py,pz)=>{ray.origin.set(x,y,z);ray.direction.set(px-x,py-y,pz-z);const far=ray.direction.lengthSq();return others.some(({whole})=>ray.intersectBox(whole,v)&&v.distanceToSquared(ray.origin)<far)};
       // How much of the things is in the picture from here, and how far ahead do they begin? Beyond its reach a thing looks small.
       const look=(x,z)=>{
-        const eye=getH(x,z)+2.5,free=!colBldg(x,z,2),edge=[9,-9,9,-9];let seen=0,cut=0,turn=0,near=1e9,room=free;
+        const eye=getH(x,z)+2.5,free=!colBldg(x,z,2),edge=[9,-9,9,-9];let seen=0,cut=0,turn=0,near=1e9,room=free&&!others.some(({walls})=>within(walls,x,z,eye));
         for(const {points,walls,reach,least} of found[i]){
           let begins=1e9;
           for(const [px,py,pz,counts] of points){
             const ahead=(px-x)*ax+(pz-z)*az,side=(px-x)*az-(pz-z)*ax,aside=Math.abs(side);
             if(aside<3&&Math.abs(ahead)<3)room=false;
-            if(ahead<2||aside>ahead*wide)continue;
+            if(ahead<2||aside>ahead*wide||others.length&&hidden(x,eye,z,px,py,pz))continue;
             const up=(py-eye)/ahead;
             if(up>.44){cut+=counts;continue}
             edge[0]=Math.min(edge[0],side/ahead);edge[1]=Math.max(edge[1],side/ahead);edge[2]=Math.min(edge[2],Math.max(up,-.7));edge[3]=Math.max(edge[3],up);
@@ -166,7 +175,7 @@ FINDER = """  try{
             seen+=much;turn+=much*side/ahead/wide;
             begins=Math.min(begins,ahead);
           }
-          if(begins<least||walls.some(({min,max})=>x>min.x-2&&x<max.x+2&&z>min.z-2&&z<max.z+2&&(level||min.y<eye&&max.y>eye)))room=false;
+          if(begins<least||within(walls,x,z,eye,level))room=false;
           near=Math.min(near,begins);
         }
         const tall=edge[3]-edge[2],fills=seen>2*cut&&(edge[1]-edge[0])*tall>.42*wide; // a sixth of the picture or more, and its top is not cut off
@@ -176,24 +185,25 @@ FINDER = """  try{
       };
       const usual=look(x0,z0),from=[];
       const ask=(x,z)=>{
-        if(x>800||getH(x,z)<-.5||x>-365&&x<-255&&z>1075||trees.some(([tx,tz])=>{ // in the water (one only wades there), on the ramps beside the meadow, close behind a tree
+        if((x>800||getH(x,z)<-.5)&&x!==x0||x>-365&&x<-255&&z>1075||trees.some(([tx,tz])=>{ // in the water (one only wades there), on the ramps beside the meadow, close behind a tree
           const ahead=(tx-x)*ax+(tz-z)*az;
           return ahead>-6&&ahead<29&&Math.abs((tx-x)*az-(tz-z)*ax)<9;
         }))return;
         const place=look(x,z);
         if(place.room)from.push(place);
       };
-      box.makeEmpty();for(const {whole} of found[i])box.union(whole);
-      const mx=(box.min.x+box.max.x)/2,mz=(box.min.z+box.max.z)/2,half=Math.hypot(box.max.x-box.min.x,box.max.z-box.min.z)/2;
       const far=(xb-xa)*(zb-za)<5e4?500:250; // on the shore there are few places to stand, and one sees far over the water
-      for(let x=xa;x<=xb;x+=10)for(let z=za;z<=zb;z+=8){ // nowhere else would they be in the picture
+      const enough=found[i].length>7&&half>300&&usual.free&&usual.seen>=30,spots=[]; // cactuses over the whole desert: one stays where the answer put the player
+      if(!enough)for(let x=xa;x<=xb;x+=10)for(let z=za;z<=zb;z+=8){ // nowhere else would they be in the picture
         const ahead=(mx-x)*ax+(mz-z)*az;
-        if(ahead>-half&&ahead<half+far&&Math.abs((mx-x)*az-(mz-z)*ax)<half+far*.4)ask(x,z);
+        if(ahead>-half&&ahead<half+far&&Math.abs((mx-x)*az-(mz-z)*ax)<half+far*.4)spots.push([x,z]);
       }
+      const skip=Math.ceil(spots.length/2500);spots.forEach(([x,z],k)=>k%skip||ask(x,z)); // the click has to stay quick on a phone
+      if(x0>800)for(const aside of [4,8,12,16]){ask(x0,z0-aside);ask(x0,z0+aside)} // a small boat straight ahead hides behind the player's own back: one step aside, in the water too
       if(usual.free)from.push(usual);
       if(!usual.free||!from.some(p=>p.seen))for(let back=8;back<70;back+=6)ask(x0-ax*back,z0-az*back); // built right on the start, or close beside it
       const most=Math.max(0,...from.map(p=>p.seen));
-      const fits=usual.free&&usual.aside<.5&&(usual.seen>=.75*most||found[i].length===1&&usual.fills); // what the model placed by its rules, ahead and not off to the side, stays as it is
+      const fits=enough||usual.free&&usual.aside<.5&&(usual.seen>=.75*most||found[i].length===1&&usual.fills); // what the model placed by its rules, ahead and not off to the side, stays as it is
       if(most>0&&(i!==own||!fits)){ // most is 0 for what can only be seen from the air
         const beside=found[i].every(thing=>thing.counts<20)?.3:0; // where in the picture: the middle, but nothing as small as a house, or the player hides it
         const side=p=>Math.round(5*Math.abs(p.aside-beside));

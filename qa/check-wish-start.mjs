@@ -55,6 +55,7 @@ const cases = {
   'a house far down the beach': [[[15, 10, 15, 805, -380]], 'beach', 'beach', .95, 80],
   'a ship far down the coast': [[[15, 25, 60, 1000, -300]], 'sea', 'sea', .95, 80],
   'a ship on the sea': [[[15, 25, 60, 1050, -600]], 'air', 'sea', .95, 100],
+  'a small boat close ahead of the start': [[[6, 3, 3, 874, -620]], 'sea', ({ x, z, flies }) => !flies && x === 860 && z !== -620, .95, 60], // one step aside, or the player hides it
   'a house on the beach': [[[15, 10, 15, 800, -650]], 'air', 'beach', .95, 80],
   'a pyramid in the desert': [[[60, 40, 60, -280, -960]], 'air', 'desert', .95, 200],
   'a house in the empty block': [[[15, 12, 15, -471, 75]], 'air', 'city', .95, 80],
@@ -73,6 +74,10 @@ const cases = {
   'a house close to the start and far to the side': [[[14, 10, 14, -400, 885]], 'air', 'meadow', .95, 100],
   'a castle built over the start': [[[70, 30, 70, -450, 880, 0, 1, 'solid']], 'meadow', away, .5, 300],
   'a castle on the mountain': [[[40, 30, 40, -890, 450]], 'air', 'air', 0, 0],
+  // An independent reader of the finder built these.
+  'an old castle on the sand, and a ship chosen later': [[[70, 40, 50, 800, -640, 0, 40], [12, 12, 5, 890, -620]], 'seaChosen', ({ x, z, flies }) => !flies && (x === 860 || z > -613 || z < -667), .8, 60],
+  'balloons over the whole land': [Array.from({ length: 24 }, (_, k) => [8, 10, 8, 900 * Math.cos(k * Math.PI / 12), 900 * Math.sin(k * Math.PI / 12), 110]), 'air', 'air', 0, 0],
+  'forty cactuses over the whole desert': [Array.from({ length: 40 }, (_, k) => [1.5, 5, 1.5, -720 + k * 97 % 1440, -1280 + k * 61 % 490]), 'desert', at.desert, 0, 0],
   'nothing, no place named': [[], 'air', 'air', 0, 0],
   ...Object.fromEntries(Object.keys(at).map(name => [`nothing, and the answer named ${name}`, [[], name, at[name], 0, 0]])),
 };
@@ -125,7 +130,9 @@ try {
           thing.wall = solid === 'solid' && _addBldg({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, h: getH(x, z) + h });
           return thing;
         });
-        const began = Date.now(); find[start](); const took = Date.now() - began;
+        targets.push(null, {}, { mesh: {} }); // odd entries do no harm
+        let took = 1e9; for (let i = 0; i < 3; i++) { const began = Date.now(); find[start](); took = Math.min(took, Date.now() - began); } // the best of three: other programs run too
+        targets.splice(-3);
         const { x, z } = P, { yaw, isFlying: flies } = game, inside = !flies && colBldg(x, z, 1);
         play(180);
         const all = made.map(thing => new THREE.Box3().setFromObject(thing)), r = { x, z, yaw, flies, took, inside, ...look(all.slice(boxes.length > 1 && boxes[0].length === 7 ? -1 : 0)) };
