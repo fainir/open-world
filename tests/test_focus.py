@@ -9,11 +9,12 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_security
-from app.backend.agent import PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, run_agent
+from app.backend.agent import GOOD_PLACES, NO_FIT, PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, good_places, run_agent
 from app.backend.database import SessionLocal, init_db
 from app.backend.focus import ALWAYS, LEAST, LIMIT, MARK, RULE, focus, spoken_words, unfold
 from app.backend.models import ChatMessage, ChatSession, GameVersion
 from app.backend.wish_start import CHOSEN, MARK as MARK_OF_THE_START, START, start_lines, with_start
+from app.backend.worlds import build_world, worlds
 
 GAME = Path(__file__).parents[1] / 'index.html'
 WISHES = ('Add a dragon', 'make all cars blue and twice as fast', 'zombies that chase me and die when I shoot them',
@@ -272,12 +273,57 @@ class FocusedEdit(unittest.TestCase):
                 self.assertIsNone(saved, (place, block))
                 self.assertIsNone(result.get('version_id'))
 
+    def test_the_two_places_that_always_fit_are_shown_once_and_named(self):
+        world, frame = (line for line, _ in GOOD_PLACES)
+        answer = f'<<<SEARCH\n{world}\n===\nconst castle=1;\n{world}\n>>>SEARCH\n<<<SEARCH\n{frame}\n===\n  castleFrame(dt);\n{frame}\n>>>SEARCH\n<description>A castle.</description>'
+        result, saved, shown = self.edit('Add a castle', answer)
+        code, _, said = shown['text'].partition('\n</current_game_code>')
+        self.assertIn('The safest SEARCH text is one of these lines alone', said)
+        # Two edits in a row may both write `const t=...` for every frame, and new things need new names.
+        self.assertIn('put that code into its own { }', said)
+        self.assertIn('names that the code does not have yet', said)
+        for line in (world, frame):
+            self.assertEqual((code.count(line), said.count(f'`{line}`'), self.game.count(line)), (1, 1, 1), line)
+        self.assertEqual(saved, with_start(self.game.replace(world, 'const castle=1;\n' + world).replace(frame, '  castleFrame(dt);\n' + frame), ''), result)
+        # A world in which one of them stands twice names only the other one.
+        path = Path(os.environ['VERSIONS_DIR'], 'twice.html')
+        path.write_text(self.game.replace(world, f'{world}\n{world}'))
+        _, _, shown = self.edit('Add a castle', '<description>-</description>', path)
+        said = shown['text'].partition('\n</current_game_code>')[2]
+        self.assertEqual((said.count(world), said.count(f'`{frame}`')), (0, 1))
+        # The second place is part of update() itself, behind no return but the one inside a mini game.
+        update = self.game[self.game.index('\nfunction update(dt){'):self.game.index(frame)]
+        self.assertEqual([line for line in update.split('\n') if re.match(r'(?:  )?return\b|  if\(.*\breturn\b', line)],
+                         ['  if(zoneManager.activeZone){zoneManager.update(dt);return}'])
+
+    def test_every_name_of_the_game_exists_at_the_first_place_also_in_the_public_worlds(self):
+        # Code that runs before a name behind it is declared stops the whole game: the screen stays black.
+        first, frame = (line for line, _ in GOOD_PLACES)
+        for name, game in [('city', self.game), *((made['slug'], build_world(made, self.game)) for made in worlds())]:
+            behind = game.partition(first)[2].partition('</script>')[0]
+            self.assertEqual(re.findall(r'^(?:const|let|var|class)\s+([\w$]+)', behind, re.MULTILINE), [], name)
+            self.assertEqual([place.split('`')[1] for place in good_places(game, game)], [first, frame], name)
+            view, _ = focus(game, 'Add two more of them', base=self.game, limit=LIMIT)
+            self.assertEqual((view.count(first), view.count(frame)), (1, 1), name)
+        # A world with a name behind it is told the other place alone.
+        late = self.game.replace(first, first + '\nconst castleStone=1;')
+        self.assertEqual([place.split('`')[1] for place in good_places(late, late)], [frame])
+
+    def test_the_log_names_the_line_of_our_city_that_a_refused_quote_is_most_like(self):
+        with patch('builtins.print') as log:
+            result, saved, _ = self.edit('Add a castle', '<<<SEARCH\n// ══════════════ PARTICLE SYSTEM ══════════════\n===\nconst castle=1;\n>>>SEARCH')
+        self.assertIsNone(saved)
+        self.assertEqual(result, {'error': NO_FIT, 'refused': True})
+        said, = [call.args[1] for call in log.call_args_list if call.args[0] == '[Edit] refused:']
+        self.assertEqual(said, "block 1 of 1 quotes no single place: 1 lines, 48 signs, found 0 times in what was shown and 0 times in the file, "
+                               "first line 0 times, most like our line '// ══════════════ PARTICLES ══════════════'")
+
     def test_a_place_that_was_not_shown_is_never_changed(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
         line = next(line for _, text in hidden.values() for line in text.split('\n') if len(line) > 40 and self.game.count(line) == 1 and line not in view)
         result, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{line}\n===\nGONE\n>>>SEARCH')
         self.assertIsNone(saved)
-        self.assertIn('did not match uniquely', result['error'])
+        self.assertEqual(result['error'], NO_FIT)
 
     def test_a_place_shown_once_is_clear_even_when_a_hidden_part_has_it_too(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
@@ -295,7 +341,7 @@ class FocusedEdit(unittest.TestCase):
             return f'<<<SEARCH\n{lines[n - 1]}\n{lines[n]}\n===\n{lines[n - 1]}\n>>>SEARCH'
         result, saved, _ = self.edit('Add a dragon', answer)
         self.assertIsNone(saved)
-        self.assertIn('not complete', result['error'])
+        self.assertEqual(result['error'], NO_FIT)
 
     def test_an_answer_that_only_touches_the_line_of_a_part_is_never_saved(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
@@ -314,7 +360,7 @@ class FocusedEdit(unittest.TestCase):
         for piece in (other[:other.index(' lines') + 6], line[:line.index('<style>') + 7], '<style>', other.split(', ')[-1]):
             result, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{piece}\n===\n{piece}\nconst dragon=1;\n>>>SEARCH')
             self.assertIsNone(saved, piece)
-            self.assertIn('did not match uniquely', result['error'])
+            self.assertEqual(result['error'], NO_FIT)
 
     def test_new_code_can_follow_the_whole_line_of_a_part(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))

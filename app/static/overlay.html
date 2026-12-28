@@ -42,6 +42,8 @@
 .ow-hdr-btn{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:6px;
   color:#9ca3af;padding:5px 10px;cursor:pointer;font-size:12px;font-family:inherit;transition:all .15s}
 .ow-hdr-btn:hover{background:rgba(255,255,255,.12);color:#e8ecf0}
+#ow-again{background:#e0e4ea;border-color:#e0e4ea;color:#111;font-size:13px;font-weight:600;padding:5px 14px;margin:0 4px 6px 0}
+#ow-again:hover{background:#fff}
 .ow-close{background:none;border:none;color:#6b7280;font-size:20px;cursor:pointer;padding:0 4px;line-height:1}
 .ow-close:hover{color:#e8ecf0}
 
@@ -53,7 +55,7 @@
   color:#d0d4dc;padding:7px 10px;font-size:13px;font-family:monospace;outline:none}
 .ow-apikey input:focus{border-color:rgba(255,255,255,.3)}
 
-#ow-messages{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+#ow-messages{flex:1 0 200px;box-sizing:border-box;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
 #ow-messages::-webkit-scrollbar{width:5px}
 #ow-messages::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
 
@@ -234,22 +236,31 @@
 .ow-modal{box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow-y:auto}.ow-modal h3{padding-right:42px}#ow-store-modal .ow-modal{width:min(540px,calc(100vw - 24px))}.ow-modal-close{width:44px;height:44px}.ow-form-group input{min-width:0;width:100%}
 #ow-panel button:focus-visible,#ow-overlay-root a:focus-visible,#ow-overlay-root input:focus-visible,#ow-overlay-root textarea:focus-visible,#ow-overlay-root button:focus-visible{outline:3px solid #a9c6ff;outline-offset:2px}
 .ow-welcome,.ow-welcome p,.ow-form-group label,.ow-store-empty,.ow-input-footer{color:#a4afc1}
-@media(max-width:600px){#ow-panel.ow-open{padding-top:56px;box-sizing:border-box}}
+/* Below the buttons that stay in the corners, so nothing of the editor slides under them. */
+@media(max-width:600px){#ow-panel{top:56px;box-shadow:0 -56px 0 #0c0f16}}
+/* The cross does not reach into the row of buttons. */
+@media(min-width:601px){.ow-header{gap:16px}}
+/* In the corner where the edit button was, however far the editor is scrolled. */
+#ow-panel-close{display:none;position:fixed;top:2px;right:8px;z-index:9999;pointer-events:all;background:#0c0f16;border-radius:8px}#ow-panel.ow-open~#ow-panel-close{display:block}
+/* The chat above keeps room to read an answer, so not everything fits into a low window: the edit box stays in sight. */
+@media(min-height:600px){.ow-input-area{position:sticky;bottom:0;z-index:1;background:#0c0f16}#ow-panel :is(a,button,select):not(.ow-input-area *){scroll-margin-bottom:130px}}
 
 /* First AI edit: one-click ideas, progress and a share prompt over the game. */
 #ow-ideas{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#e8ecf0}
-.ow-ideas-card{position:fixed;z-index:9990;top:64px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 16px));box-sizing:border-box;
+.ow-ideas-card{position:fixed;z-index:9990;top:64px;left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 16px));max-height:calc(100dvh - 76px);overflow-y:auto;box-sizing:border-box;
   background:rgba(12,15,22,.94);border:1px solid rgba(168,85,247,.5);border-radius:14px;padding:12px 14px 14px;
   box-shadow:0 10px 32px rgba(0,0,0,.45);pointer-events:auto;outline:none}
 .ow-ideas-pill{position:fixed;z-index:9990;top:64px;right:12px;pointer-events:auto}
-@media(min-width:601px){#ow-panel.ow-open~#ow-ideas .ow-ideas-card{left:calc(50% - 150px)}#ow-panel.ow-open~#ow-ideas .ow-ideas-pill{right:312px}}
+@media(min-width:601px){#ow-panel.ow-open~#ow-ideas .ow-ideas-card{left:calc(50% - 150px);width:min(440px,calc(100vw - 316px))}#ow-panel.ow-open~#ow-ideas .ow-ideas-pill{right:312px}}
 @media(max-width:600px){.ow-ideas-card{top:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:8px;right:8px;width:auto;transform:none}.ow-ideas-pill{right:8px}}
 .ow-ideas-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ow-ideas-title{margin:0;font-size:16px;font-weight:600;line-height:1.35}
 #ow-ideas .ow-ideas-hide{background:none;border:none;color:#a4afc1;font-size:22px;line-height:1;cursor:pointer;border-radius:8px;margin-right:-8px;padding:0}
 #ow-ideas .ow-ideas-hide:hover{color:#fff}
 .ow-ideas-sub{margin:2px 0 10px;font-size:13px;line-height:1.5;color:#c5cddb}
+.ow-ideas-made{margin:2px 0 8px;font-size:14px;line-height:1.5;color:#f3f4f6;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}
 .ow-ideas-list,.ow-ideas-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ow-ideas-sub,.ow-ideas-made,#ow-ideas .ow-idea,.ow-sugg{overflow-wrap:anywhere}
 #ow-ideas .ow-idea{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:999px;color:#f3f4f6;
   padding:8px 12px;font-family:inherit;font-size:14px;font-weight:500;cursor:pointer;transition:background .15s}
 #ow-ideas .ow-idea:hover{background:rgba(168,85,247,.3);border-color:rgba(196,181,253,.6)}
@@ -258,6 +269,7 @@
 #ow-ideas .ow-ideas-primary:hover{background:#fff}
 #ow-ideas .ow-ideas-secondary{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);color:#e8ecf0;border-radius:10px;padding:8px 16px;font-family:inherit;font-size:14px;cursor:pointer}
 #ow-ideas-keep-playing{min-height:44px;margin-top:8px}
+#ow-ideas-again{min-height:44px;margin-bottom:10px}
 .ow-ideas-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin:4px 0 6px}
 .ow-ideas-bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,#7c3aed,#a855f7,#60a5fa);transition:width .9s linear}
 .ow-ideas-meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#c5cddb}
@@ -270,11 +282,8 @@
   #ow-ideas .ow-ideas-pill{max-width:140px;padding-inline:10px;white-space:normal;text-wrap:balance}
 }
 #ow-ideas button:focus-visible{outline:3px solid #a9c6ff;outline-offset:2px}
-@media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}}
-@media(max-height:500px){
-  .ow-ideas-card:has(#ow-ideas-keep-playing:not([hidden])){max-height:calc(100dvh - 76px);overflow-y:auto}
-  .ow-ideas-card:has(#ow-ideas-keep-playing:not([hidden])) .ow-ideas-sub{display:block}
-}
+@media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}.ow-ideas-made{-webkit-line-clamp:4}}
+@media(max-height:500px){.ow-ideas-card:has(:is(#ow-ideas-keep-playing,#ow-ideas-again):not([hidden])) .ow-ideas-sub{display:block}}
 @media(prefers-reduced-motion:reduce){.ow-ideas-bar span{transition:none}}
 </style>
 
@@ -290,13 +299,13 @@
         <button class="ow-hdr-btn" id="ow-btn-versions">Versions</button>
         <button class="ow-hdr-btn" id="ow-btn-store" style="background:linear-gradient(135deg,rgba(124,58,237,.3),rgba(168,85,247,.3));border-color:rgba(168,85,247,.3)">Store</button>
         <button class="ow-hdr-btn" id="ow-btn-auth">Sign In</button>
-        <button class="ow-close" id="ow-panel-close" aria-label="Close game editor">&times;</button>
       </div>
     </div>
     <div style="padding:8px 16px;color:#a4afc1;font-size:12px;line-height:1.6">
       <label for="ow-funding">Creation mode</label>
       <select id="ow-funding" style="width:100%;min-height:44px;background:#151827;color:#e8edf6;border:1px solid #65758b;border-radius:8px;padding:8px;font:inherit"><option value="included">Included Claude beta</option><option value="byok">My Anthropic key (provider billed)</option></select>
       <p id="ow-included-status" role="status" aria-live="polite">Checking included creation availability…</p>
+      <button class="ow-hdr-btn" id="ow-again" type="button" hidden>Try the same wish again</button>
       <button class="ow-hdr-btn" id="ow-check-previous" type="button" hidden>Check previous edit</button>
       <a class="ow-hdr-btn" id="ow-open-previous" target="_blank" rel="noopener" hidden>Open saved edit</a>
       <button class="ow-hdr-btn" id="ow-use-own-key" type="button">Use my Anthropic key</button>
@@ -307,7 +316,7 @@
         <input type="password" id="ow-api-key" placeholder="sk-ant-..." autocomplete="off">
       </div>
     </div>
-    <div id="ow-messages">
+    <div id="ow-messages" role="region" aria-label="Chat with Claude" tabindex="0">
       <div class="ow-welcome" id="ow-welcome">
         <h3>Make It Yours</h3>
         <p>Tell AI what to change and it will modify the game in real time.</p>
@@ -335,6 +344,7 @@
     </div>
     <p style="padding:0 16px;color:#a4afc1;font-size:12px;line-height:1.6"><strong>Free:</strong> play and browse. <strong>Included beta:</strong> limited Claude text edits when available. <strong>Bring your own key:</strong> optional heavier edits, billed by Anthropic. <strong>Paid plan:</strong> none sold by OpenWorld. <a href="/terms" target="_blank" rel="noopener noreferrer" style="color:#a9c6ff;text-underline-offset:3px">Terms &amp; costs</a></p><nav class="ow-footer-links" aria-label="Account and information"><button type="button" class="site-analytics-choice" data-analytics-open>Analytics choices</button><a href="/account">Account</a><a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy</a><a href="/contact" target="_blank" rel="noopener noreferrer">Contact</a><a href="/ai-open-world-game-maker" target="_blank" rel="noopener noreferrer">AI open world game maker</a><a href="/open-world-browser-games" target="_blank" rel="noopener noreferrer">Open world browser games</a><a href="/rosebud-alternative" target="_blank" rel="noopener noreferrer">OpenWorld vs Rosebud</a><a href="https://nirfeinste.in">Made by Nir Feinstein</a></nav>
   </div>
+  <button class="ow-close" id="ow-panel-close" aria-label="Close game editor">&times;</button>
 
   <!-- First AI edit: one-click ideas, progress and the share prompt, over the game -->
   <section id="ow-ideas" aria-labelledby="ow-ideas-title" hidden>
@@ -343,7 +353,9 @@
         <h2 class="ow-ideas-title" id="ow-ideas-title">Change this game with words</h2>
         <button type="button" class="ow-ideas-hide" id="ow-ideas-hide" aria-label="Hide this card">&times;</button>
       </div>
+      <p class="ow-ideas-made" id="ow-ideas-made" hidden></p>
       <p class="ow-ideas-sub" id="ow-ideas-sub">Pick an idea and Claude edits the game for you. No signup.</p>
+      <button type="button" class="ow-ideas-primary" id="ow-ideas-again" hidden>Try the same wish again</button>
       <div class="ow-ideas-list" id="ow-ideas-list"></div>
       <div id="ow-ideas-progress" hidden>
         <div class="ow-ideas-bar" aria-hidden="true"><span id="ow-ideas-bar"></span></div>
@@ -498,6 +510,26 @@ if(remixRequested||(previewId&&!history.state?.openWorldPreviewId)){
 let previewChat=null;
 try{if(previewChatKey)previewChat=JSON.parse(readStore(sessionStorage,previewChatKey));}catch{}
 let sessionId=previewOnly?(previewChat?.sid||null):localStorage.getItem(SK.SESSION);
+// A wish on the page of one version may be answered in another chat than the visitor's own: somebody else's game gets a copy
+// in a new chat. Until something is saved there it belongs to this page alone, and the visitor's own game keeps its place.
+const pageChatKey=versionPage&&!previewOnly?previewPrefix+'page_'+route.pathname.slice(3):null;
+let pageChat=null;
+try{if(pageChatKey)pageChat=JSON.parse(readStore(sessionStorage,pageChatKey));}catch{}
+function goOnIn(chat,saved,ownHistory){
+  if(!chat)return;
+  const before=pageChat?pageChat.sid:sessionId;
+  if(before&&chat!==before){ // the new chat begins with this wish, the lines above it belong to another game
+    const wish=[...msgs.querySelectorAll('.ow-msg-user')].at(-1);
+    while(wish?.previousElementSibling)wish.previousElementSibling.remove();
+  }
+  if(!saved&&pageChatKey&&chat!==sessionId){
+    if(!pageChat)writeStore(localStorage,SK.CHAT,ownHistory);
+    pageChat={sid:chat};return;
+  }
+  if(pageChatKey)writeStore(sessionStorage,pageChatKey,null);
+  pageChat=null;sessionId=chat;
+  if(saved||!previewOnly)localStorage.setItem(SK.SESSION,chat);
+}
 let currentVersionId=basePreview?null:localStorage.getItem(SK.VERSION);
 let panelOpen=false;
 let isProcessing=false;
@@ -539,7 +571,7 @@ const Auth={
     const d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'Use a unique username and a password of at least 10 characters (at most 72 UTF-8 bytes)');
     this.setAuth(d.access_token,d.user);return d.user;
   },
-  logout(){this.clearAuth();for(const key of [SK.API_KEY,SK.GUEST,SK.CHAT,SK.SUGG,SK.FUNDING])localStorage.removeItem(key);apiKeyInput.value="";apikeyModalInput.value="";suggArea.style.display="none"}
+  logout(){this.clearAuth();for(const key of [SK.API_KEY,SK.GUEST,SK.CHAT,SK.SUGG,SK.FUNDING])localStorage.removeItem(key);apiKeyInput.value="";apikeyModalInput.value="";suggArea.style.display="none";resetEditRecovery()}
 };
 
 // ── Analytics helper ──
@@ -550,11 +582,13 @@ function openPanel(){
   document.exitPointerLock&&document.exitPointerLock();
   panel.classList.add('ow-open');panelOpen=true;panel.inert=false;panel.setAttribute('aria-hidden','false');
   gc.classList.add('ow-pushed');
-  fab.style.display='none';
+  fab.style.display='none';msgs.scrollTop=msgs.scrollHeight;
   localStorage.setItem(SK.PANEL,'true');
   window.dispatchEvent(new Event('resize'));
-  input.focus();
+  input.focus();showAgain();
 }
+// A low window shows only a part of the editor: after a refused wish the part with the reason and the button.
+function showAgain(){const b=$('ow-again'),r=b.getBoundingClientRect();if(panelOpen&&!b.hidden&&(r.top<56||r.bottom>innerHeight))b.scrollIntoView({block:'center'})}
 function closePanel(){
   panel.classList.remove('ow-open');panelOpen=false;panel.inert=true;panel.setAttribute('aria-hidden','true');
   gc.classList.remove('ow-pushed');
@@ -594,6 +628,8 @@ fsBtn.addEventListener('touchstart',(e)=>{
   e.stopPropagation();e.preventDefault();toggleFS();
 },{passive:false});
 fsBtn.onclick=(e)=>{e.stopPropagation();e.preventDefault();toggleFS()};
+// An iPhone has no full screen for web pages: no button there that does nothing.
+fsBtn.hidden=!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
 
 // ── Keyboard handling ──
 document.addEventListener('keydown',(e)=>{
@@ -635,18 +671,27 @@ const funding=$('ow-funding'),includedStatus=$('ow-included-status');
 const previousEditKey=previewId?`${previewPrefix}${previewId}_edit`:'ow_included_request';
 const checkPrevious=$('ow-check-previous'),openPrevious=$('ow-open-previous');
 funding.value=localStorage.getItem(SK.FUNDING)==='byok'?'byok':'included';
-let includedEnabled=false,includedRemaining=0,includedReason='',creationWait=null,recoveredEdit=null,failedEdit=null;
+let includedEnabled=false,includedRemaining=0,includedReason='',creationWait=null,recoveredEdit=null,wishAgain='';
 let recoveryViewer=editViewer();
 $('ow-stop-waiting').onclick=()=>creationWait?.abort();
 function previousEdit(){
   try{return JSON.parse(sessionStorage.getItem(previousEditKey)||'null')}catch{return null}
 }
+// Of this page and of the home page: on a preview the two keys differ.
+function forgetPreviousEdits(){for(const key of [previousEditKey,'ow_included_request'])writeStore(sessionStorage,key,null)}
 function editViewer(){return Auth.getToken()||localStorage.getItem(SK.GUEST)}
+// Tells people apart in what this browser stores, without storing who they are.
+function viewerMark(){let n=0;for(const c of editViewer()||'')n=Math.imul(n,31)+c.charCodeAt(0)|0;return n.toString(36)}
 function resetEditRecovery(){
-  const viewer=editViewer();
+  const viewer=editViewer(),first=recoveryViewer===null;
   if(viewer===recoveryViewer)return;
-  recoveryViewer=viewer;
-  writeStore(sessionStorage,previousEditKey,null);recoveredEdit=null;failedEdit=null;includedReason='';renderFunding();
+  recoveryViewer=viewer;markTab();
+  if(first)return; // a new visitor got a mark of their own, nobody else came
+  forgetPreviousEdits();recoveredEdit=null;includedReason='';
+  // The next person finds neither the wish of this one nor what Claude wrote about their game.
+  // The progress of an edit that is still running stays.
+  wishAgain='';ideasMode=ideasMode==='working'?ideasMode:null;ideasDetail='';$('ow-ideas-list').textContent='';$('ow-ideas-made').textContent='';
+  renderFunding();syncIdeas();
 }
 addEventListener('storage',event=>{
   if(event.key===SK.TOKEN||event.key===SK.GUEST||event.key===null){
@@ -654,9 +699,21 @@ addEventListener('storage',event=>{
     resetEditRecovery();
   }
 });
+// What this tab keeps (chats of previews and of single pages, the text about the last change) belongs to one person. Whoever
+// signed out in another tab or closed the account left it behind, so every page looks whose it is before it shows anything.
+const TAB_OF='ow_tab_of';
+function markTab(){writeStore(sessionStorage,TAB_OF,editViewer()?viewerMark():null)}
+function checkTabOwner(){
+  const was=readStore(sessionStorage,TAB_OF);
+  if(was&&was!==viewerMark()){discardPreviewChats();forgetPreviousEdits();}
+  markTab();
+}
+// Back in a page that the browser had put aside, after the person changed: load it anew.
+addEventListener('pageshow',event=>{if(event.persisted&&recoveryViewer!==null&&editViewer()!==recoveryViewer)location.reload()});
 function discardPreviewChats(){
   for(const key of Object.keys(sessionStorage))if(key.startsWith(previewPrefix))sessionStorage.removeItem(key);
-  previewChat=null;
+  writeStore(sessionStorage,SHARE_PROMPT,null);
+  previewChat=pageChat=null;
   if(!previewOnly)return;
   sessionId=null;
   msgs.textContent='';
@@ -670,7 +727,8 @@ function renderFunding(){
   apiKeyInput.closest('.ow-apikey').hidden=funding.value!=='byok';
   includedStatus.textContent=funding.value==='byok'?'Your Anthropic account pays for these requests. Included allowance is untouched.':includedReason||(!includedEnabled?'Included Claude creation is currently unavailable. Play stays free; using your own key is optional.':includedRemaining+' included attempts left in the rolling 24-hour allowance. Text only; shared budget and size limits apply. No signup needed for a guest demo.');
   const reference=previousEdit()?.id;
-  checkPrevious.hidden=funding.value!=='included'||!reference||failedEdit===reference||isProcessing;
+  $('ow-again').hidden=!sameWish()||funding.value!=='included'||includedRemaining<1||isProcessing;
+  checkPrevious.hidden=funding.value!=='included'||!reference||isProcessing;
   openPrevious.hidden=checkPrevious.hidden||recoveredEdit?.reference!==reference||recoveredEdit.viewer!==editViewer();
   if(!openPrevious.hidden)openPrevious.href='/v/'+encodeURIComponent(recoveredEdit.version);
   else openPrevious.removeAttribute('href');
@@ -703,11 +761,9 @@ checkPrevious.onclick=async()=>{
         complete:'The previous request finished without a saved edit.'
       };
       includedReason=outcomes[data.status]||'The previous edit status is unavailable.';
-      if(data.status==='rejected')sessionStorage.removeItem(previousEditKey);
-      if(data.status==='failed'){
-        failedEdit=reference;
-        if(ideasMode==='failed')ideasEnded(includedReason);
-      }
+      // Both are over for good, so the same draft may be sent again as a new try.
+      if(data.status==='rejected'||data.status==='failed')sessionStorage.removeItem(previousEditKey);
+      if(data.status==='failed'&&ideasMode==='failed')ideasEnded(includedReason);
     }
   }catch{
     if(stillCurrent())includedReason='The previous edit could not be checked. You can check again.';
@@ -734,10 +790,7 @@ async function includedRequestId({message,session_id,current_version_id},viewer)
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(material)),hash=[...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,'0')).join('');
   if(editViewer()!==viewer)return null;
   const previous=previousEdit();
-  if(previous?.hash===hash&&typeof previous.id==='string'){
-    if(failedEdit===previous.id)throw Error('Revise your draft before sending this edit again.');
-    return previous.id;
-  }
+  if(previous?.hash===hash&&typeof previous.id==='string')return previous.id;
   const id=crypto.randomUUID();try{sessionStorage.setItem(previousEditKey,JSON.stringify({id,hash}));}catch{throw Error('This browser cannot preserve a safe creation reference. Enable session storage or choose your own key.');}return id;
 }
 
@@ -749,17 +802,32 @@ const IDEAS=[
   {label:'🌆 Turn the sky purple',prompt:'Turn the sky a purple sunset color and make the fog match it.'},
   {label:'🐉 Add a dragon',prompt:'Add a big friendly dragon built from simple shapes, with flapping wings. It always flies with me: a little ahead, to the left and just above me, facing the same way, so I see it from the first second.'}
 ];
-const IDEAS_PREF='ow_ideas_card',SHARE_PROMPT='ow_share_prompt';
+const IDEAS_PREF='ow_ideas_card',SHARE_PROMPT='ow_share_prompt',WHAT_IS_NEW=previewPrefix+'what_is_new';
 const ideasBox=$('ow-ideas'),ideasCard=$('ow-ideas-card'),ideasPill=$('ow-ideas-pill');
 let ideasMode=null,ideasCollapsed=false,ideasDetail='',ideasBudgetPaused=false,ideasTimer=null,ideasStarted=0,editSource='';
 function readStore(store,key){try{return store.getItem(key)}catch{return null}}
 function writeStore(store,key,value){try{value===null?store.removeItem(key):store.setItem(key,value)}catch{}}
 function freeEditsText(){return includedRemaining===1?'1 free AI edit left':includedRemaining+' free AI edits left'}
 function ideaButton(className,label,onclick){const b=document.createElement('button');b.type='button';b.className=className;b.textContent=label;b.onclick=onclick;return b}
+// After a change Claude names three next ideas that fit it. They are worth more than snow in a finished world,
+// and they belong to that one version. (Until December 28, 2026 the list was stored without its version.)
+function savedSuggestions(){
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(SK.SUGG))}catch{}
+  const list=Array.isArray(saved)?saved:saved?.of===currentVersionId?saved.list:null;
+  return {list:Array.isArray(list)?list.filter(s=>typeof s==='string'&&s.trim()):[],sure:!Array.isArray(saved)};
+}
+function ideasForThisGame(){
+  const own=previewOnly?{list:[]}:savedSuggestions();
+  return own.sure&&own.list.length?own.list.slice(0,3).map(s=>({label:s,prompt:s})):IDEAS;
+}
 function runIdea(idea){
   if(isProcessing)return;
   mp('example_prompt_clicked');
-  input.value=idea.prompt;editSource='idea';sendMessage();
+  startEdit('idea',idea.prompt);
+}
+function startEdit(source,words){
+  input.value=words;editSource=source;sendMessage();
   // sendMessage returns before any request when an edit cannot start; say why here too.
   if(!isProcessing&&ideasMode)ideasEnded(includedReason||'This edit could not start.');
 }
@@ -789,11 +857,14 @@ function renderIdeas(){
   const ideaPrompt=remixing?'Pick an idea to make your own copy. No signup.':'Pick an idea and Claude edits the game for you. No signup.';
   const sub=busy?'Your new version opens here by itself when it is ready.':ready?'Only you can see it. Share the link and friends can play your version.':failed?ideasDetail:canTry?ideaPrompt:'';
   $('ow-ideas-sub').textContent=sub;$('ow-ideas-sub').hidden=!sub;
+  const made=ready?readStore(sessionStorage,WHAT_IS_NEW)||'':''; // what Claude built and how to play it
+  $('ow-ideas-made').textContent=made;$('ow-ideas-made').hidden=!made;
   const list=$('ow-ideas-list');list.hidden=!canTry;
   if(canTry&&!list.childElementCount){
-    IDEAS.forEach(idea=>list.appendChild(ideaButton('ow-idea',idea.label,()=>runIdea(idea))));
+    ideasForThisGame().forEach(idea=>list.appendChild(ideaButton('ow-idea',idea.label,()=>runIdea(idea))));
     list.appendChild(ideaButton('ow-idea ow-idea-own','\u270F\uFE0F Write your own',writeOwn));
   }
+  $('ow-ideas-again').hidden=!(failed&&canTry&&sameWish());
   $('ow-ideas-progress').hidden=!busy;
   $('ow-ideas-actions').hidden=!ready;$('ow-ideas-more').hidden=!(left&&includedRemaining>0);
   $('ow-ideas-left').hidden=!left||busy||paused;
@@ -804,12 +875,12 @@ function renderIdeas(){
   if(ideasMode==='working')tickIdeas();
   else if(ideasMode==='done'){$('ow-ideas-bar').style.width='100%';$('ow-ideas-stage').textContent='Done. Opening your version';ideasPill.textContent='Opening your version'}
   else if(ideasMode==='ideas'&&canTry)ideasPill.textContent='Try an edit \u00b7 '+freeEditsText();
-  else ideasPill.textContent=ready?'Share your version':left&&includedRemaining>0&&!paused?'\u2728 '+freeEditsText():'\u2728 Edit this game';
+  else ideasPill.textContent=ready?'Share your version':failed&&canTry&&sameWish()?'Try your wish again':left&&includedRemaining>0&&!paused?'\u2728 '+freeEditsText():'\u2728 Edit this game';
 }
 function syncIdeas(){
   if(!ideasMode){
     if(readStore(sessionStorage,SHARE_PROMPT)===currentVersionId&&currentVersionId)ideasMode='ready';
-    else if(!sessionId&&funding.value==='included'&&includedEnabled&&includedRemaining>0){ideasMode='ideas';ideasCollapsed=playOnHome||readStore(localStorage,IDEAS_PREF)==='collapsed';}
+    else if((!sessionId||previewOnly||!localStorage.getItem(SK.VERSION))&&funding.value==='included'&&includedEnabled&&includedRemaining>0){ideasMode='ideas';ideasCollapsed=playOnHome||readStore(localStorage,IDEAS_PREF)==='collapsed';}
   }
   renderIdeas();
 }
@@ -824,6 +895,15 @@ function ideasEnded(failure,budgetPaused=false){
   ideasMode=failure===null?'done':'failed';ideasDetail=failure||'';ideasBudgetPaused=budgetPaused;renderIdeas();
 }
 function collapseIdeas(){ideasCollapsed=true;if(ideasMode==='ideas')writeStore(localStorage,IDEAS_PREF,'collapsed');renderIdeas();ideasPill.focus()}
+// Claude answered and the answer could not be used (it cost a try). Only the visitor's own click sends the wish again,
+// and only while no other words stand in the box: those go out with the normal button.
+function sameWish(){const draft=input.value.trim();return !!wishAgain&&(!draft||draft===wishAgain)}
+function sendAgain(){
+  if(!sameWish()||isProcessing)return;
+  startEdit('again',wishAgain);
+  if(isProcessing&&panelOpen)msgs.focus({preventScroll:true}); // the button is gone now; the keyboard stays in the editor
+}
+$('ow-again').onclick=$('ow-ideas-again').onclick=sendAgain;
 $('ow-ideas-hide').onclick=collapseIdeas;
 $('ow-ideas-keep-playing').onclick=()=>{if(panelOpen)closePanel();collapseIdeas()};
 ideasPill.onclick=()=>{
@@ -856,7 +936,7 @@ input.addEventListener('keydown',(e)=>{
   if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}
 });
 
-input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,100)+'px';wishTooLong()});
+input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,100)+'px';wishTooLong();if(wishAgain){renderFunding();renderIdeas()}});
 
 // One edit reads up to this many characters; ChatRequest in app/backend/main.py has the same number.
 // People paste whole game designs: say what fits while the text is still in the box, before any request.
@@ -925,7 +1005,9 @@ async function sendMessage(){
   const thinkEl=addThinking();
   setStatus('Generating changes...','ow-loading');
   sendBtn.disabled=true;isProcessing=true;funding.disabled=true;$('ow-use-own-key').disabled=true;$('ow-btn-apikey').disabled=true;
-  renderFunding();
+  wishAgain=includedReason='';renderFunding();
+  const ownHistory=readStore(localStorage,SK.CHAT);
+  saveChatHistory(); // the click ends the offer for good: this wish may well be saved while nobody looks
   ideasWorking();
 
   let budgetPaused=false;
@@ -936,21 +1018,26 @@ async function sendMessage(){
     viewer=editViewer();
     // After a text reply, edits continue from the copy already made in this preview's chat.
     const editVersionId=previewOnly&&sessionId?null:currentVersionId;
-    const body={message,session_id:sessionId,current_version_id:editVersionId,funding:included?'included':'byok'};
+    const body={message,session_id:pageChat?pageChat.sid:sessionId,current_version_id:editVersionId,funding:included?'included':'byok'};
     if(included)body.request_id=await includedRequestId(body,viewer);else body.api_key=apiKey;
     if(viewerChanged())return;
     if(imgB64)body.image={data:imgB64,media_type:imgType};
     creationWait=new AbortController();$('ow-stop-waiting').hidden=false;
-    const r=await fetch(source==='idea'?'/api/chat/idea':'/api/chat',{method:'POST',headers,body:JSON.stringify(body),signal:creationWait.signal});
+    const r=await fetch(source?'/api/chat/'+source:'/api/chat',{method:'POST',headers,body:JSON.stringify(body),signal:creationWait.signal});
     const data=await r.json();
     if(viewerChanged())return;
     if(!r.ok){
+      goOnIn(data.session_id,false,ownHistory);
       if(included&&editViewer()===viewer){
+        const unused=data.dispatched===true&&(data.code==='not_applied'||data.code==='invalid_result');
         includedReason=data.detail||'Included creation could not complete.';
         budgetPaused=data.code==='budget_paused'&&data.dispatched===false;
-        if(previousEdit()?.id===body.request_id){
-          if(data.dispatched===false)sessionStorage.removeItem(previousEditKey);
-          else if(r.status===502&&data.code==='invalid_result'&&data.dispatched===true)failedEdit=body.request_id;
+        if((unused||data.dispatched===false)&&previousEdit()?.id===body.request_id)sessionStorage.removeItem(previousEditKey);
+        if(unused){
+          wishAgain=message;
+          if(Number.isInteger(data.included_remaining))includedRemaining=data.included_remaining;
+          // On a phone the chat shows hardly a line, so the reason stands above it as well.
+          includedReason+=' '+(includedRemaining>0?freeEditsText():'No free AI edits left right now')+'.';
         }
         renderFunding();
       }
@@ -959,8 +1046,7 @@ async function sendMessage(){
     if(included)sessionStorage.removeItem(previousEditKey);
 
     thinkEl.remove();
-    if(data.session_id)sessionId=data.session_id;
-    if(sessionId&&(!previewOnly||data.version_id))localStorage.setItem(SK.SESSION,sessionId);
+    goOnIn(data.session_id,!!data.version_id,ownHistory);
 
     mp('chat_message_sent');
     if(data.message&&!data.version_id){
@@ -976,9 +1062,10 @@ async function sendMessage(){
         mp('version_created');
         currentVersionId=data.version_id;
         localStorage.setItem(SK.VERSION,currentVersionId);
-        showSuggestions(data.suggestions||[]);
+        localStorage.setItem(SK.SUGG,JSON.stringify({of:currentVersionId,list:data.suggestions||[]}));
+        showSuggestions(savedSuggestions().list);
         saveChatHistory();
-        writeStore(sessionStorage,SHARE_PROMPT,data.version_id);ideasEnded(null);
+        writeStore(sessionStorage,SHARE_PROMPT,data.version_id);writeStore(sessionStorage,WHAT_IS_NEW,data.description||null);ideasEnded(null);
         window.location.href='/v/'+data.version_id;
       }
     }
@@ -989,9 +1076,8 @@ async function sendMessage(){
     if(!input.value.trim())input.value=message;
     if(imgB64&&!pendingImageB64){pendingImageB64=imgB64;pendingImageType=imgType;imgThumb.src='data:'+imgType+';base64,'+imgB64;showAttachedImage(true);}
     if(err.name==='AbortError'){includedReason='Stopped waiting. An already-sent attempt may still finish and count. Keep this draft and check its saved result before a new attempt.';renderFunding();}
-    addMsg('assistant','Error: '+(err.name==='AbortError'?'Stopped waiting; this does not cancel or refund an already-dispatched attempt.':err.message));
-    const previous=previousEdit()?.id;
-    const recovery=included&&previous&&failedEdit!==previous?' Open Edit Game and choose Check previous edit.':'';
+    addMsg('assistant',wishAgain?err.message:'Error: '+(err.name==='AbortError'?'Stopped waiting; this does not cancel or refund an already-dispatched attempt.':err.message));
+    const recovery=included&&previousEdit()?.id?' Open Edit Game and choose Check previous edit.':'';
     ideasEnded((err.name==='AbortError'?'Stopped waiting. The edit may still finish and count.':err.message)+recovery,budgetPaused);
     setStatus('Failed','ow-error');setTimeout(()=>setStatus(''),3000);
   }finally{
@@ -1002,7 +1088,7 @@ async function sendMessage(){
       clearInterval(ideasTimer);ideasTimer=null;
       if(ideasMode==='working'){ideasMode=null;syncIdeas();}
     }else saveChatHistory();
-    if(included){renderFunding();refreshAllowance();}
+    if(included){renderFunding();showAgain();refreshAllowance();}
   }
 }
 
@@ -1081,15 +1167,14 @@ function addThinking(){
 function setStatus(text,cls){statusEl.textContent=text;statusEl.className=cls||''}
 
 function showSuggestions(list){
-  if(!list||!list.length){suggArea.style.display='none';localStorage.removeItem(SK.SUGG);return}
-  localStorage.setItem(SK.SUGG,JSON.stringify(list));
+  if(!list||!list.length){suggArea.style.display='none';return}
   suggList.innerHTML='';
   list.forEach(s=>{
     const btn=document.createElement('button');btn.className='ow-sugg';btn.textContent=s;
     btn.onclick=()=>{input.value=s;sendMessage();suggArea.style.display='none'};
     suggList.appendChild(btn);
   });
-  suggArea.style.display='block';
+  suggArea.style.display='block';msgs.scrollTop=msgs.scrollHeight;
 }
 
 // ── Share / Suggest ──
@@ -1221,7 +1306,7 @@ async function showVersionsModal(){
 
 // ── Auth Modal ──
 $('ow-btn-auth').onclick=()=>{
-  if(Auth.isLoggedIn()){Auth.logout();sessionId=null;currentVersionId=null;localStorage.removeItem(SK.SESSION);localStorage.removeItem(SK.VERSION);msgs.textContent="";loadGame();updateAuthUI();showToast('Logged out')}
+  if(Auth.isLoggedIn()){Auth.logout();sessionId=null;currentVersionId=null;localStorage.removeItem(SK.SESSION);localStorage.removeItem(SK.VERSION);msgs.textContent=input.value="";loadGame();updateAuthUI();refreshAllowance();showToast('Logged out')}
   else $('ow-auth-modal').classList.add('ow-show');
 };
 $('ow-auth-close').onclick=()=>{$('ow-auth-modal').classList.remove('ow-show');$('ow-login-err').textContent='';$('ow-signup-err').textContent=''};
@@ -1236,13 +1321,13 @@ $('ow-tab-signup').onclick=()=>{
 $('ow-login-form').onsubmit=async(e)=>{
   e.preventDefault();
   try{await Auth.login($('ow-login-id').value.trim(),$('ow-login-pw').value);
-    $('ow-auth-modal').classList.remove('ow-show');updateAuthUI();loadGame();showToast('Signed in!');mp('user_login')}
+    $('ow-auth-modal').classList.remove('ow-show');updateAuthUI();loadGame();refreshAllowance();showToast('Signed in!');mp('user_login')}
   catch(err){$('ow-login-err').textContent=err.message}
 };
 $('ow-signup-form').onsubmit=async(e)=>{
   e.preventDefault();
   try{await Auth.signup($('ow-signup-email').value.trim(),$('ow-signup-user').value.trim(),$('ow-signup-pw').value);
-    $('ow-auth-modal').classList.remove('ow-show');updateAuthUI();loadGame();showToast('Account created!');mp('user_signup')}
+    $('ow-auth-modal').classList.remove('ow-show');updateAuthUI();loadGame();refreshAllowance();showToast('Account created!');mp('user_signup')}
   catch(err){$('ow-signup-err').textContent=err.message}
 };
 
@@ -1346,29 +1431,35 @@ async function loadStore(clear){
 
 // ── Chat history persistence ──
 function saveChatHistory(){
-  if(!sessionId)return;
+  const sid=pageChat?pageChat.sid:sessionId;
+  if(!sid)return;
   const items=[];
   msgs.querySelectorAll('.ow-msg').forEach(el=>{
     const role=el.classList.contains('ow-msg-user')?'user':'assistant';
     const bubble=el.querySelector('.ow-bubble');
     if(bubble)items.push({role,content:bubble.textContent});
   });
-  const history=JSON.stringify({sid:sessionId,items});
-  if(previewOnly){
+  // The offer to send a wish again holds for one game and one person.
+  const again=wishAgain?{wish:wishAgain,game:currentVersionId||'',by:viewerMark()}:undefined;
+  const history=JSON.stringify({sid,items,again});
+  if(pageChat)writeStore(sessionStorage,pageChatKey,history);
+  else if(previewOnly){
     if(previewChatKey)writeStore(sessionStorage,previewChatKey,history);
   }else localStorage.setItem(SK.CHAT,history);
 }
 
 function restoreChatHistory(){
   try{
-    const data=previewOnly?previewChat:JSON.parse(localStorage.getItem(SK.CHAT));
-    if(!data||data.sid!==sessionId||!data.items||!data.items.length)return;
+    const data=pageChat||(previewOnly?previewChat:JSON.parse(localStorage.getItem(SK.CHAT)));
+    if(!data||!pageChat&&data.sid!==sessionId||!data.items||!data.items.length)return;
     const w=$('ow-welcome');if(w)w.remove();
     data.items.forEach(m=>addMsg(m.role,m.content));
+    if(data.again?.game===(currentVersionId||'')&&data.again.by===viewerMark()){ // still offered after a reload, folded into the small button
+      wishAgain=data.again.wish;ideasMode='failed';ideasDetail=data.items.at(-1).content;ideasCollapsed=true;
+    }
   }catch{}
   if(previewOnly)return;
-  const sr=localStorage.getItem(SK.SUGG);
-  if(sr){try{showSuggestions(JSON.parse(sr))}catch{}}
+  showSuggestions(savedSuggestions().list);
 }
 
 // ── Toast ──
@@ -1426,6 +1517,7 @@ panel.inert=true;panel.setAttribute('aria-hidden','true');
 const savedKey=localStorage.getItem(SK.API_KEY);
 if(savedKey){apiKeyInput.value=savedKey;apikeyModalInput.value=savedKey}
 
+checkTabOwner();
 restoreChatHistory();
 updateAuthUI();
 loadGame();

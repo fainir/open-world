@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser();parser.add_argument('--lightweight-game',action='store_true',help='Functional studio UI only; never a performance/gameplay verdict')
 parser.add_argument('--included-beta',action='store_true',help='Synthetic included/BYOK provider; requires lightweight game and never calls a provider')
+parser.add_argument('--network-tries',type=int,default=0,help='Free tries for one address in this run; the real number when left out')
 args=parser.parse_args()
 if args.included_beta and not args.lightweight_game:parser.error('--included-beta requires --lightweight-game')
 with tempfile.TemporaryDirectory(prefix='openworld-ui-') as temporary:
@@ -24,13 +25,22 @@ with tempfile.TemporaryDirectory(prefix='openworld-ui-') as temporary:
             text=messages[-1]['content']
             if not isinstance(text,str):text='\n'.join(x.get('text','') for x in text if x.get('type')=='text')
             if 'User request: fixture unknown' in text:raise included_ai.IncludedError('outcome_unknown','The creation result is uncertain. Check saved versions; this reference will not be sent again.')
+            # "misfit" and "cut off" fail once and work when the text says what was wrong with the last answer; "never" fails always.
+            again='Your last answer to this chat' in text
+            if 'User request: fixture never fits' in text or 'User request: fixture misfit' in text and not again:
+                return SimpleNamespace(stop_reason='end_turn',content=[SimpleNamespace(type='text',text='<<<SEARCH\n<p>Words that stand nowhere</p>\n===\n<p>New words</p>\n>>>SEARCH\n<description>Added a castle.</description>')])
+            if 'User request: fixture cut off' in text and not again:raise included_ai.IncludedError('invalid_result',agent.CUT_OFF,dispatched=True,status=502)
             code=re.search(r'<current_game_code>\n(.*?)\n</current_game_code>',text,re.S).group(1)
             replacement=code.replace('</body>','<p>Claude created a small blue zone.</p></body>')
             return SimpleNamespace(stop_reason='end_turn',content=[SimpleNamespace(type='text',text='<<<SEARCH\n'+code+'\n===\n'+replacement+'\n>>>SEARCH\n<description>A small blue zone appeared.</description><suggestions>[]</suggestions>')])
+        if args.network_tries:included_ai.IP_LIMIT=args.network_tries
         included_ai.ready=lambda:True
         included_ai.generate=synthetic_generate
+        def own_key(**body): # an answer that was cut off comes back as it is; only the shared gateway makes an error of it
+            try:return synthetic_generate(body['system'],body['messages'])
+            except included_ai.IncludedError:return SimpleNamespace(stop_reason='max_tokens',content=[SimpleNamespace(type='text',text='')])
         class SyntheticClient:
-            def __init__(self,**kwargs):self.messages=SimpleNamespace(create=lambda **body:synthetic_generate(body['system'],body['messages']))
+            def __init__(self,**kwargs):self.messages=SimpleNamespace(create=own_key)
         agent.anthropic.Anthropic=SyntheticClient
     init_db();accounts=[]
     with SessionLocal() as db:

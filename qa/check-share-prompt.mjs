@@ -13,7 +13,7 @@ try{for(const [width,mode,options] of runs){
   Object.defineProperty(Navigator.prototype,'share',{configurable:true,value:mode==='sheet'?async data=>{window.__shares.push(data)}:undefined});},mode);
  await c.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!==base){external.push(u.hostname);return route.abort();}return route.continue();});
  const p=await c.newPage();p.setDefaultTimeout(30000);p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await p.goto(base+'/');await p.locator('#ow-ideas-card').waitFor();
+ await p.goto(base+'/');await p.locator('#ow-ideas-pill').click();await p.locator('#ow-ideas-card').waitFor();
  await p.locator('#ow-ideas-list button',{hasText:'Make it snow'}).click();await p.waitForURL(/\/v\/[0-9a-f-]{36}$/);
  await p.locator('#ow-ideas-title',{hasText:'Your version is ready'}).waitFor();
  const shared=p.waitForResponse(r=>r.url().endsWith('/api/versions/share'));await p.locator('#ow-ideas-share').click();
