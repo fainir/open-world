@@ -517,6 +517,11 @@ let pageChat=null;
 try{if(pageChatKey)pageChat=JSON.parse(readStore(sessionStorage,pageChatKey));}catch{}
 function goOnIn(chat,saved,ownHistory){
   if(!chat)return;
+  const before=pageChat?pageChat.sid:sessionId;
+  if(before&&chat!==before){ // the new chat begins with this wish, the lines above it belong to another game
+    const wish=[...msgs.querySelectorAll('.ow-msg-user')].at(-1);
+    while(wish?.previousElementSibling)wish.previousElementSibling.remove();
+  }
   if(!saved&&pageChatKey&&chat!==sessionId){
     if(!pageChat)writeStore(localStorage,SK.CHAT,ownHistory);
     pageChat={sid:chat};return;
@@ -678,11 +683,12 @@ function viewerMark(){let n=0;for(const c of editViewer()||'')n=Math.imul(n,31)+
 function resetEditRecovery(){
   const viewer=editViewer(),first=recoveryViewer===null;
   if(viewer===recoveryViewer)return;
-  recoveryViewer=viewer;
+  recoveryViewer=viewer;markTab();
   if(first)return; // a new visitor got a mark of their own, nobody else came
   writeStore(sessionStorage,previousEditKey,null);recoveredEdit=null;includedReason='';
   // The next person finds neither the wish of this one nor what Claude wrote about their game.
-  wishAgain='';ideasMode=null;ideasDetail='';$('ow-ideas-list').textContent='';$('ow-ideas-made').textContent='';
+  // The progress of an edit that is still running stays.
+  wishAgain='';ideasMode=ideasMode==='working'?ideasMode:null;ideasDetail='';$('ow-ideas-list').textContent='';$('ow-ideas-made').textContent='';
   renderFunding();syncIdeas();
 }
 addEventListener('storage',event=>{
@@ -691,6 +697,17 @@ addEventListener('storage',event=>{
     resetEditRecovery();
   }
 });
+// What this tab keeps (chats of previews and of single pages, the text about the last change) belongs to one person. Whoever
+// signed out in another tab or closed the account left it behind, so every page looks whose it is before it shows anything.
+const TAB_OF='ow_tab_of';
+function markTab(){writeStore(sessionStorage,TAB_OF,editViewer()?viewerMark():null)}
+function checkTabOwner(){
+  const was=readStore(sessionStorage,TAB_OF);
+  if(was&&was!==viewerMark()){discardPreviewChats();writeStore(sessionStorage,previousEditKey,null);}
+  markTab();
+}
+// Back in a page that the browser had put aside, after the person changed: load it anew.
+addEventListener('pageshow',event=>{if(event.persisted&&recoveryViewer!==null&&editViewer()!==recoveryViewer)location.reload()});
 function discardPreviewChats(){
   for(const key of Object.keys(sessionStorage))if(key.startsWith(previewPrefix))sessionStorage.removeItem(key);
   writeStore(sessionStorage,SHARE_PROMPT,null);
@@ -1498,6 +1515,7 @@ panel.inert=true;panel.setAttribute('aria-hidden','true');
 const savedKey=localStorage.getItem(SK.API_KEY);
 if(savedKey){apiKeyInput.value=savedKey;apikeyModalInput.value=savedKey}
 
+checkTabOwner();
 restoreChatHistory();
 updateAuthUI();
 loadGame();
