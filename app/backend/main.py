@@ -50,6 +50,7 @@ from app.backend.island_design import router as island_design_router
 from app.backend.wish_start import without_start
 from app.backend.worlds import add_worlds, share_picture, worlds, worlds_page
 from app.backend.agent import (
+    keep_refusal,
     run_agent,
     GAME_MODEL,
     get_base_game_path,
@@ -555,10 +556,11 @@ def api_delete_account(req: DeleteAccountRequest,db: Session=Depends(get_db),use
     except Exception:raise HTTPException(503,'Account closure could not complete. Refresh to check its status, or try again. No other account is affected.')
 
 
-# One-click idea edits use a second path to the same handler so request logs can
-# tell them apart from typed edits. Limits, allowance and checks are identical.
+# One-click idea edits and "Try the same wish again" use their own paths to the same handler so request
+# logs can tell them apart from typed edits. Limits, allowance and checks are identical.
 @app.post("/api/chat")
 @app.post("/api/chat/idea")
+@app.post("/api/chat/again")
 async def api_chat(req: ChatRequest, request: Request, db: Session = Depends(get_db),
                    user: Optional[User] = Depends(get_current_user_optional)):
     identity = (user.id if user else guest_hash(request)) or request.client.host
@@ -577,7 +579,8 @@ async def api_chat(req: ChatRequest, request: Request, db: Session = Depends(get
                 remaining = included_ai.allowance(owned_db, actor, network)
             except included_ai.IncludedError:remaining = 0
             return JSONResponse({'detail': str(error), 'code': error.code,
-                'dispatched': error.dispatched, 'included_remaining': remaining}, status_code=error.status)
+                'dispatched': error.dispatched, 'included_remaining': remaining,
+                **({'session_id': error.session_id} if error.session_id else {})}, status_code=error.status)
         except HTTPException as error:
             if req.funding != 'included':raise
             return JSONResponse({'detail': error.detail}, status_code=error.status_code)
@@ -774,6 +777,7 @@ async def _api_chat_impl(
         elif error.code == 'invalid_result' and error.dispatched is True:
             status = 'failed'
         included_ai.finish(db, record, status, saved_session_id)
+        if status == 'failed':error.session_id = keep_refusal(db, saved_session_id, str(error))
         raise
     except Exception:
         if not included:raise
@@ -782,6 +786,10 @@ async def _api_chat_impl(
 
     if result.get("error"):
         if record:included_ai.finish(db, record, 'rejected' if result.get('not_dispatched') else 'failed', saved_session_id)
+        if result.get('refused'):
+            kept = keep_refusal(db, saved_session_id, result['error'])
+            # The answer came and cost this try. The studio may offer the same wish again, in the same chat.
+            if record:raise included_ai.IncludedError('not_applied', result['error'], dispatched=True, status=400, session_id=kept)
         raise HTTPException(status_code=400, detail=result["error"])
     if record:included_ai.finish(db, record, 'complete', saved_session_id, result.get('version_id'))
 

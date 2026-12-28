@@ -1,3 +1,4 @@
+import difflib
 import os
 import re
 import uuid
@@ -394,6 +395,50 @@ PATCH_BLOCK = re.compile(
 PATCH_MARK = re.compile(r"^[ \t]*(?:(?:<<<|>>>)[ \t]*[A-Z]{3,}.*|={3,}[ \t]*|`{3,}\w*[ \t]*)$", re.MULTILINE)
 
 
+# Why an answer was not used, for the person who typed the wish. The words also stay in the chat, where
+# the next try finds them and gets the matching line of NEXT_TRY. Never the reason itself: that is for the log.
+CUT_OFF = "Claude could not finish this change, so nothing was saved and your game is as it was. The next try makes a smaller version of it."
+NO_FIT = "Claude's change did not fit into your game, so nothing was saved and your game is as it was. The same wish often works on the next try."
+NEXT_TRY = {
+    CUT_OFF: "\nYour last answer to this chat ended before it was complete, most likely because it was too long, and nothing of it was "
+             "saved. Build a much smaller version now: under 2,500 tokens, about 180 lines.",
+    NO_FIT: "\nYour last answer to this chat could not be used: a SEARCH text did not occur exactly once in the code, or a block was not "
+            "complete, and nothing of it was saved. Take one whole line of the code above that occurs only once for every SEARCH text, "
+            "and close every block.",
+}
+# Two lines of the game where new code always fits. Every name of the game exists at the first one, and the second
+# one is reached in every frame on foot, in a vehicle and in the air. Quotes of other lines were refused now and then.
+GOOD_PLACES = (("// ══════════════ LOOP ══════════════", "for everything new that you build or define, because all names of the game exist there"),
+               ("  // Sky + shadow follow camera", "inside `update(dt)`, for what happens in every frame"))
+
+
+def refused(text: str, why: str) -> dict:
+    """An answer that is not used. The log gets numbers and lines of our own city, never words of a wish or an answer."""
+    print("[Edit] refused:", why, flush=True)
+    return {"error": text, "refused": True}
+
+
+def keep_refusal(db: Session, session_id: str, text: str) -> Optional[str]:
+    """The chat shows why nothing was saved, and the next try reads it there. Nothing is added to a chat that was closed meanwhile."""
+    with PUBLICATION_LOCK:
+        db.rollback()
+        if not db.get(ChatSession, session_id, populate_existing=True):
+            return None
+        db.add(ChatMessage(session_id=session_id, role="assistant", content=text))
+        db.commit()
+    return session_id
+
+
+def _shape(search_text: str, code: str, whole: str, base: str) -> str:
+    """What a quote that names no single place looks like: sizes, how often it occurs, and the line of our city that is most like it."""
+    lines = search_text.splitlines() or [""]
+    first = next((line for line in lines if line.strip()), "")
+    near = difflib.get_close_matches(first, [line for line in set(base.splitlines()) if line.strip()], 1, .7) if len(first) < 400 else []
+    return (f"{len(lines)} lines, {len(search_text)} signs, found {code.count(search_text)} times in what was shown and {whole.count(search_text)} "
+            f"times in the file, first line {code.count(first) if first else 0} times"
+            + (f", most like our line {near[0].strip()[:100]!r}" if near else ", like no line of our city"))
+
+
 def _locate_anchor(code: str, search_text: str, titles: bool = False) -> Optional[tuple[int, int]]:
     """Return the span of the one place an anchor names, or None.
 
@@ -451,7 +496,7 @@ def run_agent(
     if len(game_code.encode("utf-8")) > 4 * 1024 * 1024:
         return {"error": "This game is too large to edit safely.", "not_dispatched": True}
     game_code_for_prompt = game_code if included_provider else _minify_game_code(game_code)
-    hidden = {}
+    hidden, base = {}, ""
 
     # Build conversation history from session (limit to last 6 messages to save tokens).
     # The wish itself is already saved in the session and goes out below with the game,
@@ -460,6 +505,7 @@ def run_agent(
     recent_messages = [m for m in session.messages if m.role in ("user", "assistant")]
     if recent_messages and recent_messages[-1].role == "user" and recent_messages[-1].content == user_message:
         recent_messages = recent_messages[:-1]
+    next_try = NEXT_TRY.get(recent_messages[-1].content, "") if recent_messages else ""
     recent_messages = recent_messages[-6:]
     while recent_messages and recent_messages[0].role != "user":
         recent_messages = recent_messages[1:]
@@ -520,6 +566,11 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
         unique_anchors = [anchor for anchor in ('</head>', '</body>', '</html>') if game_code_for_prompt.count(anchor) == 1]
         if unique_anchors:
             current_text += "\nThese exact HTML insertion anchors each occur once in the source: " + ', '.join(unique_anchors) + ". Prefer a small insertion when it satisfies the request; preserve existing gameplay code."
+        places = [f"`{line}` {what}" for line, what in GOOD_PLACES if game_code_for_prompt.count(line) == 1]
+        if places:
+            current_text += ("\nThe safest SEARCH text is one of these lines alone, because each occurs once in the source: " + "; ".join(places)
+                             + ". Put your code before it: REPLACE is your code and then the same line again.")
+    current_text += next_try
 
     # Build content — multimodal if image is attached
     if image_data:
@@ -565,7 +616,7 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
         return {"error": "The AI provider could not complete this request. Please try again."}
 
     if response.stop_reason not in ("end_turn", "stop_sequence"):
-        return {"error": "The AI response was incomplete. No game changes were saved."}
+        return refused(CUT_OFF, f"it ended with {str(response.stop_reason)[:30]}")
 
     # The reply is the text blocks; Opus 5.5 puts a thinking block first.
     answer = "".join(block.text for block in response.content if block.type == "text")
@@ -579,29 +630,25 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
     new_code = game_code_for_prompt if hidden else game_code
     patches = PATCH_BLOCK.findall(response_text)
     if len(patches) != len(PATCH_START.findall(response_text)):
-        return {"error": "The proposed edit was not complete. No game changes were saved."}
+        return refused(NO_FIT, f"{len(PATCH_START.findall(response_text))} blocks were opened and {len(patches)} can be read")
 
     if patches:
         if len(patches) > 100:
-            return {"error": "Too many edits were returned. No game changes were saved."}
-        for search_text, replace_text in patches:
+            return refused(NO_FIT, f"{len(patches)} blocks are too many")
+        for number, (search_text, replace_text) in enumerate(patches, 1):
             if PATCH_MARK.search(replace_text):
-                return {"error": "The proposed edit was not complete. No game changes were saved."}
+                return refused(NO_FIT, f"block {number} of {len(patches)} holds a line of the answer's format")
             place = _locate_anchor(new_code, search_text, titles=bool(included_provider))
             if not place or hidden and any(m.start() < edge < m.end() for m in HIDDEN.finditer(new_code) for edge in place):
-                return {"error": "The proposed edit did not match uniquely. No game changes were saved."}
+                return refused(NO_FIT, f"block {number} of {len(patches)} quotes " + ("a part that was not shown" if place else
+                                       "no single place: " + _shape(search_text, new_code, game_code, base)))
             new_code = new_code[: place[0]] + replace_text + new_code[place[1] :]
         if hidden:
             new_code = unfold(new_code, hidden)
             if new_code is None:
-                return {"error": "The proposed edit was not complete. No game changes were saved."}
+                return refused(NO_FIT, "a part that was not shown was removed or repeated")
         if new_code == game_code and not moved:
-            return {
-                "error": None,
-                "message": "The AI suggested changes but they couldn't be applied (search text not found). Please try rephrasing your request.",
-                "description": "Changes could not be applied.",
-                "suggestions": [],
-            }
+            return refused(NO_FIT, f"{len(patches)} blocks change nothing")
     elif moved:
         new_code = game_code
     else:

@@ -52,7 +52,7 @@ class IdeasCard(unittest.IsolatedAsyncioTestCase):
             self.assertIn(text,html)
         # Ideas reuse the normal send path, which enforces the included allowance and checks.
         self.assertIn("input.value=idea.prompt;editSource='idea';sendMessage();",html)
-        self.assertIn("fetch(source==='idea'?'/api/chat/idea':'/api/chat'",html)
+        self.assertIn("fetch(source?'/api/chat/'+source:'/api/chat'",html)
         self.assertIn('writeStore(sessionStorage,SHARE_PROMPT,data.version_id)',html)
 
     async def test_the_page_and_the_server_agree_on_how_long_a_wish_may_be(self):
@@ -84,6 +84,13 @@ class IdeaEditPath(unittest.IsolatedAsyncioTestCase):
     def answer(self):
         return SimpleNamespace(stop_reason='end_turn',content=[SimpleNamespace(type='text',text='<<<SEARCH\nIDEA_OLD_MARKER\n===\nIDEA_SNOW_MARKER\n>>>SEARCH\n<description>Snow falls.</description><suggestions>[]</suggestions>')])
 
+    async def test_the_same_wish_again_is_offered_by_a_button_and_never_sent_by_itself(self):
+        html=(await self.client.get('/')).text
+        self.assertEqual(html.count('Try the same wish again'),2)
+        # Only a click on one of the two buttons calls sendAgain.
+        self.assertEqual(re.findall(r'(\S*)\bsendAgain\b',html),['',"$('ow-again').onclick=$('ow-ideas-again').onclick="])
+        self.assertIn("if(!wishAgain||isProcessing)return;input.value=wishAgain;editSource='again';sendMessage()",html)
+
     async def test_default_off_idea_path_matches_chat_and_never_consumes(self):
         with patch.object(beta,'generate') as provider,patch('app.backend.agent.anthropic.Anthropic') as direct:
             plain=await self.client.post('/api/chat',json=self.payload,headers=self.headers)
@@ -110,7 +117,7 @@ class IdeaEditPath(unittest.IsolatedAsyncioTestCase):
             for index in range(10):
                 r=await self.client.post('/api/chat/idea' if index%2 else '/api/chat',json={**body,'session_id':'missing-'+str(index)})
                 self.assertNotEqual(r.status_code,429,index)
-            for path in ['/api/chat','/api/chat/idea']:
+            for path in ['/api/chat','/api/chat/idea','/api/chat/again']:
                 r=await self.client.post(path,json=body);self.assertEqual(r.status_code,429,path)
             direct.assert_not_called()
 

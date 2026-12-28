@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_security
-from app.backend.agent import PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, run_agent
+from app.backend.agent import GOOD_PLACES, NO_FIT, PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, run_agent
 from app.backend.database import SessionLocal, init_db
 from app.backend.focus import ALWAYS, LEAST, LIMIT, MARK, RULE, focus, spoken_words, unfold
 from app.backend.models import ChatMessage, ChatSession, GameVersion
@@ -272,12 +272,29 @@ class FocusedEdit(unittest.TestCase):
                 self.assertIsNone(saved, (place, block))
                 self.assertIsNone(result.get('version_id'))
 
+    def test_the_two_places_that_always_fit_are_shown_once_and_named(self):
+        world, frame = (line for line, _ in GOOD_PLACES)
+        answer = f'<<<SEARCH\n{world}\n===\nconst castle=1;\n{world}\n>>>SEARCH\n<<<SEARCH\n{frame}\n===\n  castleFrame(dt);\n{frame}\n>>>SEARCH\n<description>A castle.</description>'
+        result, saved, shown = self.edit('Add a castle', answer)
+        code, _, said = shown['text'].partition('\n</current_game_code>')
+        self.assertIn('The safest SEARCH text is one of these lines alone', said)
+        for line in (world, frame):
+            self.assertEqual((code.count(line), said.count(f'`{line}`'), self.game.count(line)), (1, 1, 1), line)
+        self.assertEqual(saved, with_start(self.game.replace(world, 'const castle=1;\n' + world).replace(frame, '  castleFrame(dt);\n' + frame), ''), result)
+        # Everything that is declared at the top of the game stands before the first place, so new code there can use all of it.
+        after = self.game[self.game.index(world):]
+        self.assertEqual(re.findall(r'^(?:const|let|class)\s+([\w$]+)', after, re.MULTILINE), ['introTime'])
+        # The second place is part of update() itself, behind no return but the one inside a mini game.
+        update = self.game[self.game.index('\nfunction update(dt){'):self.game.index(frame)]
+        self.assertEqual([line for line in update.split('\n') if re.match(r'(?:  )?return\b|  if\(.*\breturn\b', line)],
+                         ['  if(zoneManager.activeZone){zoneManager.update(dt);return}'])
+
     def test_a_place_that_was_not_shown_is_never_changed(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
         line = next(line for _, text in hidden.values() for line in text.split('\n') if len(line) > 40 and self.game.count(line) == 1 and line not in view)
         result, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{line}\n===\nGONE\n>>>SEARCH')
         self.assertIsNone(saved)
-        self.assertIn('did not match uniquely', result['error'])
+        self.assertEqual(result['error'], NO_FIT)
 
     def test_a_place_shown_once_is_clear_even_when_a_hidden_part_has_it_too(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
@@ -295,7 +312,7 @@ class FocusedEdit(unittest.TestCase):
             return f'<<<SEARCH\n{lines[n - 1]}\n{lines[n]}\n===\n{lines[n - 1]}\n>>>SEARCH'
         result, saved, _ = self.edit('Add a dragon', answer)
         self.assertIsNone(saved)
-        self.assertIn('not complete', result['error'])
+        self.assertEqual(result['error'], NO_FIT)
 
     def test_an_answer_that_only_touches_the_line_of_a_part_is_never_saved(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
@@ -314,7 +331,7 @@ class FocusedEdit(unittest.TestCase):
         for piece in (other[:other.index(' lines') + 6], line[:line.index('<style>') + 7], '<style>', other.split(', ')[-1]):
             result, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{piece}\n===\n{piece}\nconst dragon=1;\n>>>SEARCH')
             self.assertIsNone(saved, piece)
-            self.assertIn('did not match uniquely', result['error'])
+            self.assertEqual(result['error'], NO_FIT)
 
     def test_new_code_can_follow_the_whole_line_of_a_part(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))

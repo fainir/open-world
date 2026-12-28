@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import text
 from app.backend.auth import SECRET_KEY
 from app.backend.models import IncludedCreation
+from app.backend.agent import CUT_OFF
 
 ACTOR_LIMIT = 2
 IP_LIMIT = 4
@@ -26,9 +27,9 @@ GATEWAY = 'https://betterloopai.com/api/claude/v1/complete'
 
 
 class IncludedError(Exception):
-    def __init__(self, code, message, *, dispatched=None, status=503):
+    def __init__(self, code, message, *, dispatched=None, status=503, session_id=None):
         super().__init__(message)
-        self.code, self.dispatched, self.status = code, dispatched, status
+        self.code, self.dispatched, self.status, self.session_id = code, dispatched, status, session_id
 
 
 def ready():
@@ -140,7 +141,7 @@ def generate(system, messages, *, request_id, actor, network):
                 and result.get('request_id') == request_id and result.get('dispatched') is True):
             raise IncludedError(
                 'invalid_result',
-                'The included editor could not finish this change. The attempt counted. Try one object or game rule at a time.',
+                CUT_OFF,
                 dispatched=True, status=502,
             )
         safe = {
