@@ -14,7 +14,7 @@ async function onTop(l,label){ // inside the window, large enough for a finger, 
  assert.ok(r.height>=44,label+' is '+r.height+' px high');
  assert.equal(await l.evaluate(e=>{const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return t===e||e.contains(t)}),true,label+' is covered');
 }
-try{for(const [w,h] of [[320,568],[375,812],[812,375],[1280,720],[1440,900]]){
+try{for(const [w,h] of [[320,568],[375,812],[667,375],[812,375],[1280,720],[1440,900]]){
  const at=w+'x'+h+' ',touch=w<900,c=await browser.newContext({viewport:{width:w,height:h},isMobile:touch,hasTouch:touch}),errors=[],posts=[],external=[];
  await c.addInitScript(()=>{if(window===top)localStorage.setItem('openworld.analytics.v1','off')});
  await c.route('**/*',async route=>{const r=route.request(),u=new URL(r.url());if(u.origin!==base){external.push(u.hostname);return route.abort();}
@@ -40,6 +40,7 @@ try{for(const [w,h] of [[320,568],[375,812],[812,375],[1280,720],[1440,900]]){
  assert.ok(chat.height>=200,at+'the chat is '+chat.height+' px high');
  if(h>=700)assert.ok(read.top>=chat.top&&read.bottom<=Math.min(chat.bottom,edit.top),at+'the whole answer can be read '+JSON.stringify({chat,read,edit}));
  await onTop(p.locator('#ow-input'),at+'edit box');await onTop(cross,at+'closing cross');
+ if(w>600){const beside=await box(card);assert.ok(beside.left>=0&&beside.right<=w-300,at+'the card fits beside the editor '+JSON.stringify(beside));}
  assert.deepEqual(await p.locator('#ow-sugg-list button').allTextContents(),IDEAS);
  if(h>=700)await onTop(p.locator('#ow-sugg-list button').first(),at+'first idea');
  await p.screenshot({path:`qa/after-change/editor-${w}.png`});
@@ -64,5 +65,5 @@ try{for(const [w,h] of [[320,568],[375,812],[812,375],[1280,720],[1440,900]]){
  }
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);await c.close();
 }
-console.log('After a change: the card says what is new and how to play it, the editor shows the whole answer, the edit box and the cross stay in sight, the next ideas are the ones for this world; 320x568, 375x812, 812x375, 1280x720 and 1440x900, no page errors or external requests.');
+console.log('After a change: the card says what is new and how to play it, the editor shows the whole answer, the edit box and the cross stay in sight, the next ideas are the ones for this world; 320x568, 375x812, 667x375, 812x375, 1280x720 and 1440x900, no page errors or external requests.');
 }finally{await browser.close();}
