@@ -51,7 +51,8 @@ class IdeasCard(unittest.IsolatedAsyncioTestCase):
                      'Write your own','Claude is editing your game','Your version is ready','Share your version','Only you can see it.','That edit did not finish']:
             self.assertIn(text,html)
         # Ideas reuse the normal send path, which enforces the included allowance and checks.
-        self.assertIn("input.value=idea.prompt;editSource='idea';sendMessage();",html)
+        self.assertIn("startEdit('idea',idea.prompt);",html)
+        self.assertIn("function startEdit(source,words){\n  input.value=words;editSource=source;sendMessage();",html)
         self.assertIn("fetch(source?'/api/chat/'+source:'/api/chat'",html)
         self.assertIn('writeStore(sessionStorage,SHARE_PROMPT,data.version_id)',html)
 
@@ -89,7 +90,11 @@ class IdeaEditPath(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(html.count('Try the same wish again'),2)
         # Only a click on one of the two buttons calls sendAgain.
         self.assertEqual(re.findall(r'(\S*)\bsendAgain\b',html),['',"$('ow-again').onclick=$('ow-ideas-again').onclick="])
-        self.assertIn("if(!wishAgain||isProcessing)return;input.value=wishAgain;editSource='again';sendMessage()",html)
+        self.assertIn("function sendAgain(){\n  if(!sameWish()||isProcessing)return;\n  startEdit('again',wishAgain);",html)
+        self.assertEqual(html.count("startEdit('again'"),1)
+        # Other words in the box go out with the normal button, and the click itself ends the stored offer.
+        self.assertIn('return !!wishAgain&&(!draft||draft===wishAgain)}',html)
+        self.assertRegex(html,r"wishAgain=includedReason='';renderFunding\(\);\n  saveChatHistory\(\);")
 
     async def test_default_off_idea_path_matches_chat_and_never_consumes(self):
         with patch.object(beta,'generate') as provider,patch('app.backend.agent.anthropic.Anthropic') as direct:

@@ -312,7 +312,7 @@
         <input type="password" id="ow-api-key" placeholder="sk-ant-..." autocomplete="off">
       </div>
     </div>
-    <div id="ow-messages">
+    <div id="ow-messages" role="region" aria-label="Chat with Claude" tabindex="0">
       <div class="ow-welcome" id="ow-welcome">
         <h3>Make It Yours</h3>
         <p>Tell AI what to change and it will modify the game in real time.</p>
@@ -656,7 +656,13 @@ function resetEditRecovery(){
   const viewer=editViewer();
   if(viewer===recoveryViewer)return;
   recoveryViewer=viewer;
-  writeStore(sessionStorage,previousEditKey,null);recoveredEdit=null;wishAgain='';includedReason='';renderFunding();
+  writeStore(sessionStorage,previousEditKey,null);recoveredEdit=null;includedReason='';
+  if(wishAgain){ // the next person is not offered this one's wish, also not after a reload
+    wishAgain='';ideasMode=null;ideasDetail='';
+    try{const chat=JSON.parse(readStore(localStorage,SK.CHAT));delete chat.again;writeStore(localStorage,SK.CHAT,JSON.stringify(chat))}catch{}
+    syncIdeas();
+  }
+  renderFunding();
 }
 addEventListener('storage',event=>{
   if(event.key===SK.TOKEN||event.key===SK.GUEST||event.key===null){
@@ -680,7 +686,7 @@ function renderFunding(){
   apiKeyInput.closest('.ow-apikey').hidden=funding.value!=='byok';
   includedStatus.textContent=funding.value==='byok'?'Your Anthropic account pays for these requests. Included allowance is untouched.':includedReason||(!includedEnabled?'Included Claude creation is currently unavailable. Play stays free; using your own key is optional.':includedRemaining+' included attempts left in the rolling 24-hour allowance. Text only; shared budget and size limits apply. No signup needed for a guest demo.');
   const reference=previousEdit()?.id;
-  $('ow-again').hidden=!wishAgain||funding.value!=='included'||includedRemaining<1||isProcessing;
+  $('ow-again').hidden=!sameWish()||funding.value!=='included'||includedRemaining<1||isProcessing;
   checkPrevious.hidden=funding.value!=='included'||!reference||isProcessing;
   openPrevious.hidden=checkPrevious.hidden||recoveredEdit?.reference!==reference||recoveredEdit.viewer!==editViewer();
   if(!openPrevious.hidden)openPrevious.href='/v/'+encodeURIComponent(recoveredEdit.version);
@@ -762,16 +768,20 @@ function readStore(store,key){try{return store.getItem(key)}catch{return null}}
 function writeStore(store,key,value){try{value===null?store.removeItem(key):store.setItem(key,value)}catch{}}
 function freeEditsText(){return includedRemaining===1?'1 free AI edit left':includedRemaining+' free AI edits left'}
 function ideaButton(className,label,onclick){const b=document.createElement('button');b.type='button';b.className=className;b.textContent=label;b.onclick=onclick;return b}
-// After a change Claude names three next ideas that fit it. They are worth more than snow in a finished world.
+// After a change Claude names three next ideas that fit it. They are worth more than snow in a finished world,
+// and they belong to this visitor's newest version alone, not to somebody else's game that is open now.
 function ideasForThisGame(){
   let own=[];
-  if(currentVersionId&&!previewOnly)try{own=JSON.parse(localStorage.getItem(SK.SUGG)||'[]').filter(s=>typeof s==='string'&&s.trim()).slice(0,3)}catch{}
+  if(currentVersionId&&!previewOnly&&currentVersionId===localStorage.getItem(SK.VERSION))try{own=JSON.parse(localStorage.getItem(SK.SUGG)||'[]').filter(s=>typeof s==='string'&&s.trim()).slice(0,3)}catch{}
   return own.length?own.map(s=>({label:s,prompt:s})):IDEAS;
 }
 function runIdea(idea){
   if(isProcessing)return;
   mp('example_prompt_clicked');
-  input.value=idea.prompt;editSource='idea';sendMessage();
+  startEdit('idea',idea.prompt);
+}
+function startEdit(source,words){
+  input.value=words;editSource=source;sendMessage();
   // sendMessage returns before any request when an edit cannot start; say why here too.
   if(!isProcessing&&ideasMode)ideasEnded(includedReason||'This edit could not start.');
 }
@@ -808,7 +818,7 @@ function renderIdeas(){
     ideasForThisGame().forEach(idea=>list.appendChild(ideaButton('ow-idea',idea.label,()=>runIdea(idea))));
     list.appendChild(ideaButton('ow-idea ow-idea-own','\u270F\uFE0F Write your own',writeOwn));
   }
-  $('ow-ideas-again').hidden=!(failed&&canTry&&wishAgain);
+  $('ow-ideas-again').hidden=!(failed&&canTry&&sameWish());
   $('ow-ideas-progress').hidden=!busy;
   $('ow-ideas-actions').hidden=!ready;$('ow-ideas-more').hidden=!(left&&includedRemaining>0);
   $('ow-ideas-left').hidden=!left||busy||paused;
@@ -819,12 +829,12 @@ function renderIdeas(){
   if(ideasMode==='working')tickIdeas();
   else if(ideasMode==='done'){$('ow-ideas-bar').style.width='100%';$('ow-ideas-stage').textContent='Done. Opening your version';ideasPill.textContent='Opening your version'}
   else if(ideasMode==='ideas'&&canTry)ideasPill.textContent='Try an edit \u00b7 '+freeEditsText();
-  else ideasPill.textContent=ready?'Share your version':failed&&canTry&&wishAgain?'Try your wish again':left&&includedRemaining>0&&!paused?'\u2728 '+freeEditsText():'\u2728 Edit this game';
+  else ideasPill.textContent=ready?'Share your version':failed&&canTry&&sameWish()?'Try your wish again':left&&includedRemaining>0&&!paused?'\u2728 '+freeEditsText():'\u2728 Edit this game';
 }
 function syncIdeas(){
   if(!ideasMode){
     if(readStore(sessionStorage,SHARE_PROMPT)===currentVersionId&&currentVersionId)ideasMode='ready';
-    else if(!sessionId&&funding.value==='included'&&includedEnabled&&includedRemaining>0){ideasMode='ideas';ideasCollapsed=playOnHome||readStore(localStorage,IDEAS_PREF)==='collapsed';}
+    else if((!sessionId||previewOnly||!localStorage.getItem(SK.VERSION))&&funding.value==='included'&&includedEnabled&&includedRemaining>0){ideasMode='ideas';ideasCollapsed=playOnHome||readStore(localStorage,IDEAS_PREF)==='collapsed';}
   }
   renderIdeas();
 }
@@ -839,8 +849,14 @@ function ideasEnded(failure,budgetPaused=false){
   ideasMode=failure===null?'done':'failed';ideasDetail=failure||'';ideasBudgetPaused=budgetPaused;renderIdeas();
 }
 function collapseIdeas(){ideasCollapsed=true;if(ideasMode==='ideas')writeStore(localStorage,IDEAS_PREF,'collapsed');renderIdeas();ideasPill.focus()}
-// Claude answered and the answer could not be used (it cost a try). Only the visitor's own click sends the wish again.
-function sendAgain(){if(!wishAgain||isProcessing)return;input.value=wishAgain;editSource='again';sendMessage()}
+// Claude answered and the answer could not be used (it cost a try). Only the visitor's own click sends the wish again,
+// and only while no other words stand in the box: those go out with the normal button.
+function sameWish(){const draft=input.value.trim();return !!wishAgain&&(!draft||draft===wishAgain)}
+function sendAgain(){
+  if(!sameWish()||isProcessing)return;
+  startEdit('again',wishAgain);
+  if(isProcessing&&panelOpen)msgs.focus({preventScroll:true}); // the button is gone now; the keyboard stays in the editor
+}
 $('ow-again').onclick=$('ow-ideas-again').onclick=sendAgain;
 $('ow-ideas-hide').onclick=collapseIdeas;
 $('ow-ideas-keep-playing').onclick=()=>{if(panelOpen)closePanel();collapseIdeas()};
@@ -874,7 +890,7 @@ input.addEventListener('keydown',(e)=>{
   if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}
 });
 
-input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,100)+'px';wishTooLong()});
+input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,100)+'px';wishTooLong();if(wishAgain){renderFunding();renderIdeas()}});
 
 // One edit reads up to this many characters; ChatRequest in app/backend/main.py has the same number.
 // People paste whole game designs: say what fits while the text is still in the box, before any request.
@@ -944,6 +960,7 @@ async function sendMessage(){
   setStatus('Generating changes...','ow-loading');
   sendBtn.disabled=true;isProcessing=true;funding.disabled=true;$('ow-use-own-key').disabled=true;$('ow-btn-apikey').disabled=true;
   wishAgain=includedReason='';renderFunding();
+  saveChatHistory(); // the click ends the offer for good: this wish may well be saved while nobody looks
   ideasWorking();
 
   let budgetPaused=false;
@@ -963,6 +980,7 @@ async function sendMessage(){
     const data=await r.json();
     if(viewerChanged())return;
     if(!r.ok){
+      if(data.session_id){sessionId=data.session_id;if(!previewOnly)localStorage.setItem(SK.SESSION,sessionId);}
       if(included&&editViewer()===viewer){
         const unused=data.dispatched===true&&(data.code==='not_applied'||data.code==='invalid_result');
         includedReason=data.detail||'Included creation could not complete.';
@@ -970,7 +988,6 @@ async function sendMessage(){
         if((unused||data.dispatched===false)&&previousEdit()?.id===body.request_id)sessionStorage.removeItem(previousEditKey);
         if(unused){
           wishAgain=message;
-          if(data.session_id){sessionId=data.session_id;if(!previewOnly)localStorage.setItem(SK.SESSION,sessionId);}
           if(Number.isInteger(data.included_remaining))includedRemaining=data.included_remaining;
           // On a phone the chat shows hardly a line, so the reason stands above it as well.
           includedReason+=' '+(includedRemaining>0?freeEditsText():'No free AI edits left right now')+'.';

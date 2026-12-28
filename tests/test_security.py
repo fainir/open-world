@@ -96,9 +96,18 @@ class PrivateAccess(unittest.IsolatedAsyncioTestCase):
                 r = await self.client.post('/api/chat', headers=self.owner_headers, json={**body, 'session_id': newer.id})
             self.assertEqual((r.status_code, r.json()['session_id']), (200, self.session.id), r.text)
             self.assertEqual(agent.call_args.args[2].id, self.session.id)
-            with patch('app.backend.main.run_agent') as agent:
+            # A private world of somebody else stays out of reach. A shared one is copied into a new chat of the visitor:
+            # neither the owner's chat nor the visitor's chat about another game is touched.
+            count = lambda chat: (self.db.query(ChatMessage).filter_by(session_id=chat).count(), self.db.query(GameVersion).filter_by(session_id=chat).count())
+            before = [count(chat) for chat in (self.session.id, foreign.id)]
+            with patch('app.backend.main.run_agent', return_value=done) as agent:
                 r = await self.client.post('/api/chat', headers=self.other_headers, json={**body, 'session_id': foreign.id})
-            self.assertEqual(r.status_code, 400 if shared else 404); agent.assert_not_called()
+            self.assertEqual([count(chat) for chat in (self.session.id, foreign.id)], before)
+            if not shared:
+                self.assertEqual(r.status_code, 404); agent.assert_not_called(); continue
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertNotIn(r.json()['session_id'], (self.session.id, foreign.id))
+            self.assertEqual(self.db.get(ChatSession, r.json()['session_id']).user_id, self.other.id)
 
     async def test_sharing_exposes_only_game_and_public_metadata(self):
         r=await self.client.post('/api/versions/share',json={'version_id':self.version.id},headers=self.owner_headers)

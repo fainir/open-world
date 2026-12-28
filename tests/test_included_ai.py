@@ -1,5 +1,5 @@
 """Synthetic local beta acceptance. No live gateway/model/account request."""
-import asyncio,base64,hashlib,json,os,re,secrets,subprocess,unittest,uuid
+import asyncio,base64,hashlib,json,os,re,secrets,subprocess,threading,time,unittest,uuid
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -12,7 +12,7 @@ from app.backend.main import app
 from app.backend import included_ai as beta
 from app.backend.request_limits import _buckets
 from app.backend.wish_start import with_start
-from app.backend.agent import CUT_OFF,NEXT_TRY,NO_FIT,_shape
+from app.backend.agent import CUT_OFF,NEXT_TRY,NO_FIT,PUBLICATION_LOCK,_shape
 
 class IncludedBeta(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -188,6 +188,102 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.status_code, 400, result.text)
         self.assertNotIn('session_id', result.json())
         self.assertEqual(self.chat(), [])
+
+    def shared_world(self, text='<body>OLD_BETA_MARKER of somebody else</body>'):
+        """A game that somebody else has shared, with its address /v/<id>."""
+        owner = ChatSession(guest_access_hash='e' * 64); self.db.add(owner); self.db.flush()
+        name = uuid.uuid4().hex + '.html'; Path(os.environ['VERSIONS_DIR'], name).write_text(text)
+        game = GameVersion(session_id=owner.id, version_number=3, description='Shared', file_path=name, is_shared=True, share_slug=uuid.uuid4().hex)
+        self.db.add(game); self.db.commit()
+        return game.id, owner.id
+
+    async def test_a_refused_wish_for_somebody_elses_game_goes_on_in_its_own_copy(self):
+        game, owner = self.shared_world()
+        wish = lambda **more: {'message': 'Add a castle', 'current_version_id': game, 'funding': 'included', 'request_id': str(uuid.uuid4()), **more}
+        with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate', side_effect=[self.told(self.MISFIT), self.answer()]) as provider:
+            first = await self.post(wish())
+            self.assertEqual((first.status_code, first.json()['code']), (400, 'not_applied'), first.text)
+            chat = first.json()['session_id']
+            # The page still shows the address of the shared game, so the next try names both. So does a reload.
+            second = await self.client.post('/api/chat/again', json=wish(session_id=chat), headers=self.headers)
+            self.assertEqual(second.status_code, 200, second.text)
+            self.assertTrue(provider.call_args.args[1][-1]['content'].endswith(NEXT_TRY[NO_FIT]))
+        self.assertEqual(second.json()['session_id'], chat)
+        # One copy of the shared game and the saved change, nothing else.
+        self.assertEqual([v.version_number for v in self.db.query(GameVersion).filter_by(session_id=chat).order_by(GameVersion.version_number)], [0, 2])
+        saved = self.db.get(GameVersion, second.json()['version_id'])
+        self.assertEqual(Path(os.environ['VERSIONS_DIR'], saved.file_path).read_text(), '<body>NEW_BETA_MARKER of somebody else</body>')
+        self.assertEqual(self.db.query(GameVersion).filter_by(session_id=owner).count(), 1)
+
+    async def test_a_wish_for_somebody_elses_game_never_lands_in_a_chat_about_another_game(self):
+        game, _ = self.shared_world()
+        mine = self.payload['session_id']
+        for before in ('an untouched copy of another game', 'a saved change'):
+            self.db.query(IncludedCreation).delete(); self.db.commit()
+            with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate', return_value=self.answer()):
+                if before == 'a saved change':
+                    self.assertEqual((await self.post({**self.payload, 'request_id': str(uuid.uuid4())})).status_code, 200)
+                count = self.db.query(GameVersion).filter_by(session_id=mine).count()
+                result = await self.post({**self.payload, 'current_version_id': game, 'request_id': str(uuid.uuid4())})
+            self.assertEqual(result.status_code, 200, (before, result.text))
+            self.assertNotEqual(result.json()['session_id'], mine)
+            self.assertEqual(self.db.query(GameVersion).filter_by(session_id=mine).count(), count)
+            saved = self.db.get(GameVersion, result.json()['version_id'])
+            self.assertEqual(Path(os.environ['VERSIONS_DIR'], saved.file_path).read_text(), '<body>NEW_BETA_MARKER of somebody else</body>')
+        # Somebody else's private game stays out of reach.
+        self.db.get(GameVersion, game).is_shared = False; self.db.commit(); self.db.query(IncludedCreation).delete(); self.db.commit()
+        with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate') as provider:
+            self.assertEqual((await self.post({**self.payload, 'current_version_id': game, 'request_id': str(uuid.uuid4())})).status_code, 404)
+        provider.assert_not_called()
+
+    async def test_a_refusal_waits_for_a_snapshot_without_stopping_the_server(self):
+        held, longest = threading.Event(), 0
+        def snapshot():
+            with PUBLICATION_LOCK:
+                held.set(); time.sleep(.8)
+        async def others():
+            nonlocal longest
+            while not done.is_set():
+                before = time.perf_counter(); await asyncio.sleep(.01); longest = max(longest, time.perf_counter() - before)
+        def slow_answer(*args, **kwargs):
+            threading.Thread(target=snapshot).start(); held.wait(5)
+            return self.told(self.MISFIT)
+        done = asyncio.Event(); watcher = asyncio.create_task(others())
+        with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate', side_effect=slow_answer):
+            result = await self.post()
+        done.set(); await watcher
+        self.assertEqual(result.json()['session_id'], self.payload['session_id'])
+        self.assertLess(longest, .5, 'the server stood still while the refusal waited')
+
+    async def test_a_refusal_that_cannot_be_written_down_is_still_told(self):
+        with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate', return_value=self.told(self.MISFIT)), \
+             patch('app.backend.agent.ChatMessage', side_effect=RuntimeError('database is locked')), patch('builtins.print') as log:
+            result = await self.post()
+        self.assertEqual((result.status_code, result.json()), (400, {'detail': NO_FIT, 'code': 'not_applied', 'dispatched': True, 'included_remaining': 1}))
+        self.assertEqual((await self.lookup()).json(), {'status': 'failed'})
+        self.assertIn('[Edit] a refusal was not kept in its chat: RuntimeError', [' '.join(map(str, call.args)) for call in log.call_args_list])
+
+    async def test_an_account_that_was_closed_meanwhile_gets_the_reason_too(self):
+        user = User(email=secrets.token_hex(6) + '@example.invalid', username=secrets.token_hex(6), password_hash='x'); self.db.add(user); self.db.commit()
+        user_id, headers = user.id, {**self.headers, 'Authorization': 'Bearer ' + create_access_token(user.id)}
+        def closes(*args, **kwargs):
+            with SessionLocal() as db:
+                db.query(User).filter_by(id=user_id).delete(); db.commit()
+            return self.told(self.MISFIT)
+        with patch.object(beta, 'ready', return_value=True), patch.object(beta, 'generate', side_effect=closes):
+            result = await self.post({'message': 'Add a castle', 'funding': 'included', 'request_id': str(uuid.uuid4())}, headers)
+        self.assertEqual((result.status_code, result.json()['detail'], result.json()['dispatched']), (400, NO_FIT, True), result.text)
+
+    async def test_with_an_own_key_the_next_try_knows_why_as_well(self):
+        body = {'message': 'Add a castle', 'funding': 'byok', 'api_key': 'synthetic-own-provider-key'}
+        for first, why in ((self.told(self.MISFIT), NO_FIT), (self.answer('max_tokens'), CUT_OFF)):
+            with patch('app.backend.agent.anthropic.Anthropic') as direct:
+                direct.return_value.messages.create.return_value = first
+                refused = await self.post(body)
+                self.assertEqual((refused.status_code, refused.json()['detail']), (400, why), refused.text)
+                self.assertEqual(set(refused.json()), {'detail', 'session_id'})
+                await self.post({**body, 'session_id': refused.json()['session_id']})
+                self.assertTrue(direct.return_value.messages.create.call_args.kwargs['messages'][-1]['content'].endswith(NEXT_TRY[why]))
 
     async def test_the_log_of_a_refused_answer_has_sizes_and_no_words(self):
         told = {

@@ -406,10 +406,19 @@ NEXT_TRY = {
             "complete, and nothing of it was saved. Take one whole line of the code above that occurs only once for every SEARCH text, "
             "and close every block.",
 }
-# Two lines of the game where new code always fits. Every name of the game exists at the first one, and the second
-# one is reached in every frame on foot, in a vehicle and in the air. Quotes of other lines were refused now and then.
-GOOD_PLACES = (("// ══════════════ LOOP ══════════════", "for everything new that you build or define, because all names of the game exist there"),
-               ("  // Sky + shadow follow camera", "inside `update(dt)`, for what happens in every frame"))
+# Two lines of the game where new code always fits. Quotes of other lines were refused now and then. The second one is
+# reached in every frame on foot, in a vehicle and in the air. At the first one every name of the game exists: not at
+# the title LOOP a few lines above it, because earlier changes have put their own `const` and `let` between the two.
+GOOD_PLACES = (("let introTime=0;", "for everything new that you build or define: all names of the game exist there, and what you add gets names that the code does not have yet"),
+               ("  // Sky + shadow follow camera", "inside `update(dt)`, for what happens in every frame: put that code into its own { }"))
+DECLARED = re.compile(r"^(?:const|let|var|class)\s", re.MULTILINE)
+
+
+def good_places(shown: str, whole: str) -> list:
+    """The two lines above, as far as they are the right ones for this game. Code that runs before a name behind it is declared stops the game."""
+    behind = whole.partition(GOOD_PLACES[0][0])[2].partition("</script>")[0]
+    return [f"`{line}` {what}" for number, (line, what) in enumerate(GOOD_PLACES)
+            if shown.count(line) == 1 and (number or not DECLARED.search(behind))]
 
 
 def refused(text: str, why: str) -> dict:
@@ -419,14 +428,22 @@ def refused(text: str, why: str) -> dict:
 
 
 def keep_refusal(db: Session, session_id: str, text: str) -> Optional[str]:
-    """The chat shows why nothing was saved, and the next try reads it there. Nothing is added to a chat that was closed meanwhile."""
-    with PUBLICATION_LOCK:
+    """The chat shows why nothing was saved, and the next try reads it there. Nothing is added to a chat that was closed meanwhile.
+
+    Call it in a thread: a snapshot of all games can hold the lock for seconds. When it cannot be written, the visitor
+    still hears why nothing was saved, and only the next try has to do without the hint."""
+    try:
+        with PUBLICATION_LOCK:
+            db.rollback()
+            if not db.get(ChatSession, session_id, populate_existing=True):
+                return None
+            db.add(ChatMessage(session_id=session_id, role="assistant", content=text))
+            db.commit()
+        return session_id
+    except Exception as error:
         db.rollback()
-        if not db.get(ChatSession, session_id, populate_existing=True):
-            return None
-        db.add(ChatMessage(session_id=session_id, role="assistant", content=text))
-        db.commit()
-    return session_id
+        print("[Edit] a refusal was not kept in its chat:", type(error).__name__, flush=True)
+        return None
 
 
 def _shape(search_text: str, code: str, whole: str, base: str) -> str:
@@ -566,7 +583,7 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
         unique_anchors = [anchor for anchor in ('</head>', '</body>', '</html>') if game_code_for_prompt.count(anchor) == 1]
         if unique_anchors:
             current_text += "\nThese exact HTML insertion anchors each occur once in the source: " + ', '.join(unique_anchors) + ". Prefer a small insertion when it satisfies the request; preserve existing gameplay code."
-        places = [f"`{line}` {what}" for line, what in GOOD_PLACES if game_code_for_prompt.count(line) == 1]
+        places = good_places(game_code_for_prompt, game_code)
         if places:
             current_text += ("\nThe safest SEARCH text is one of these lines alone, because each occurs once in the source: " + "; ".join(places)
                              + ". Put your code before it: REPLACE is your code and then the same line again.")
