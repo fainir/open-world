@@ -1,0 +1,140 @@
+// Does a changed game start in front of the wish, wherever the model built it and whatever it said about the start?
+// node qa/check-wish-start.mjs <Playwright entry> [game file]. Needs python3, no server, and sends nothing but Three.js requests.
+// The city on the live server is an older build than index.html, so check a copy of that file too before a release.
+// Boxes of many sizes are put where a wish may stand; the finder of app/backend/wish_start.py runs, three seconds are
+// played, and then the box is looked for in the picture. The last part starts a saved game the way the server sends it.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const [entry, game = 'index.html'] = process.argv.slice(2);
+const { chromium } = await import(pathToFileURL(entry).href);
+const html = await readFile(game, 'utf8');
+const [starts, stands, finder, sent] = JSON.parse(execFileSync(process.env.PYTHON ?? 'python3', ['-c', `
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('wish_start', sys.argv[1]); wish = importlib.util.module_from_spec(spec); spec.loader.exec_module(wish)
+castle = "const castle=new THREE.Mesh(new THREE.BoxGeometry(70,40,50),new THREE.MeshLambertMaterial());castle.position.set(-450,getH(-450,1180)+20,1180);scene.add(castle);\\n"
+game = sys.stdin.read(); end = game.rindex('</script>')
+print(json.dumps([{name: wish.start_lines(name) for name in ('air', *wish.PLACES)}, {name: stand for name, (_, _, stand) in wish.PLACES.items()}, wish.FINDER, wish.looks_for_the_wish(wish.with_start(game[:end] + castle + game[end:], ''))]))`,
+  fileURLToPath(new URL('../app/backend/wish_start.py', import.meta.url))], { encoding: 'utf8', input: html, maxBuffer: 1e8 }));
+const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
+window.game={scene,cam,P,V,getH,colBldg,startGame,THREE,keys,get yaw(){return yaw},get isFlying(){return isFlying},find:{${Object.entries(starts).map(([name, lines]) => `${name}(){${lines}${finder}}`)}}};
+${html.slice(end)}`; };
+assert.equal(html.split(starts.air).length, 2, 'the usual start stands in the game once');
+const at = Object.fromEntries(Object.entries(starts).slice(1).map(([name, lines]) => [name, lines.match(/P\.set\((-?\d+),.*?,(-?\d+)\);/).slice(1).map(Number)]));
+
+// What stands there: [wide, high, deep, x, z], the start in the saved game, where the player must be, the least share of
+// it that is in the picture, and how many pixels it is wide or high at least (the picture is 680 high).
+const people = [[-466, 1000], [-456, 1012], [-438, 1004], [-430, 1018], [-470, 1030], [-444, 1034]].map(([x, z]) => [.6, 1.9, .5, x, z]);
+const cases = {
+  'a castle far out on the meadow, no place named': [[[70, 40, 50, -450, 1180]], 'air', 'meadow', .95, 250],
+  'the same castle, and the answer named the meadow': [[[70, 40, 50, -450, 1180]], 'meadow', 'meadow', .95, 250],
+  'a castle where the text wants it': [[[70, 40, 50, -450, 957]], 'meadow', at.meadow, .95, 250],
+  'a giant where the text wants it': [[[50, 100, 30, -383, 1077]], 'meadow', at.meadow, .8, 200],
+  'a chest in the grass': [[[1, 1, 1, -430, 1100]], 'air', 'meadow', .95, 12],
+  'six people': [people, 'air', 'meadow', .5, 35],
+  'a dinosaur on each side': [[[12, 14, 30, -490, 1100], [12, 14, 30, -410, 1100]], 'air', 'meadow', .9, 60],
+  'something to the side of the picture': [[[10, 10, 10, -395, 905]], 'meadow', 'meadow', .95, 60],
+  'something behind the start': [[[10, 10, 10, -450, 815]], 'meadow', at.meadow, 0, 0], // the picture never turns around: out of reach
+  'a ship on the sea': [[[15, 25, 60, 1050, -600]], 'air', 'sea', .95, 100],
+  'a house on the beach': [[[15, 10, 15, 800, -650]], 'air', 'beach', .95, 80],
+  'a pyramid in the desert': [[[60, 40, 60, -280, -960]], 'air', 'desert', .95, 200],
+  'a house in the empty block': [[[15, 12, 15, -471, 75]], 'air', 'city', .95, 80],
+  'the answer named the meadow and built on the beach': [[[15, 10, 15, 800, -650]], 'meadow', 'beach', .95, 80],
+  'a castle on the meadow and the answer named the sea, where a boat lies': [[[70, 40, 50, -450, 1180], [4, 3, 10, 890, -610]], 'sea', at.sea, 0, 0],
+  'a tower in the city': [[[20, 80, 20, -730, 520]], 'air', 'air', 0, 0],
+  'a castle on the mountain': [[[40, 30, 40, -890, 450]], 'air', 'air', 0, 0],
+  'nothing, no place named': [[], 'air', 'air', 0, 0],
+  ...Object.fromEntries(Object.keys(at).map(name => [`nothing, and the answer named ${name}`, [[], name, at[name], 0, 0]])),
+};
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const troubles = [];
+const open = async (body, width, height) => {
+  const tab = await browser.newPage({ viewport: { width, height } });
+  tab.on('console', m => m.text().includes('The start stays where it was') && troubles.push(m.text()));
+  tab.on('pageerror', e => !/ointer/.test(e) && troubles.push(String(e)));
+  await tab.addInitScript(() => {
+    let time = 0, waiting = [];
+    performance.now = () => time;
+    window.requestAnimationFrame = next => waiting.push(next);
+    window.play = pictures => { while (pictures--) { time += 1000 / 60; const now = waiting; waiting = []; now.forEach(next => next(time)); } };
+    // Which share of these boxes is in the picture, and how many pixels does the largest one measure?
+    window.look = boxes => {
+      const { cam, THREE } = game; cam.updateMatrixWorld(); let shown = 0, all = 0, pixels = 0;
+      for (const { min, max } of boxes) {
+        const seen = new THREE.Box2();
+        for (let i = 0; i < 125; i++) {
+          const p = new THREE.Vector3(...[[i % 5, 'x'], [Math.floor(i / 5) % 5, 'y'], [Math.floor(i / 25), 'z']].map(([n, way]) => min[way] + (max[way] - min[way]) * n / 4)).project(cam);
+          all++; if (p.z < 1 && Math.abs(p.x) < 1 && Math.abs(p.y) < 1) { shown++; seen.expandByPoint(new THREE.Vector2(p.x * innerWidth / 2, p.y * innerHeight / 2)); }
+        }
+        if (!seen.isEmpty()) pixels = Math.max(pixels, seen.max.x - seen.min.x, seen.max.y - seen.min.y);
+      }
+      return { shown: all ? shown / all : 0, pixels };
+    };
+  });
+  await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body: page(body) }));
+  await tab.goto('https://game.test/');
+  await tab.waitForFunction(() => Boolean(window.game?.startGame), null, { polling: 100 });
+  return tab;
+};
+const place = ({ x, z, flies }) => flies ? 'air' : Object.keys(stands).find(name => { const [x0, x1, z0, z1] = stands[name]; return x >= x0 && x <= x1 && z >= z0 && z <= z1; });
+try {
+  for (const [width, height] of [[724, 680], [844, 390]]) {
+    const tab = await open(html, width, height);
+    // The game sends people and cars to wherever the player is. They came for the last case, so they leave before the next one.
+    await tab.evaluate(() => { play(2); const city = new Set(game.scene.children); game.startGame(); play(60); window.tidy = () => { for (const o of [...game.scene.children]) if (!city.has(o)) game.scene.remove(o); }; });
+    let slowest = 0;
+    for (const [name, [boxes, start, where, share, pixels]] of Object.entries(cases)) {
+      const r = await tab.evaluate(([boxes, start]) => {
+        const { scene, P, THREE, getH, colBldg, keys, find } = game; tidy();
+        const made = boxes.map(([w, h, d, x, z]) => {
+          const thing = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: 0xcc3333 }));
+          box.position.y = h / 2; thing.add(box); thing.position.set(x, Math.max(getH(x, z), -.8), z); scene.add(thing); return thing;
+        });
+        const began = Date.now(); find[start](); const took = Date.now() - began;
+        const { x, z } = P, flies = game.isFlying, inside = !flies && colBldg(x, z, 1);
+        play(180);
+        const all = made.map(thing => new THREE.Box3().setFromObject(thing)), r = { x, z, flies, took, inside, ...look(all) };
+        r.covers = all.some(b => !flies && P.x > b.min.x - 1 && P.x < b.max.x + 1 && P.z > b.min.z - 1 && P.z < b.max.z + 1);
+        if (!flies) { keys.KeyW = true; play(90); keys.KeyW = false; r.walked = Math.hypot(P.x - x, P.z - z); }
+        made.forEach(thing => scene.remove(thing));
+        return r;
+      }, [boxes, start]);
+      slowest = Math.max(slowest, r.took);
+      console.log(`${width} x ${height}, ${name}: starts at ${place(r)} (${r.x.toFixed(0)} ${r.z.toFixed(0)}), ${Math.round(100 * r.shown)}% in the picture, ${Math.round(r.pixels)} px, ${r.took} ms${r.flies ? '' : `, walks ${r.walked.toFixed(1)}`}${troubles.length ? ` ${troubles}` : ''}`);
+      if (Array.isArray(where)) assert.deepEqual([r.x, r.z, r.flies], [...where, false], `${name}: the start of the place stays exactly`);
+      else assert.equal(place(r), where, `${name}: the player stands where the wish is`);
+      assert.ok(r.shown >= share, `${name}: it is in the picture`);
+      assert.ok(r.pixels >= pixels * (height === 390 ? .5 : 1), `${name}: it is large enough to notice`);
+      assert.ok(!r.inside && !r.covers && (r.flies || r.walked > 3), `${name}: the player stands free and can walk`);
+    }
+    // Things that are not plain boxes: a wood in one InstancedMesh, one large shape, a broken shape, and one as large as the world.
+    const odd = await tab.evaluate(() => {
+      const { scene, THREE, getH, find, P } = game, out = {}, paint = new THREE.MeshLambertMaterial();
+      const run = (name, thing, x, z) => { tidy(); thing.position.set(x, 0, z); scene.add(thing); find.air(); out[name] = [game.isFlying, Math.round(P.x), Math.round(P.z)]; play(180); out[name].push(look([new THREE.Box3().setFromObject(thing)]).shown); scene.remove(thing); };
+      const wood = new THREE.InstancedMesh(new THREE.ConeGeometry(3, 12, 8), paint, 200);
+      for (let i = 0; i < 200; i++) wood.setMatrixAt(i, new THREE.Matrix4().setPosition(-80 + i % 20 * 8, 8, -100 + Math.floor(i / 20) * 20));
+      run('a wood', wood, -450, 1150);
+      const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(12, 4, 300, 24), paint); knot.geometry.translate(0, 20, 0); run('a large shape', knot, -450, 1200);
+      const broken = new THREE.BufferGeometry(); broken.setAttribute('position', new THREE.BufferAttribute(new Float32Array(90).fill(NaN), 3)); broken.boundingSphere = new THREE.Sphere(); run('a broken shape', new THREE.Mesh(broken, paint), -450, 1000);
+      run('a dome over everything', new THREE.Mesh(new THREE.SphereGeometry(2000, 12, 8), paint), -450, 1000);
+      run('an empty group', new THREE.Group(), -450, 1000);
+      return out;
+    });
+    console.log(JSON.stringify(odd));
+    for (const name of ['a wood', 'a large shape']) assert.ok(!odd[name][0] && odd[name][3] > .5, `${name} is found`);
+    for (const name of ['a broken shape', 'a dome over everything', 'an empty group']) assert.equal(odd[name][0], true, `${name} moves nobody`);
+    assert.ok(slowest < 250, 'the finder is quick');
+    await tab.close();
+  }
+  // A saved game as the server sends it, whose answer forgot to name a place.
+  const tab = await open(sent, 724, 680);
+  const real = await tab.evaluate(() => { play(2); game.startGame(); const { x, z } = game.P, flies = game.isFlying; play(180); return { x, z, flies, ...look([new game.THREE.Box3(new game.THREE.Vector3(-485, 2, 1155), new game.THREE.Vector3(-415, 42, 1205))]) }; });
+  console.log(`a saved game with a castle: ${JSON.stringify(real)}`);
+  assert.ok(!real.flies && real.shown > .95 && real.pixels > 250, 'the player stands in front of the castle');
+  assert.deepEqual(troubles, [], 'no error');
+  console.log('A changed game starts in front of the wish.');
+} finally {
+  await browser.close();
+}

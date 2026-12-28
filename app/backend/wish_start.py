@@ -72,16 +72,17 @@ def without_start(answer: str) -> str:
 
 FINDER = """  try{
     const places=__PLACES__,box=new THREE.Box3(),v=new THREE.Vector3(),m4=new THREE.Matrix4();
-    const swims=new Set((typeof sharks==='undefined'?[]:sharks.slice(0,8)).map(s=>s.mesh)); // the city's own
+    const others=new Set([charG,...sharks.slice(0,8).map(s=>s.mesh)]); // the player, and the city's own sharks
     const own=isFlying?-1:places.findIndex(([[x,z]])=>P.x===x&&P.z===z);
     // Points on everything that stands there: x, height, z, and how much it counts.
-    const found=places.map(()=>[]);
+    const found=places.map(()=>[]),big=places.map(()=>0);
     scene.updateMatrixWorld();
     for(const o of scene.children){
-      if(swims.has(o)||box.setFromObject(o).isEmpty())continue;
+      if(others.has(o)||box.setFromObject(o).isEmpty())continue;
       const {min,max}=box,x=(min.x+max.x)/2,z=(min.z+max.z)/2;
       const i=places.findIndex(([,[x0,x1,z0,z1]])=>x>x0&&x<x1&&z>z0&&z<z1);
       if(i<0||max.x-min.x>600||max.z-min.z>600)continue;
+      big[i]=Math.max(big[i],max.x-min.x,max.y-min.y,max.z-min.z);
       o.traverse(part=>{
         const all=part.geometry?.attributes?.position,n=part.isInstancedMesh?part.count:all?.count,points=[];
         if(!n)return;
@@ -101,16 +102,15 @@ FINDER = """  try{
     if(found[i].length){
       const [[x0,z0,turn],,[xa,xb,za,zb]]=places[i],every=Math.ceil(found[i].length/600),points=found[i].filter((p,k)=>k%every===0);
       const ax=-Math.sin(turn),az=-Math.cos(turn),wide=Math.tan(cam.fov*Math.PI/360)*cam.aspect*.85;
-      box.setFromPoints(points.map(p=>v.set(p[0],p[1],p[2]).clone())).getSize(v);
-      const least=Math.max(v.x,v.y,v.z)<8?6:30;
-      // How much of it is in the picture from here, and how far ahead does it begin?
+      const least=big[i]<8?6:30,reach=Math.max(30,1.5*big[i]);
+      // How much of it is in the picture from here, and how far ahead does it begin? Beyond the reach it looks small.
       const look=(x,z)=>{
         const eye=getH(x,z)+2.5;let seen=0,near=1e9,touches=false;
         for(const [px,py,pz,weight] of points){
           const ahead=(px-x)*ax+(pz-z)*az,aside=Math.abs((px-x)*az-(pz-z)*ax);
           if(aside<3&&Math.abs(ahead)<3)touches=true;
           if(ahead<2||aside>ahead*wide||py-eye>ahead*.44)continue;
-          seen+=aside<ahead*.12&&py<eye+ahead*.1?weight*.3:weight; // behind the player's own back
+          seen+=weight*Math.min(1,reach/ahead)*(aside<ahead*.12&&py<eye+ahead*.1?.3:1); // .3 behind the player's own back
           near=Math.min(near,ahead);
         }
         return {x,z,seen,near,touches};
@@ -122,8 +122,9 @@ FINDER = """  try{
         if(!place.touches&&place.near>=least)from.push(place);
       }
       const most=Math.max(...from.map(p=>p.seen));
-      if(i!==own||usual.seen<.8*most||usual.near>70){
-        const best=usual.seen>=.8*most&&usual.near<=70?usual:from.filter(p=>p.seen>=.92*most).sort((a,b)=>a.near-b.near||Math.abs(a.x-x0)+Math.abs(a.z-z0)-Math.abs(b.x-x0)-Math.abs(b.z-z0))[0];
+      const fits=usual.seen>=.6*most; // what the model placed by its rules stays as it is
+      if(i!==own||!fits){
+        const best=fits?usual:from.filter(p=>p.seen>=.92*most).sort((a,b)=>a.near-b.near||Math.abs(a.x-x0)+Math.abs(a.z-z0)-Math.abs(b.x-x0)-Math.abs(b.z-z0))[0];
         P.set(best.x,getH(best.x,best.z)+1,best.z);
         yaw=turn;pitch=-0.1;isFlying=false;mode='walk';V.set(0,0,0);
       }
