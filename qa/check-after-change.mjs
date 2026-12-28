@@ -45,6 +45,7 @@ try{for(const [w,h] of [[320,568],[375,812],[812,375],[1280,720],[1440,900]]){
  await p.locator('#ow-panel').evaluate(e=>{e.scrollTop=e.scrollHeight});await onTop(cross,at+'closing cross at the end of the editor');
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,at+'horizontal overflow');
  await cross.click();await p.locator('#ow-panel.ow-open').waitFor({state:'detached'});assert.equal(await cross.isVisible(),false);
+ await p.waitForFunction(()=>document.getElementById('ow-panel').getBoundingClientRect().left>=innerWidth); // slid away
  // 3. The next ideas are Claude's for this world, one click each; somebody else's game gets the general ones.
  await p.locator('#ow-ideas-more').click();const list=p.locator('#ow-ideas-list button');
  assert.deepEqual((await list.allTextContents()).slice(0,3),IDEAS);assert.equal(await list.count(),4);
