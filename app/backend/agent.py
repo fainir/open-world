@@ -13,7 +13,7 @@ from app.backend.models import GameVersion, ChatMessage, ChatSession
 from app.backend.database import DATA_DIR
 from app.backend.focus import HIDDEN, LEAST, LIMIT, RULE, focus, spoken_words, unfold
 from app.backend.recovery import PUBLICATION_LOCK
-from app.backend.wish_start import PLACES as FREE_PLACES, known_start, with_start, without_start
+from app.backend.wish_start import PLACES as FREE_PLACES, known_start, named_place, with_start, without_start
 
 _default_versions = os.path.join(os.path.dirname(os.path.dirname(__file__)), "versions")
 VERSIONS_DIR = os.environ.get("VERSIONS_DIR", _default_versions)
@@ -84,7 +84,7 @@ PLACES = """- The meadow: start at x=-450, z=862 with `yaw=Math.PI`. Free grass 
 - The air, for something in the city that is taller than 20: stand it at x=-730, z=520. It is at least 60 high there, or it is a spot among the houses.
 - The air too, for something on the mountains: stand it at x=-890, z=450, on a foundation, because the ground there rises from 33 to 44."""
 ANOTHER = """
-- Another place, such as the harbor: on free ground, looking away from the city, because the whole city in the picture is slow on phones. There you set the start yourself in `startGame()`, in place of the lines that set it now: `P.set(x,getH(x,z)+1,z)`, `yaw`, `isFlying=false` and `V.set(0,0,0)`."""
+- Another place, such as the harbor: on free ground, looking away from the city, because the whole city in the picture is slow on phones. There you set the start yourself in `startGame()`, in place of the lines that set it now: `P.set(x,getH(x,z)+1,z)`, `yaw`, `isFlying=false` and `V.set(0,0,0)`. Then the first line of your answer is `<start>own</start>`."""
 # The model names a place and the server moves the player there: wish_start.py says why.
 CITY_START = """The game starts in the air: the player glides from x=-810, y=108, z=0 slowly toward +z along the west edge of the city (x and z from -750 to 750), with the city on the left and the mountains on the right, and lands after 14 seconds near z=320. From up there people and cars are too small to notice and a castle is a small spot. So most wishes need a start on foot at one of the places below. You name the place in the very first line of your answer, for example `<start>meadow</start>`, and the game puts the player there. Leave the lines in `startGame()` as they are, and build where the numbers of that place say, not anywhere else. Take the first line that fits:
 1. The request names a place of the list, or something that belongs in water: build it there. The first line of your answer is `<start>beach</start>`, `<start>sea</start>`, `<start>desert</start>`, `<start>city</start>` or `<start>air</start>`.
@@ -93,7 +93,7 @@ CITY_START = """The game starts in the air: the player glides from x=-810, y=108
 
 Places:
 """ + PLACES + ANOTHER
-PLACE_START = """The game starts on foot at the {place}, x={x}, z={z} with `yaw={yaw}`, because an earlier change built something there. All distances below count from there. Build what the request asks for there too, to the left or right of what stands there already, and let the very first line of your answer be `<start>{place}</start>`. Leave the lines in `startGame()` as they are. Only when the request names another place of this list, or something that belongs in water, build it there and name that place in the first line:
+PLACE_START = """The game starts on foot at the {place}, x={x}, z={z} with `yaw={yaw}`, because of an earlier change. All distances below count from there. Build what the request asks for there too, to the left or right of what stands there already, and let the very first line of your answer be `<start>{place}</start>`. Leave the lines in `startGame()` as they are. Only when the request names another place of this list, or something that belongs in water, build it there and name that place in the first line:
 """ + PLACES + ANOTHER
 OTHER_START = """An earlier change moved the start of this game. Read in `startGame()` where the player starts (`P`) and which way they look (`yaw`). Leave it like that, and put what the request asks for into what they see then, to the left or right of what stands there already. """
 WALKS = """They start on foot, so all distances below count from there."""
@@ -387,7 +387,7 @@ def _minify_game_code(code: str) -> str:
 PATCH_START = re.compile(r"<<<SEARCH[ \t]*\n")
 PATCH_BLOCK = re.compile(
     r"<<<SEARCH[ \t]*\n(?>(.*?)\n===[ \t]*\n)(.*?)"
-    r"(?:\n?>>>(?:SEARCH|REPLACE)\b|(?=\n?(?:<<<SEARCH[ \t]*\n|<(?:start|description|suggestions)>)))",
+    r"(?:\n?>>>(?:SEARCH|REPLACE)\b|(?=\n?(?:<<<SEARCH[ \t]*\n|<(?:description|suggestions)>)))",
     re.DOTALL,
 )
 # Lines that belong to the answer's format and never to a game.
@@ -488,7 +488,7 @@ def run_agent(
     # Build the current message
     now = known_start(game_code)
     first_line = "" if now is None else (
-        "The very first line of your answer is <start>meadow</start>, or another place, or <start>same</start>. " if now == "air" else
+        "The very first line of your answer is <start>meadow</start>, or beach, sea, desert, city, air, same or own in place of meadow. " if now == "air" else
         f"The very first line of your answer is <start>{now}</start>, or another place that the request names. ")
     current_text = f"""Here is the current game code:
 
@@ -568,7 +568,10 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
         return {"error": "The AI response was incomplete. No game changes were saved."}
 
     # The reply is the text blocks; Opus 5.5 puts a thinking block first.
-    response_text = "".join(block.text for block in response.content if block.type == "text")
+    answer = "".join(block.text for block in response.content if block.type == "text")
+    response_text = without_start(answer)
+    # "Let me start at the beach" needs no code: the name of the place is the whole change.
+    moved = now is not None and named_place(answer) not in (None, now) and "<description>" in response_text
 
     # Apply SEARCH/REPLACE patches to the text Claude saw, then put the parts it did not see back
     new_code = game_code_for_prompt if hidden else game_code
@@ -590,14 +593,15 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
             new_code = unfold(new_code, hidden)
             if new_code is None:
                 return {"error": "The proposed edit was not complete. No game changes were saved."}
-        if new_code == game_code:
+        if new_code == game_code and not moved:
             return {
                 "error": None,
                 "message": "The AI suggested changes but they couldn't be applied (search text not found). Please try rephrasing your request.",
                 "description": "Changes could not be applied.",
                 "suggestions": [],
             }
-        new_code = with_start(new_code, response_text)
+    elif moved:
+        new_code = game_code
     else:
         # Fallback: check if response contains full game code
         code_match = re.search(
@@ -613,11 +617,12 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
         else:
             return {
                 "error": None,
-                "message": without_start(response_text),
+                "message": response_text,
                 "description": "No code changes were made - the AI provided a text response instead.",
                 "suggestions": [],
             }
 
+    new_code = with_start(new_code, answer)
     if len(new_code.encode("utf-8")) > 4 * 1024 * 1024:
         return {"error": "The generated game is too large. No game changes were saved."}
 
@@ -689,7 +694,7 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
         assistant_msg = ChatMessage(
             session_id=session.id,
             role="assistant",
-            content=response_text,
+            content=answer,
         )
         db.add(assistant_msg)
         try:

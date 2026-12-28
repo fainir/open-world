@@ -40,7 +40,7 @@ class FirstSight(unittest.TestCase):
                 city, beach, moved, bigger = (self.told(game, own_key) for game in (GAME, BEACH, MOVED, BIGGER))
                 self.assertIn(agent.CITY_START, city)
                 self.assertNotIn(agent.OTHER_START, city)
-                self.assertIn('The game starts on foot at the beach, x=785, z=-460 with `yaw=0`, because an earlier change built something there.', beach)
+                self.assertIn('The game starts on foot at the beach, x=785, z=-460 with `yaw=0`, because of an earlier change.', beach)
                 self.assertIn('the very first line of your answer be `<start>beach</start>`', beach)
                 self.assertIn(agent.PLACES, beach)
                 self.assertNotIn(agent.CITY_START, beach)

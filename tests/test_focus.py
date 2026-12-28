@@ -13,7 +13,7 @@ from app.backend.agent import PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, run_ag
 from app.backend.database import SessionLocal, init_db
 from app.backend.focus import ALWAYS, LEAST, LIMIT, MARK, RULE, focus, spoken_words, unfold
 from app.backend.models import ChatMessage, ChatSession, GameVersion
-from app.backend.wish_start import MARK as MARK_OF_THE_START, START, start_lines, with_start
+from app.backend.wish_start import CHOSEN, MARK as MARK_OF_THE_START, START, start_lines, with_start
 
 GAME = Path(__file__).parents[1] / 'index.html'
 WISHES = ('Add a dragon', 'make all cars blue and twice as fast', 'zombies that chase me and die when I shoot them',
@@ -228,17 +228,41 @@ class FocusedEdit(unittest.TestCase):
         result, castle, shown = self.edit('Add a castle', answer('meadow', 'castle'))
         self.assertEqual(castle, self.game.replace(mark, 'const castle=1;\n' + mark).replace(START, start_lines('meadow') + MARK_OF_THE_START))
         self.assertEqual(result['description'], 'A castle.')
-        self.assertIn('The very first line of your answer is <start>meadow</start>, or another place, or <start>same</start>.', shown['text'])
+        self.assertIn('The very first line of your answer is <start>meadow</start>, or beach, sea, desert, city, air, same or own in place of meadow.', shown['text'])
         # The next wish in this world is told where the player stands now, and may go somewhere else.
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder, 'game.html')
             source.write_text(castle)
-            for place in ('meadow', 'sea'):
+            for place, comment in (('meadow', MARK_OF_THE_START), ('sea', CHOSEN)):
                 result, saved, shown = self.edit('Add a dragon', answer(place, 'dragon'), source)
-                self.assertEqual(saved.count(start_lines(place) + MARK_OF_THE_START), 1, result)
-                self.assertEqual(saved.count(MARK_OF_THE_START), 1)
+                self.assertEqual(saved.count(start_lines(place) + comment), 1, result)
+                self.assertEqual(saved.count(MARK_OF_THE_START) + saved.count(CHOSEN), 1)
                 self.assertIn('The game starts on foot at the meadow, x=-450, z=862', shown['system'])
                 self.assertIn('The very first line of your answer is <start>meadow</start>, or another place that the request names.', shown['text'])
+
+    def test_the_line_that_names_the_place_never_becomes_code_or_chat(self):
+        mark = '// ══════════════ ZIPLINE NETWORK ══════════════\n'
+        code = 'function castle(){\n  const g=1;\n%s  return g;\n}\n'
+        clean = self.edit('Add a castle', f'<start>meadow</start>\n<<<SEARCH\n{mark}===\n{code % ""}{mark}>>>SEARCH\n<description>A castle.</description>')[1]
+        self.assertIn(code % '', clean)
+        for name, answer in {'inside a function': f'<<<SEARCH\n{mark}===\n{code % ("<start>meadow</start>" + chr(10))}{mark}>>>SEARCH\n<description>A castle.</description>',
+                             'first in the new code': f'<<<SEARCH\n{mark}===\n<start>meadow</start>\n{code % ""}{mark}>>>SEARCH\n<description>A castle.</description>',
+                             'behind a block that nobody closed': f'<<<SEARCH\n{mark}===\n{code % ""}{mark}<start>meadow</start>\n<description>A castle.</description>',
+                             'in the description': f'<<<SEARCH\n{mark}===\n{code % ""}{mark}>>>SEARCH\n<description><start>meadow</start>\nA castle.</description>'}.items():
+            with self.subTest(name):
+                result, saved, _ = self.edit('Add a castle', answer)
+                self.assertEqual(result['description'], 'A castle.')
+                self.assertEqual(saved, clean)
+
+    def test_a_wish_for_another_start_needs_no_code(self):
+        result, saved, _ = self.edit('Let me start at the beach', '<start>beach</start>\n<description>You start at the beach.</description>')
+        self.assertEqual(saved, self.game.replace(START, start_lines('beach') + MARK_OF_THE_START))
+        self.assertEqual(result['description'], 'You start at the beach.')
+        # An answer in words that only begins with the line out of habit saves nothing, and neither does the start one has.
+        for answer in ('<start>meadow</start>\nI cannot do that.', '<start>same</start>\n<description>Nothing to do.</description>', '<start>air</start>\n<description>Nothing to do.</description>'):
+            result, saved, _ = self.edit('Do something else', answer)
+            self.assertIsNone(saved, answer)
+            self.assertNotIn('<start>', result['message'])
 
     def test_a_place_that_was_not_shown_is_never_changed(self):
         view, hidden = focus(self.game, 'Add a dragon', base=self.game, limit=LIMIT - len('Add a dragon'))
