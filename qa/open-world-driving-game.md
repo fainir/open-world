@@ -36,7 +36,7 @@ Every control the page names for a phone, with real touches at 844 x 390, two fi
 | ENTER, and ENTER again | out of the taxi, and in again |
 | VEHICLE, then boat | in the boat at once, at the edge of the sea, and off it goes |
 | VEHICLE, then motorcycle, then airplane | in it at once; it drives, it flies |
-| VEHICLE, then ski | on skis at once, but on grass at the foot of the mountain, with the words "Need snow!". So the page does not name skis |
+| VEHICLE, then ski | on December 29 on grass at the foot of the mountain, with the words "Need snow!", so the page did not name skis. Since the repair in `qa/vehicles.md`: at a height of 300 on the snow, facing the city, eleven seconds down to the grass |
 
 The roads, in the car:
 

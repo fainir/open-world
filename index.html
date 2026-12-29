@@ -216,7 +216,7 @@ canvas{display:block}
 <div id="veh-menu">
 <div id="veh-close">&#10005;</div>
 <h2>VEHICLES</h2>
-<div class="subtitle">Use arrows &amp; enter to select</div>
+<div class="subtitle">Click or tap one. Arrow keys and Enter work too</div>
 <div id="veh-categories"></div>
 </div>
 <div id="mobile-controls">
@@ -362,6 +362,17 @@ scene.add(new THREE.HemisphereLight(0x99ccff,0x88aa66,1.0));
 
 // ══════════════ TERRAIN ══════════════
 function getH(x,z){
+  return x<-CH-20&&x>-5000&&Math.abs(z)<5000?drawnMountainH(x,z):exactGroundH(x,z);
+}
+// The mountain in the west is drawn from points 45 m apart, up to 15 m above or below the formula. People stand on what is drawn
+function drawnMountainH(x,z){
+  const s=10000/220,u=(x+5000)/s,v=(z+5000)/s,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+  const points=drawnMountainH.points||(drawnMountainH.points=new Map());
+  const at=(i,j)=>{const k=i*1000+j;if(!points.has(k))points.set(k,exactGroundH(i*s-5000,j*s-5000));return points.get(k)};
+  const p=at(i,j+1),q=at(i+1,j),r=a+b<1?at(i,j):at(i+1,j+1),h=a+b<1?r+(q-r)*a+(p-r)*b:r+(p-r)*(1-a)+(q-r)*(1-b);
+  return x<-CH-150?h:lerp(exactGroundH(x,z),h,smoothstep(-CH-20,-CH-150,x));
+}
+function exactGroundH(x,z){
   const cityB=1-smoothstep(CH-20,CH+120,Math.max(Math.abs(x),Math.abs(z)));
   // Mountains (west, x < -CH)
   let mt=0;if(x<-CH+50){const d=clamp((-x-CH+50)/600,0,1.5);mt=d*d*140+fbm(x*0.004,z*0.004,5)*100*d+Math.max(0,fbm(x*0.002+5,z*0.002+5,4)-0.35)*280*d}
@@ -9464,6 +9475,7 @@ function dismountVehicle(){
   const spd=currentVeh.speed,ff=fwd();
   currentVeh.occupied=false;
   charG.visible=true;
+  currentVeh.mesh.rotation.set(0,yaw+Math.PI/2,0); // set it upright: a turned mesh says the opposite angle y for half of all directions
   P.set(currentVeh.mesh.position.x+2,currentVeh.mesh.position.y+1,currentVeh.mesh.position.z);
   // Carry momentum: half forward speed + slight upward pop if fast
   hVel.set(ff.x*spd*0.5,ff.z*spd*0.5);
@@ -9983,7 +9995,7 @@ function update(dt){
       // Slope effect on vehicle speed: uphill slows, downhill accelerates
       const vTN=getTerrainN(P.x,P.z);
       const fwdDot=ff.x*vTN.x+ff.z*vTN.z;
-      v.speed-=fwdDot*22*dt;
+      v.speed+=fwdDot*22*dt;
 
       // Building collision — height-aware wall sliding with drift reset
       const bl=colBldgY(P.x,P.z,P.y,1);
@@ -10864,11 +10876,12 @@ function spawnAndMount(type){
       if(!colBldg(tx,tz,2)){sx=tx;sz=tz;break}}
   }
   // Adjust position based on vehicle type
-  if(def.pt==='water'){sx=Math.max(sx,CH+80);if(P.x<CH+50){sx=CH+80;sz=P.z}}
-  if(def.pt==='snow'){const mx=-CH-80;if(P.x>mx+200){sx=mx;sz=P.z}}
+  if(def.pt==='water'){if(P.x<CH+50||getH(P.x,P.z)>-.8){sx=CH+80;sz=clamp(P.z,-700,700);yaw=-Math.PI/2}sx=Math.max(sx,CH+80);for(let x=sx;x<sx+600;x+=10)if(getH(x,sz)<-1.6&&!colBldg(x,sz,4)){sx=x;break}}
+  if(def.pt==='snow'&&!isOnSnow(sx,sz)){sx=-CH-80;sz=clamp(P.z,-600,600);yaw=-Math.PI/2;for(let x=sx;x>sx-900;x-=10)if(getH(x,sz)>=300&&!colBldg(x,sz,4)){sx=x;break}}
   if(def.pt==='air'){/* air spawns anywhere */}
   const ry=yaw+Math.PI/2;// mesh rotation = yaw + PI/2 to align +X forward
-  const yOverride=def.pt==='water'?0.2:def.pt==='air'?Math.max(getH(sx,sz)+20,P.y+10):null;
+  let roofAhead=0;if(def.pt==='air')for(let far=-20;far<=300;far+=10){const x=sx+ff.x*far,z=sz+ff.z*far;for(let b;(b=colBldgY(x,z,roofAhead,8))&&b.h-getH(x,z)<400;)roofAhead=b.h} // above the houses ahead
+  const yOverride=def.pt==='water'?0.2:def.pt==='air'?Math.max(getH(sx,sz)+20,P.y+10,roofAhead+8):null;
   seedR(Math.abs(sx*100+sz*7+type.length*31)|0);
   const mesh=VFACTORY[type]();
   const y=yOverride!==null?yOverride:getH(sx,sz);

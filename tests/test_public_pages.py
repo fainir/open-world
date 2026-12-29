@@ -244,11 +244,12 @@ class OpenWorldDrivingGame(unittest.IsolatedAsyncioTestCase):
         speeds = dict(re.findall(r"^  (\w+):\{pt:'\w+',ms:(\d+)", listed, re.M))
         self.assertIn(f'pick one of {len(speeds)}', self.response.text)
         self.assertIn('the motorbike is the quickest, then the car, the quad bike, the go-kart, the horse, the kick scooter and the bicycle. There are also a plane, a helicopter, a submarine and a skateboard.', self.response.text)
-        self.assertLessEqual({'boat', 'airplane', 'helicopter', 'submarine', 'skateboard'}, set(speeds))
-        # Choosing a boat moves the player to the sea. The game moves skis to grass at the foot of the mountain, so the page does not name them.
+        self.assertLessEqual({'boat', 'ski', 'airplane', 'helicopter', 'submarine', 'skateboard'}, set(speeds))
+        # Choosing a boat moves the player to the sea, choosing skis up into the snow (qa/check-vehicles.mjs tries all of them).
         self.assertIn('Pick a boat, and you are at the sea.', self.response.text)
-        self.assertNotRegex(self.response.text, r'\bskis?\b')
-        self.assertIn("if(def.pt==='water'){sx=Math.max(sx,CH+80);if(P.x<CH+50){sx=CH+80;sz=P.z}}", game)
+        self.assertIn('Pick skis, and you stand high up in the snow with the whole city below you.', self.response.text)
+        self.assertIn("if(def.pt==='water'){if(P.x<CH+50||getH(P.x,P.z)>-.8){sx=CH+80;", game)
+        self.assertIn("if(def.pt==='snow'&&!isOnSnow(sx,sz)){sx=-CH-80;", game)
         order = [int(speeds[name]) for name in ('motorcycle', 'car', 'atv', 'gokart', 'horse', 'scooter', 'bike')]
         self.assertEqual(order, sorted(order, reverse=True))
         taxi = read_world(Path('app/worlds/taxi.txt'))
