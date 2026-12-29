@@ -543,11 +543,11 @@ class GatewayTransport(unittest.TestCase):
         self.assertLessEqual(len(body), beta.MAX_CONTEXT_BYTES)
         return json.loads(body)['input']['messages']
 
-    def sent(self, wish, talk=()):
+    def sent(self, wish, talk=(), all_of_it=False):
         from app.backend.agent import run_agent
         seen = {}
         def provider(system, messages):
-            seen['sent'] = self.wire(system, messages)
+            seen['sent'] = [{'role': 'system', 'content': system}] * all_of_it + self.wire(system, messages)
             raise beta.IncludedError('stop', 'stop')
         with self.assertRaises(beta.IncludedError):
             run_agent('', wish, SimpleNamespace(messages=[SimpleNamespace(**m) for m in [*talk, {'role': 'user', 'content': wish}]]), None,
@@ -563,6 +563,16 @@ class GatewayTransport(unittest.TestCase):
                 shown = text[text.index('<current_game_code>'):text.index('</current_game_code>')]
                 self.assertGreater(len(shown), least)
                 self.assertLess(len(text) + len(wish.encode()) - len(wish), 183_000)  # 100,000 tokens, where the price goes up
+
+    def test_an_edit_stays_below_the_size_where_the_price_goes_up(self):
+        # Real edits have 1.88 characters per token, and from 100,000 tokens on every token costs five times as much.
+        # So a new line in the instructions takes its room from here: shorten another one before this number is raised.
+        long_talk = [{'role': role, 'content': f'{role} ' + 'x' * 30000} for role in ('user', 'assistant') * 3]
+        for wish, talk in (('Add a tree', ()), ('Add a tree', long_talk), ('A long rule. ' * 3000, long_talk)):
+            with self.subTest(wish=len(wish), talk=len(talk)):
+                rules, *rest = self.sent(wish, talk, all_of_it=True)
+                self.assertGreater(len(rules['content']), 20_000)
+                self.assertLess(sum(len(message['content']) for message in [rules, *rest]), 186_000)
 
     def test_the_oldest_messages_go_first_when_they_would_crowd_out_the_game(self):
         talk = [{'role': role, 'content': f'{number} {role} ' + 'x' * 18000} for number, role in enumerate(('user', 'assistant', 'user', 'assistant'))]
