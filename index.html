@@ -9210,8 +9210,9 @@ document.addEventListener('keydown',e=>{keys[e.code]=true;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
 });
 document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')keys._sp=false;if(e.code==='KeyF'||e.code==='KeyE')keys._fp=false});
-document.addEventListener('mousedown',e=>{if(e.button===0&&locked&&!menuOpen&&!wpnMenuOpen&&!charMenuOpen){shooting=true;keys['mouse0']=true}});
-document.addEventListener('mouseup',e=>{if(e.button===0){shooting=false;keys['mouse0']=false}});
+{let press=0; // a tap on a trackpad presses and releases in the same moment: the release waits until the game has seen the press
+document.addEventListener('mousedown',e=>{if(e.button===0&&locked&&!menuOpen&&!wpnMenuOpen&&!charMenuOpen){press++;shooting=true;keys['mouse0']=true}});
+document.addEventListener('mouseup',e=>{if(e.button===0){const mine=press;requestAnimationFrame(()=>{if(mine===press){shooting=false;keys['mouse0']=false}})}});}
 document.addEventListener('mousemove',e=>{
   if(!locked)return;
   const mx=e.movementX||0,my=e.movementY||0;
