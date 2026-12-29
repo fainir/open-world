@@ -1,61 +1,80 @@
-// What a game saves survives the next visit: a best time, the player's look, a setting. A game runs in an opaque frame and has no
-// storage of its own, so the page around it keeps one small note per game in this browser and hands it back when that game starts.
-// The server writes this file into the page itself: the note has to be there before the game loads, and a request would cost time.
+// What a game saves survives the next visit: a best time, the player's look, a setting. A game runs in a closed frame that has no
+// storage of its own, so the page around it keeps one small note per game in this browser. The note travels in the name of the
+// frame: a frame keeps its name when the game in it starts again. Every start by the page gets a new frame, so nothing of the game
+// before is left in it. The server writes this file into the page itself, because a request for it would delay the game.
 (function () {
   'use strict';
-  const PREFIX = 'ow_kept:', MOST_GAMES = 40, LONGEST = 20000;
+  const PREFIX = 'ow_kept:', ONE_GAME = 50000, ALL_GAMES = 1000000;
+  let frame = null, game = '', changes = new Map(), timer = 0;
 
-  // A note is a list of pairs of words and nothing else, whatever a game sends.
-  function tidy(text) {
-    if (typeof text !== 'string' || text.length > LONGEST) return null;
+  // A note is saved as "<time>|<pairs>". The time says which games have not been played for the longest time.
+  function read() {
     try {
-      const pairs = JSON.parse(text);
-      const good = Array.isArray(pairs) && pairs.length <= 100 &&
-        pairs.every(pair => Array.isArray(pair) && pair.length === 2 && pair.every(word => typeof word === 'string'));
-      return good ? JSON.stringify(pairs) : null;
-    } catch (error) { return null; }
+      const saved = localStorage.getItem(PREFIX + game) || '|[]';
+      return new Map(JSON.parse(saved.slice(saved.indexOf('|') + 1)));
+    } catch (error) { return new Map(); }
   }
-  // Saved as "<time>|<note>", so that the games not played for the longest time can make room.
-  function read(game) {
+  // Only what changed goes into the note, so two tabs with the same game do not undo each other.
+  function save() {
+    clearTimeout(timer); timer = 0;
+    if (!changes.size) return;
+    const note = read();
+    for (const [key, value] of changes) {
+      if (value === null) note.delete(key); else note.set(key, value);
+      if (note.size > 100 || JSON.stringify([...note]).length > ONE_GAME) note.delete(key); // what does not fit is not kept
+    }
+    changes = new Map();
     try {
-      const saved = localStorage.getItem(PREFIX + game) || '';
-      return tidy(saved.slice(saved.indexOf('|') + 1)) || '';
-    } catch (error) { return ''; }
-  }
-  function write(game, text) {
-    const note = tidy(text);
-    if (note === null) return;
-    try {
-      if (note === '[]') { localStorage.removeItem(PREFIX + game); return; }
-      Object.keys(localStorage).filter(key => key.startsWith(PREFIX) && key !== PREFIX + game)
-        .map(key => [parseInt(localStorage.getItem(key), 36) || 0, key]).sort((a, b) => b[0] - a[0])
-        .slice(MOST_GAMES - 1).forEach(old => localStorage.removeItem(old[1]));
-      localStorage.setItem(PREFIX + game, Date.now().toString(36) + '|' + note);
+      if (note.size) localStorage.setItem(PREFIX + game, Date.now().toString(36) + '|' + JSON.stringify([...note]));
+      else localStorage.removeItem(PREFIX + game);
+      let room = ALL_GAMES;
+      Object.keys(localStorage).filter(key => key.startsWith(PREFIX)).map(key => [key, localStorage.getItem(key)])
+        .sort((a, b) => parseInt(b[1], 36) - parseInt(a[1], 36))
+        .forEach(([key, text]) => { if ((room -= text.length) < 0) localStorage.removeItem(key); });
     } catch (error) { /* storage is full or switched off: the game goes on without it */ }
   }
-
-  const plain = text => text.replace(/[&"'<>]/g, sign => '&#' + sign.charCodeAt(0) + ';');
-  // Two ways into a game: after the # of its address, which no server ever sees, or a tag in front of a private version.
-  function address(path, game) {
-    const note = read(game || path);
-    return path + (note ? '#ow-kept=' + encodeURIComponent(note) : '');
+  // Pairs of a word and what is saved under it now, null when it was removed. Anything else a game sends counts as nothing.
+  function pairs(text) {
+    try {
+      const list = typeof text === 'string' && text.length < 4000000 ? JSON.parse(text) : [];
+      return Array.isArray(list) && list.length <= 200 && list.every(pair => Array.isArray(pair) && pair.length === 2 &&
+        typeof pair[0] === 'string' && (pair[1] === null || typeof pair[1] === 'string')) ? list : [];
+    } catch (error) { return []; }
   }
-  const tag = game => '<meta name="ow-kept" data-game="' + plain(game) + '" content="' + plain(read(game)) + '">';
-  // Only the frame itself may write, and only the note of the game this page is showing.
-  function listen(frame, shown) {
-    let waiting = null, timer = 0;
-    const save = () => { clearTimeout(timer); timer = 0; if (waiting) write(waiting[0], waiting[1]); waiting = null; };
-    addEventListener('message', event => {
-      const sent = event.data;
-      if (!event.source || event.source !== frame.contentWindow || !sent || sent.type !== 'ow-keep' || sent.game !== shown()) return;
-      waiting = [sent.game, sent.note];
-      if (!timer) timer = setTimeout(save, 250);
-    });
-    addEventListener('pagehide', save);
-  }
-  window.OWKept = { address, tag, listen };
+  addEventListener('message', event => {
+    const sent = event.data;
+    // Only the frame of this page may write, and only into the note of the game that this page started in it.
+    if (!frame || !event.source || event.source !== frame.contentWindow || !sent || sent.type !== 'ow-keep' || sent.game !== game) return;
+    if (sent.changes === null) { // it broke while it started: the next start goes without the note
+      changes = new Map();
+      try { localStorage.removeItem(PREFIX + game); } catch (error) { /* nothing was kept */ }
+      return;
+    }
+    for (const [key, value] of pairs(sent.changes)) if (changes.size < 200 || changes.has(key)) changes.set(key, value);
+    if (changes.size && !timer) timer = setTimeout(save, 250);
+  });
+  addEventListener('pagehide', save);
 
-  // The page of a shared game has nothing else to wait for: start the game.
-  const frame = document.getElementById('ow-game'), game = frame && frame.getAttribute('data-game');
-  if (game) { listen(frame, () => game); frame.src = address(game); }
+  // A new frame for this game, in place of the one that is there. The caller says what it loads.
+  function start(path) {
+    save();
+    const old = document.getElementById('ow-game');
+    game = path; frame = old.cloneNode(false);
+    frame.removeAttribute('src'); frame.removeAttribute('srcdoc');
+    frame.name = 'ow-kept ' + game + ' ' + JSON.stringify([...read()]);
+    old.replaceWith(frame);
+    return frame;
+  }
+  // The notes of all games whose address begins like this, and nothing more from the one that runs.
+  function forget(address) {
+    if (game.startsWith(address)) { changes = new Map(); frame = null; }
+    try {
+      Object.keys(localStorage).filter(key => key.startsWith(PREFIX + address)).forEach(key => localStorage.removeItem(key));
+    } catch (error) { /* nothing was kept */ }
+  }
+  window.OWKept = { start, forget };
+
+  // The page of a shared game has nothing else to wait for.
+  const path = document.getElementById('ow-game').getAttribute('data-game');
+  if (path) start(path).src = path;
 })();

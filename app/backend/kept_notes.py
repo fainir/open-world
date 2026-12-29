@@ -3,7 +3,7 @@
 A game always runs with an opaque origin, so the browser gives it no storage. It used to get an empty one in memory, and a
 best time was gone after every reload. Now the page around the game keeps one small note per game in the player's own browser
 (app/static/js/kept.js) and hands it back when that game starts again. Nothing of it reaches the server, and no game can read
-the note of another one: the page picks the note by the game it shows, not by what the game says.
+or write the note of another one: the page picks the note by the game it started, not by what the game says.
 """
 import base64
 import hashlib
@@ -15,35 +15,35 @@ _PAGE_SIDE = (Path(__file__).resolve().parents[1] / 'static' / 'js' / 'kept.js')
 ON_THE_PAGE = '<script>' + _PAGE_SIDE + '</script>'
 ON_THE_PAGE_CSP = "'sha256-" + base64.b64encode(hashlib.sha256(_PAGE_SIDE.encode('utf-8')).digest()).decode('ascii') + "'"
 
-# In front of every game, before any of its own code. localStorage starts with the note and reports each change; sessionStorage
-# stays in memory. window.name carries the note over a restart of the game itself (many games start again with location.reload()):
-# it names the game it belongs to, and this script empties it before another game in the same frame can look.
-IN_THE_GAME = '''<script>(function(){
-const LONGEST=20000,tag=document.querySelector('meta[name="ow-kept"]'),game=tag?tag.dataset.game:location.pathname,mark='ow-kept '+game+' ';
-let note='',first=[],last=-500,timer=0,soon=false;
-const tell=()=>{timer=0;last=performance.now();if(parent===window)return;parent.postMessage({type:'ow-keep',game,note},'*');
-  // Firefox opens the frame's last address again when the page around it is reloaded.
-  if(!tag)try{history.replaceState(history.state,'','#ow-kept='+encodeURIComponent(note))}catch{}};
-const changed=values=>{if(soon)return;soon=true;queueMicrotask(()=>{soon=false;
-  // Without ow_build: the base game marks its own file with it and starts again when it differs. Small things first, so that
-  // a best time stays even when a game saves more than there is room for.
-  let room=LONGEST-2;
-  const kept='['+[...values].filter(pair=>pair[0]!=='ow_build').map(pair=>JSON.stringify(pair)).sort((a,b)=>a.length-b.length)
-    .filter(pair=>(room-=pair.length+1)>=0).join()+']';
-  if(kept===note)return;
-  note=kept;window.name=mark+note;if(!timer)timer=setTimeout(tell,Math.max(0,last+500-performance.now()))})};
-try{const restarted=window.name.startsWith(mark);
-  const text=restarted?window.name.slice(mark.length):tag?tag.content:location.hash.startsWith('#ow-kept=')?decodeURIComponent(location.hash.slice(9)):'';
-  if(!restarted)window.name='';
-  if(text){first=JSON.parse(text).map(pair=>[String(pair[0]),String(pair[1])]);note=text;if(restarted)timer=setTimeout(tell,0)}
-}catch{first=[];note=''}
-// A game that breaks while it starts gets a clean start the next time: what it saved may be the reason.
-const broken=event=>{if(!event.error)return;removeEventListener('error',broken);note='[]';window.name=mark+note;tell()};
-if(first.length){addEventListener('error',broken);addEventListener('load',()=>setTimeout(()=>removeEventListener('error',broken),10000))}
-const store=(values,changed)=>({getItem:key=>values.get(String(key))??null,
-  setItem(key,value){key=String(key);value=String(value);if(key.length+value.length>16384||(values.size>=100&&!values.has(key)))throw new Error('Game preference limit');values.set(key,value);changed(values)},
-  removeItem(key){values.delete(String(key));changed(values)},clear(){values.clear();changed(values)},
+# In front of every game, before any of its own code. The name of the frame holds the note: "ow-kept <game> <pairs>". It stays
+# when the game starts itself again, in whatever way. A game that does not find its own name keeps things in memory only and
+# reports nothing, so it can never replace a note it has not seen.
+IN_THE_GAME = r'''<script>(function(){
+const page=parent,given=/^ow-kept (\S+) (.*)$/s.exec(window.name);
+let mine=!!given&&page!==window&&(location.protocol==='about:'||given[1]===location.pathname),saved=new Map(),soon=false;
+if(mine){try{saved=new Map(JSON.parse(given[2]))}catch{}}else window.name='';
+const clean=!saved.size,changed=new Set(),tell=changes=>page.postMessage({type:'ow-keep',game:given[1],changes},'*');
+const carry=pairs=>{window.name='ow-kept '+given[1]+' '+JSON.stringify(pairs)};
+const change=key=>{
+  if(!mine||key==='ow_build')return; // the base game marks its own file with it and starts again when it differs
+  changed.add(key);if(soon)return;soon=true;
+  queueMicrotask(()=>{soon=false;if(!mine)return;carry([...saved].filter(pair=>pair[0]!=='ow_build'));
+    tell(JSON.stringify([...changed].map(key=>[key,saved.get(key)??null])));changed.clear()})};
+const store=(values,change)=>({getItem:key=>values.get(String(key))??null,
+  setItem(key,value){key=String(key);value=String(value);if(values.get(key)===value)return;
+    if(key.length+value.length>16384||(values.size>=100&&!values.has(key)))throw new Error('Game preference limit');values.set(key,value);change(key)},
+  removeItem(key){key=String(key);if(values.delete(key))change(key)},clear(){const keys=[...values.keys()];values.clear();keys.forEach(change)},
   key:index=>[...values.keys()][index]??null,get length(){return values.size}});
+const local=store(saved,change);
 for(const kind of ['localStorage','sessionStorage']){try{window[kind].getItem('__ow_storage_probe')}catch{
-  Object.defineProperty(window,kind,{value:kind==='localStorage'?store(new Map(first),changed):store(new Map(),()=>{})})}}
+  Object.defineProperty(window,kind,{value:kind==='localStorage'?local:store(new Map(),()=>{})})}}
+// What a game saved may be the reason why it breaks while it starts. After two such starts in a row the next one goes without it, so
+// reloading repairs the game. One does not count, the network may have failed, and neither does a graphics card that refuses.
+// A game that breaks with nothing saved breaks anyway: that is remembered until a start goes well, and its errors do not count.
+const mark='ow_breaks',before=saved.get(mark);let broke=false;
+const watch=event=>{const why=event.error||event.reason;
+  if(broke||!mine||!why||why instanceof DOMException||/WebGL/.test(why.message))return;broke=true;
+  if(clean)local.setItem(mark,'0');else if(!before)local.setItem(mark,'1');else if(before==='1'){carry([]);tell(null);mine=false}};
+const kinds=['error','unhandledrejection'];kinds.forEach(kind=>addEventListener(kind,watch));
+addEventListener('load',()=>setTimeout(()=>{kinds.forEach(kind=>removeEventListener(kind,watch));if(!broke&&before)local.removeItem(mark)},10000));
 })();</script>'''

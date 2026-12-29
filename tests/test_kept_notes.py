@@ -45,7 +45,7 @@ class KeptNotes(unittest.IsolatedAsyncioTestCase):
         r = await self.client.get('/')
         self.assertEqual(r.text.count(ON_THE_PAGE), 1)
         self.assertLess(r.text.index('id="ow-game"'), r.text.index(ON_THE_PAGE))
-        self.assertLess(r.text.index(ON_THE_PAGE), r.text.index('OWKept.listen($('))
+        self.assertLess(r.text.index(ON_THE_PAGE), r.text.index('OWKept.start(url)'))
 
     async def test_every_game_gets_its_note_before_its_own_code(self):
         for path in ['/game/shared/' + self.version.share_slug, '/game/base', '/game/base?autoplay=1']:
@@ -54,9 +54,7 @@ class KeptNotes(unittest.IsolatedAsyncioTestCase):
             self.assertLess(r.text.index(IN_THE_GAME), r.text.index('<html'), path)
             self.assertNotIn('<script', r.text[:r.text.index(IN_THE_GAME)], path)
 
-    def test_both_sides_agree_and_stay_one_script(self):
-        limit = re.findall(r'LONGEST ?= ?(\d+)', ON_THE_PAGE) + re.findall(r'LONGEST=(\d+)', IN_THE_GAME)
-        self.assertEqual(limit, ['20000', '20000'])
+    def test_both_sides_stay_one_script(self):
         for text in (ON_THE_PAGE, IN_THE_GAME):
             self.assertEqual((text.lower().count('<script'), text.lower().count('</script'), text.count('<!--')), (1, 1, 0))
 
