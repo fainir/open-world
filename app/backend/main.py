@@ -1307,7 +1307,7 @@ def serve_game_version(version_id: str, request: Request, db: Session = Depends(
     path = os.path.join(VERSIONS_DIR, version.file_path)
     if not os.path.isfile(path):
         raise HTTPException(404, "Version not found")
-    return game_response(path, base_demo=_is_published_demo(version), in_editor=True)
+    return game_response(path, base_demo=_is_published_demo(version))
 
 
 @app.get("/game/shared/{share_slug}")

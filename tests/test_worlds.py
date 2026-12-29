@@ -14,7 +14,6 @@ from test_security import _Document
 import httpx
 from app.backend import main, worlds as ready
 from app.backend.database import SessionLocal, init_db
-from app.backend.editor_buttons import BELOW_THE_BUTTONS, clear_of_the_buttons
 from app.backend.models import ChatSession, GameVersion, User
 from app.backend.readable_messages import readable_messages
 from app.backend.upright_phone import steered_upright
@@ -186,18 +185,6 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(ready.list_picture(other))
         small = [await self.client.get(f'/api/store/versions?limit=5&page={page}&sort=picks') for page in range(3)]
         self.assertEqual([row['share_slug'] for page in small for row in page.json()['versions']], [row['share_slug'] for row in lists['picks'][:15]])
-
-    async def test_only_the_editor_moves_a_game_below_its_buttons(self):
-        main._add_worlds()
-        world = ready.world_id('taxi')
-        in_editor = (await self.client.get(f'/game/version/{world}')).text
-        self.assertEqual(in_editor.count(BELOW_THE_BUTTONS), 1)
-        self.assertTrue(in_editor.endswith(BELOW_THE_BUTTONS + in_editor[in_editor.rindex('</body>'):]))
-        for address in ('/game/shared/taxi', '/game/base'):
-            page = await self.client.get(address)
-            self.assertEqual(page.status_code, 200)
-            self.assertNotIn(BELOW_THE_BUTTONS, page.text, address)
-        self.assertEqual(clear_of_the_buttons('<p>no end'), '<p>no end' + BELOW_THE_BUTTONS)
 
     async def test_a_link_to_a_world_shows_that_world(self):
         main._add_worlds()

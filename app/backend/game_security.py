@@ -5,7 +5,6 @@ from urllib.parse import quote
 from fastapi.responses import HTMLResponse
 
 from app.backend.base_game_startup import with_base_startup
-from app.backend.editor_buttons import clear_of_the_buttons
 from app.backend.quick_start import is_known_city, with_quick_start
 from app.backend.readable_messages import readable_messages
 from app.backend.short_clicks import short_clicks_count
@@ -131,7 +130,7 @@ SHARED_PAGE_STYLE = (
 FLIGHT_TIP = "if(locked)showTip(isMobile?'Flying from the mountains!"
 
 
-def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False, in_editor=False):
+def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False):
     html = Path(path).read_text(encoding='utf-8')
     city = guide and is_known_city(html)
     if base_demo:
@@ -144,8 +143,6 @@ def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False
     # A changed game may start on foot, and then nobody is flying.
     html = html.replace(FLIGHT_TIP, FLIGHT_TIP.replace('locked', 'locked&&isFlying'), 1)
     html = html.replace(legacy_store, "if(parent===window)location.href='/';else parent.postMessage({type:'ow-open-store'},'*');")
-    if in_editor:
-        html = clear_of_the_buttons(html)
     return HTMLResponse('<!doctype html>' + head + EPHEMERAL_STORAGE + html, headers={
         "Content-Security-Policy": GAME_CSP,
         "Cache-Control": "private, no-store",
