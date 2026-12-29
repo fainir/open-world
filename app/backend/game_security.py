@@ -8,6 +8,7 @@ from app.backend.base_game_startup import with_base_startup
 from app.backend.editor_buttons import clear_of_the_buttons
 from app.backend.quick_start import is_known_city, with_quick_start
 from app.backend.readable_messages import readable_messages
+from app.backend.short_clicks import short_clicks_count
 from app.backend.upright_phone import steered_upright
 from app.backend.vehicle_starts import vehicles_where_they_work
 from app.backend.wish_start import looks_for_the_wish
@@ -135,7 +136,7 @@ def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False
     city = guide and is_known_city(html)
     if base_demo:
         html = with_base_startup(html, autoplay=autoplay, guide=guide)
-    html = looks_for_the_wish(vehicles_where_they_work(readable_messages(steered_upright(with_quick_start(html, city=city)))))
+    html = looks_for_the_wish(vehicles_where_they_work(short_clicks_count(readable_messages(steered_upright(with_quick_start(html, city=city))))))
     legacy_store = """fetch('/api/store/random-slug').then(r=>r.json()).then(d=>{
           if(d.share_slug)window.location.href='/shared/'+d.share_slug;
           else showTip('No published games yet!');
@@ -168,7 +169,7 @@ WITHOUT_SCRIPT = '''<noscript><style>.ow-words{position:fixed;inset:0;z-index:10
 <li>Play on a computer with keyboard and mouse, or on a phone with an on-screen stick and buttons.</li></ul>
 <h2>What it costs</h2>
 <p>Playing is free. A limited number of AI edits is included while the beta runs. For more you can use your own Anthropic key, and Anthropic bills you. OpenWorld sells no paid plan. <a href="/terms">Terms and costs</a></p>
-<p><a href="/worlds">Open worlds to play now</a><br><a href="/open-world-driving-game">Open world driving game</a><br><a href="/ai-open-world-game-maker">AI open world game maker</a><br><a href="/open-world-browser-games">11 free open world browser games, tested</a><br><a href="/rosebud-alternative">OpenWorld compared with Rosebud AI</a><br><a href="https://github.com/fainir/open-world">Source code on GitHub</a><br><a href="/privacy">Privacy</a><br><a href="/contact">Contact</a></p></div></div></noscript>'''
+<p><a href="/worlds">Open worlds to play now</a><br><a href="/open-world-driving-game">Open world driving game</a><br><a href="/ai-open-world-game-maker">AI open world game maker</a><br><a href="/open-world-browser-games">12 free open world browser games, tested</a><br><a href="/rosebud-alternative">OpenWorld compared with Rosebud AI</a><br><a href="https://github.com/fainir/open-world">Source code on GitHub</a><br><a href="/privacy">Privacy</a><br><a href="/contact">Contact</a></p></div></div></noscript>'''
 
 
 def studio_shell(overlay):

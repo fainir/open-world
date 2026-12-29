@@ -9,6 +9,7 @@ Each game was opened in Chrome on a Mac, and again in a touch screen of 812 x 37
 | Game | Computer | Phone-sized screen | MB |
 |---|---|---|---|
 | OpenWorld | flying at once | plays, stick and buttons | 0.4 measured, 0.47 added up file by file |
+| Snowboardia (29 December) | start screen after opening; "Buttons", "Open world" and "Ride on": on the snow, every region open from the start, 34 places to find | same, with a stick and the buttons Jump, Fast, Grab, Spread | 0.61 until the start screen, 0.84 on the snow |
 | Slow Roads | driving a country road after "begin" (owner's Chrome) | start page, then stopped at "Loading vehicle" with 403 answers and a bot check for the headless browser, so not judged | 11.9 |
 | GeoFS | on the runway, 508 to 556 pilots online | on the runway behind a Google sign-in box; closing it leaves the runway, the gauges and the menus. No take-off tried | 18.7 |
 | fly.pieter.com | cockpit after a name and a choice of 8: Cessna 172, F-16, Cyberpink (a car), A-10, Alien Triangle, Apache, AA Tank, Airbus A320 | same, with a stick | 18.2 |
@@ -22,7 +23,7 @@ Each game was opened in Chrome on a Mac, and again in a touch screen of 812 x 37
 | Hordes.io | only "Sign up" | | not listed |
 | Duskmere | "Create a free account" | | not listed |
 
-None of the eleven made us create an account.
+None of the twelve made us create an account.
 
 Seen on screen: Slow Roads' start page says "endless driving zen" and the road runs through countryside. fly.pieter.com shows other players, messages about who shot down whom, and advert billboards in the world. Messenger is a tiny planet drawn like a comic, with parcels to deliver. Summer Afternoon is a small sunny town. Bruno Simon's world has a toy truck. Minecraft Classic shows nine block slots. Vectaria.io shows other players and a chat. CrazyGames shows adverts around Madalin Stunt Cars 2. OpenWorld's city, beach, mountains and editing by typing are our own product facts; no edit was made in this test.
 

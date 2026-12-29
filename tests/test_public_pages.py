@@ -176,7 +176,7 @@ class OpenWorldBrowserGames(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(href == '/' or href.startswith('https://'), href)
 
     async def test_page_says_who_made_it_and_how_it_was_tested(self):
-        for text in ('The first one, OpenWorld, is ours.', 'made by us', 'nobody paid to be listed',
+        for text in ('The first two, OpenWorld and Snowboardia, are ours.', 'made by us', 'We make OpenWorld and Snowboardia, and nobody paid to be listed',
                      'Tested on 26 December 2026', 'not affiliated with them'):
             self.assertIn(text, self.response.text)
         for dash in DASHES:
