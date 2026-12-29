@@ -16,6 +16,9 @@ typed: a friend tried it and said: it skis by itself, there is nothing to do. ma
 typed: now it is a real race! some small things. when i hold the brake to look at the view i am put back on the run: that must never happen while i brake. on my phone it says E puts the skis on, there the button is called ENTER. the clock must go on while my skis are off or i sit in something else, now i can cheat. on my phone the full screen button covers the gates: put speed, time, gates and best at the top left. boost and shift do nothing, let them crouch like W. and before i press start i see skyscrapers: show my skier in the start gate on top of the mountain with the run below
 typed: i see the next gate too late when i am fast: make the poles and flags twice as big and let the next gate glow bright orange, so that i know from far away where to go. when i am between the trees the camera sits in the branches and i do not see my skier: lift it high above the trees then until i am out again. when i take the skis off and walk backwards the camera is inside my body: while i walk it should stay as far behind me as in the city. and when i walk over a ski jump i sink into the snow up to my chest
 typed: the camera above the trees is great! but the orange glow stays at the very first gate forever: that gate stands beside the start and nobody can ride through it. take this gate away, and let the glow always jump to the next gate that is still in front of me, also when i missed one. on the start screen there is a big black hole in the sky. and the line how to steer comes twice at the start, once is enough
+typed: my friend rides a second time now! but the finish is only a line of text and i am off again before i can read it. behind the arch the skis should brake by themselves and i stand still in front of the red ring. then a card shows my time, how many gates i hit, the seconds for missed gates, my tricks and my longest flight, and NEW BEST when it is one. it stays there until i press SPACE, or JUMP on my phone: then i start again at the top, with 0 points. i can also ski on into the city, then the card goes away. and my skier has a machine gun in his hand: put it away while i am on skis
+typed: the finish card is great! three things. i was still steering when i crossed the line and the card was gone before i could read it: keep it until i stand still, and after that only W or the stick pushed up takes it away. when i ski through the red ring it should take me up to the top again like before, with 0 points. and i fly 10 metres high over the bumps but FLIP says tricks count only off a ski jump: let a trick count whenever i am more than two metres above the snow, off a jump or a bump. tell me about the tricks just before the first ski jump, not at the start
+typed: perfect finish now! only the tricks line on the card gets very long when i do many: count them, like TRICKS 14: 9 FRONT FLIP, 5 SPIN, and keep the card small enough for a phone
 
 <<<SEARCH
 <title>Open World</title>
@@ -43,7 +46,7 @@ function skiJumpH(x,z){let h=0;for(const j of SKI_JUMPS){const dx=x-j.x,dz=z-j.z
 const SKI_TRICKS=[['FRONT FLIP',0,Math.PI*2],['BACK FLIP',0,-Math.PI*2],['360 SPIN',1,Math.PI*2],['BARREL ROLL',2,Math.PI*2]];
 let skiBump=0,skiAir=false,skiJumpSX=0,skiJumpSZ=0,skiSpinT=0,skiSpinDef=null,skiTrickI=0;
 // a trick only counts in the air, and gives 200 points once per press
-function skiTrick(n){if(!skiOn||onGround||skiSpinT>0)return;if(!skiAir){showTip('Tricks count only off a ski jump');return}const d=SKI_TRICKS[n];skiSpinDef=d;skiSpinT=.7;score+=200;showTip(d[0]+'! +200')}
+function skiTrick(n){if(!skiOn||onGround||skiSpinT>0)return;if(P.y-getH(P.x,P.z)-skiJumpH(P.x,P.z)<=2){showTip('Tricks count only more than 2 m above the snow');return}const d=SKI_TRICKS[n];skiSpinDef=d;skiSpinT=.7;score+=200;skiTrickNames.push(d[0]);showTip(d[0]+'! +200')}
 document.addEventListener('keydown',e=>{if(skiOn&&/^Digit[1-4]$/.test(e.code))skiTrick(+e.code.slice(5)-1)});
 document.getElementById('btn-trick').addEventListener('touchstart',e=>{if(skiOn){e.stopImmediatePropagation();skiTrick(skiTrickI=(skiTrickI+1)%4)}},{passive:true});
 // ══════════════ SKI RESORT (far west-northwest, -2800,1000) ══════════════
@@ -126,6 +129,11 @@ document.getElementById('btn-trick').addEventListener('touchstart',e=>{if(skiOn)
   cam.position.lerp(ideal,1-Math.pow(.01,dt));
 ===
   if(skiOn)cam.position.copy(ideal);else{cam.position.lerp(ideal,1-Math.pow(.01,dt));if(!isFlying&&!cv&&Math.hypot(cam.position.x-P.x,cam.position.z-P.z)<camD*.8)cam.position.copy(ideal)}
+>>>SEARCH
+<<<SEARCH
+  gunG.visible=charG.visible;
+===
+  gunG.visible=charG.visible&&!skiOn;
 >>>SEARCH
 <<<SEARCH
 let introTime=0;
@@ -261,6 +269,9 @@ function skiBuild(){
   skiBigEl=document.createElement('div');
   skiBigEl.style.cssText='position:fixed;top:32%;left:5%;width:90%;text-align:center;font-size:34px;font-weight:700;font-family:monospace;color:#fff;text-shadow:0 2px 8px #000;display:none;pointer-events:none;z-index:6';
   document.body.appendChild(skiBigEl);
+  skiCardEl=document.createElement('div');
+  skiCardEl.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(86%,440px);box-sizing:border-box;padding:16px 22px;background:rgba(0,0,0,.8);border:2px solid #ffd23a;border-radius:12px;color:#fff;font:700 18px monospace;text-align:center;text-shadow:0 1px 3px #000;display:none;pointer-events:none;z-index:6';
+  document.body.appendChild(skiCardEl);
   // finish arch: the point found above, across the run
   const fq=dense[fI],fa=pts[fSeg],fb=pts[fSeg+1],fL=Math.hypot(fb[0]-fa[0],fb[1]-fa[1]);
   const skiFin={x:fq[0],z:fq[1],cx:fq[0],cz:fq[1],dx:(fb[0]-fa[0])/fL,dz:(fb[1]-fa[1])/fL};
@@ -299,15 +310,17 @@ function skiInit(){
   skiPrevX=P.x;skiPrevZ=P.z;
   for(const g of skiGates)g.hit=false;
   skiRun=false;skiDone=false;skiRaceT=0;skiPenalty=0;skiBigEl.style.display='none';skiLastGate=null;skiIdleT=0;skiFree=false;skiStallT=0;skiRefX=P.x;skiRefZ=P.z;skiCount=3;skiGoT=0;
-  skiSkis.forEach(k=>k.visible=true);skiAir=false;skiSpinT=0;skiBump=0;
+  skiSkis.forEach(k=>k.visible=true);skiAir=false;skiSpinT=0;skiBump=0;skiTrickNames=[];skiFlyMax=0;skiCard=false;skiMvPrev=false;if(skiCardEl)skiCardEl.style.display='none';
   skiHudEl.style.display='block';skiHudEl.textContent=`GATES 0/${skiGates.length}`;
   skiShowNext();
 }
-function skiOff(){skiOn=false;skiAir=false;skiSkis.forEach(k=>k.visible=false);skiHudEl.style.display='none';skiBigEl.style.display='none';charG.scale.y=1;showTip(`Skis off - ${isMobile?'ENTER':'E'} puts them on in the snow`)}
+function skiOff(){skiOn=false;skiAir=false;skiCard=false;if(skiCardEl)skiCardEl.style.display='none';skiSkis.forEach(k=>k.visible=false);skiHudEl.style.display='none';skiBigEl.style.display='none';charG.scale.y=1;showTip(`Skis off - ${isMobile?'ENTER':'E'} puts them on in the snow`)}
 function skiOnAgain(){skiOn=true;skiSkis.forEach(k=>k.visible=true);skiHudEl.style.display='block';showTip(`Skis on - ${isMobile?'ENTER':'E'} takes them off`)}
 // fir trees on the run (x, z, scale in threes) and what the skis do when they hit one
 const skiTrees=[];let skiSlowT=0,skiTreeCD=0,skiTipJ=false,skiIdleT=0,skiLastGate=null,skiFree=false,skiStallT=0,skiRefX=0,skiRefZ=0,skiCount=0,skiGoT=0;
 let skiGlow=[],skiCamLift=0;
+let skiCardEl=null,skiCard=false,skiMvPrev=false,skiTrickNames=[],skiFlyMax=0;
+function skiTrickTally(){const c={};for(const n of skiTrickNames)c[n]=(c[n]||0)+1;return Object.keys(c).sort((a,b)=>c[b]-c[a]).map(n=>c[n]+' '+n).join(', ')}
 // the skis hit a fir inside its foliage: snow falls, the skier bounces off at 20 km/h
 function skiTreeHit(dt){
   skiSlowT=Math.max(0,skiSlowT-dt);skiTreeCD=Math.max(0,skiTreeCD-dt);
@@ -335,6 +348,11 @@ function skiStep(dt){
     const how=`<div style="font-size:18px;margin-top:6px">${isMobile?'Joystick steers through the gates, UP goes faster':'A/D steer through the gates, W goes faster'}</div>`;
     if(skiCount>0){skiBigEl.innerHTML=Math.ceil(skiCount)+how;return}
     skiRun=true;skiGoT=.8;skiBigEl.innerHTML='GO!'+how;return}
+  const mvNow=kU(),mvEdge=mvNow&&!skiMvPrev;skiMvPrev=mvNow;
+  if(skiCard){
+    if(mvEdge&&Math.hypot(hVel.x,hVel.y)<.5){skiCard=false;skiCardEl.style.display='none'} // once you stand still, W or the stick up takes the card away
+    else if(spaceJust){spaceJust=false;score=0;comboCount=0;skiInit();return} // SPACE or JUMP: back to the top with 0 points
+  }
   const jump=spaceJust;spaceJust=false;
   skiPrevX=P.x;skiPrevZ=P.z;
   const gx=(getH(P.x+1,P.z)-getH(P.x-1,P.z))/2,gz=(getH(P.x,P.z+1)-getH(P.x,P.z-1))/2,slope=Math.hypot(gx,gz);
@@ -344,7 +362,7 @@ function skiStep(dt){
   // steer with left and right; with no steer key the skis run themselves toward the next gate
   if(kL())yaw+=1.6*dt;
   else if(kR())yaw-=1.6*dt;
-  else if(!off&&skiSlowT<=0){const ng=skiDone?{cx:skiRing.position.x,cz:skiRing.position.z}:skiGates.find(g=>((P.x-g.cx)*g.dx+(P.z-g.cz)*g.dz)<0)||skiArch;let df=Math.atan2(-(ng.cx-P.x),-(ng.cz-P.z))-yaw;df=Math.atan2(Math.sin(df),Math.cos(df));yaw+=clamp(df,-1.2*dt,1.2*dt)}
+  else if(!off&&skiSlowT<=0&&!skiDone){const ng=skiGates.find(g=>((P.x-g.cx)*g.dx+(P.z-g.cz)*g.dz)<0)||skiArch;let df=Math.atan2(-(ng.cx-P.x),-(ng.cz-P.z))-yaw;df=Math.atan2(Math.sin(df),Math.cos(df));yaw+=clamp(df,-1.2*dt,1.2*dt)}
   // beside the run with no key pressed: the skis turn downhill by themselves
   else if(off&&slope>.01){const df0=Math.atan2(gx,gz)-yaw,df=Math.atan2(Math.sin(df0),Math.cos(df0));yaw+=clamp(df,-1.2*dt,1.2*dt)}
   const fx=-Math.sin(yaw),fz=-Math.cos(yaw),up=kU()||!!(keys['ShiftLeft']||keys['ShiftRight']),down=kD(); // Shift boosts and crouches like W
@@ -358,22 +376,25 @@ function skiStep(dt){
   // the clock starts when the skis start to slide; on the run they never drop below 40 km/h unless braking
   if(!skiRun&&!skiDone&&hVel.length()>1)skiRun=true;
   // the clock runs in update(), with the skis on or off
-  vf=clamp(vf,skiSlowT>0||off||down||!(skiRun||skiDone)?0:11.1,skiSlowT>0?5.56:up?36.1:22.2);
+  if(skiCard){const toRing=-((P.x-skiRing.position.x)*skiRing.userData.dx+(P.z-skiRing.position.z)*skiRing.userData.dz);vf=Math.max(0,Math.min(vf-14*dt,0.8*(toRing-6)))} // after the finish the skis brake by themselves and stop in front of the red ring
+  vf=clamp(vf,skiSlowT>0||off||down||!skiRun?0:11.1,skiSlowT>0?5.56:up?36.1:22.2);
   hVel.set(fx*vf+fz*vl,fz*vf-fx*vl);
   const nx=P.x+hVel.x*dt,nz=P.z+hVel.y*dt;
   if(colBldgY(nx,nz,P.y,1))hVel.set(0,0);else{P.x=nx;P.z=nz}
   skiTreeHit(dt);
+  // through the red ring behind the arch: back to the top with 0 points
+  if(skiDone&&((skiPrevX-skiRing.position.x)*skiRing.userData.dx+(skiPrevZ-skiRing.position.z)*skiRing.userData.dz)<0&&((P.x-skiRing.position.x)*skiRing.userData.dx+(P.z-skiRing.position.z)*skiRing.userData.dz)>=0){score=0;comboCount=0;skiInit();return}
   // standing still for 3 s without braking: back on the run at the last gate passed, looking down the run
   skiIdleT=hVel.length()<.5&&!down?skiIdleT+dt:0;
   if(down||Math.hypot(P.x-skiRefX,P.z-skiRefZ)>=20){skiRefX=P.x;skiRefZ=P.z;skiStallT=0}else skiStallT+=dt;
   // standing still for 3 s, or less than 20 m further in 5 s: back on the run at the last gate
-  if(skiIdleT>=3||skiStallT>=5){const g=skiLastGate||skiGates[0];skiIdleT=0;skiStallT=0;skiFree=false;skiRefX=g.x;skiRefZ=g.z;P.set(g.x,getH(g.x,g.z)+.1,g.z);yaw=Math.atan2(-g.dx,-g.dz);hVel.set(0,0);V.set(0,0,0);onGround=true;showTip('Back on the run');return}
+  if(!skiDone&&(skiIdleT>=3||skiStallT>=5)){const g=skiLastGate||skiGates[0];skiIdleT=0;skiStallT=0;skiFree=false;skiRefX=g.x;skiRefZ=g.z;P.set(g.x,getH(g.x,g.z)+.1,g.z);yaw=Math.atan2(-g.dx,-g.dz);hVel.set(0,0);V.set(0,0,0);onGround=true;showTip('Back on the run');return}
   // ride the snow, jump and land
   const jb=skiJumpH(P.x,P.z),gh=getH(P.x,P.z)+jb;
   // leaving the lip: a 2.2 s flight that tops out about 4 m above the lip, 40 to 60 m at 80 km/h
   if(onGround&&skiBump>.5&&jb<.5){V.y=SKI_FLY_G*1.1;onGround=false;skiAir=true;skiJumpSX=P.x;skiJumpSZ=P.z}
   skiBump=jb;
-  if(!skiTipJ&&Math.hypot(P.x-SKI_JUMPS[0].x,P.z-SKI_JUMPS[0].z)<25){skiTipJ=true;showTip(isMobile?'Ski jump: in the air tap FLIP to flip, spin or roll, 200 each':'Ski jump: in the air press 1 flip, 2 back flip, 3 spin, 4 roll, 200 each')}
+  if(!skiTipJ&&Math.hypot(P.x-SKI_JUMPS[0].x,P.z-SKI_JUMPS[0].z)<30&&(P.x-SKI_JUMPS[0].x)*SKI_JUMPS[0].ux+(P.z-SKI_JUMPS[0].z)*SKI_JUMPS[0].uz<0){skiTipJ=true;showTip(isMobile?'Ski jump: in the air tap FLIP to flip, spin or roll, 200 each':'Ski jump: in the air press 1 flip, 2 back flip, 3 spin, 4 roll, 200 each')}
   if(jump&&onGround){V.y=11;onGround=false}
   if(onGround&&P.y<=gh+.3&&V.y<=0){P.y=gh;V.y=0}
   else{
@@ -381,7 +402,7 @@ function skiStep(dt){
     if(P.y<=gh&&V.y<=0){P.y=gh;if(V.y<-12)hVel.multiplyScalar(.85);V.y=0;onGround=true}
     else onGround=false;
   }
-  if(skiAir&&onGround){skiAir=false;const dm=Math.hypot(P.x-skiJumpSX,P.z-skiJumpSZ);skiBigEl.textContent=`FLEW ${dm.toFixed(0)} m`;skiBigEl.style.display='block';clearTimeout(skiBigTO);skiBigTO=setTimeout(()=>{skiBigEl.style.display='none'},3000)}
+  if(skiAir&&onGround){skiAir=false;const dm=Math.hypot(P.x-skiJumpSX,P.z-skiJumpSZ);skiFlyMax=Math.max(skiFlyMax,dm);skiBigEl.textContent=`FLEW ${dm.toFixed(0)} m`;skiBigEl.style.display='block';clearTimeout(skiBigTO);skiBigTO=setTimeout(()=>{skiBigEl.style.display='none'},3000)}
   skiFx(dt,vl,onGround);
   // crossing a gate between its poles
   for(const g of skiGates){
@@ -395,17 +416,18 @@ function skiStep(dt){
   }
   // passing the finish arch finishes the run
   if(skiRun&&((skiPrevX-skiArch.x)*skiArch.dx+(skiPrevZ-skiArch.z)*skiArch.dz)<0&&((P.x-skiArch.x)*skiArch.dx+(P.z-skiArch.z)*skiArch.dz)>=0){
-    skiRun=false;skiDone=true;
+    skiRun=false;skiDone=true;skiCard=true;
     const t=skiRaceT+skiPenalty+3*skiGates.filter(g=>!g.hit).length;
-    if(!skiBest||t<skiBest){skiBest=t;try{localStorage.setItem('ski_best',t.toFixed(2))}catch(e){}}
-    skiBigEl.textContent=`FINISH ${t.toFixed(2)} s`;skiBigEl.style.display='block';
-    clearTimeout(skiBigTO);skiBigTO=setTimeout(()=>{skiBigEl.style.display='none'},3000);
+    const newBest=!skiBest||t<skiBest;
+    if(newBest){skiBest=t;try{localStorage.setItem('ski_best',t.toFixed(2))}catch(e){}}
+    skiBigEl.style.display='none';
+    skiCardEl.innerHTML=`<div style="font-size:30px;letter-spacing:.1em;color:#ffd23a">FINISH</div><div style="font-size:24px;margin-top:6px">TIME ${t.toFixed(2)} s${newBest?'<div style="color:#44ff88">NEW BEST</div>':''}</div><div style="font-size:18px;margin-top:10px;line-height:1.5">GATES ${skiHits}/${skiGates.length}<br>MISSED GATES +${skiPenalty} s<br>TRICKS ${skiTrickNames.length}${skiTrickNames.length?': '+skiTrickTally():''}<br>LONGEST FLIGHT ${skiFlyMax.toFixed(0)} m</div><div style="font-size:16px;margin-top:12px;opacity:.85">${isMobile?'Tap JUMP to ski again':'Press SPACE to ski again'}, or ski on</div>`;
+    skiCardEl.style.display='block';
   }
   // the red ring behind the arch sends the rider back to the top
   skiShowNext();
   skiRingMat.opacity=.55+.35*Math.sin(clock.elapsedTime*4);
-  const rdx=P.x-skiRing.position.x,rdz=P.z-skiRing.position.z,rAlong=rdx*skiRing.userData.dx+rdz*skiRing.userData.dz,rSide=rdz*skiRing.userData.dx-rdx*skiRing.userData.dz;
-  if(Math.abs(rAlong)<1.2&&Math.hypot(rSide,P.y-skiRing.position.y)<7){skiInit();return}
+  // the red ring is a marker only: after the finish the skier stops in front of it
   const tt=skiRaceT+skiPenalty;
   skiHudEl.textContent=`SPEED ${Math.round(Math.hypot(hVel.x,hVel.y)*3.6)} km/h   TIME ${tt.toFixed(2)} s   GATES ${skiHits}/${skiGates.length}\nBEST ${skiBest?skiBest.toFixed(2)+' s':'--'}`;
   charG.scale.y=up?.78:1;

@@ -326,9 +326,12 @@ class SkiGame(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
         for words in ('34 gates', 'six ski jumps'):
             self.assertIn(words, page)
             self.assertIn(words, ski['about'])
-        self.assertIn('A gate that you miss costs three seconds, a trick over a ski jump gives 200 points', page)
+        self.assertIn('A gate that you miss costs three seconds, a trick in the air gives 200 points', page)
         self.assertRegex(code, r'skiPenalty\+=3')
-        numbers = ('', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen')
+        for words in ('TIME ', 'GATES ', 'TRICKS ', 'LONGEST FLIGHT ', 'to ski again'):  # the card at the finish
+            self.assertIn(words, code)
+        numbers = ('', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+                   'fourteen', 'fifteen', 'sixteen', 'seventeen')
         self.assertIn(f"We typed {numbers[len(ski['typed'])]} wishes for this world", page)
 
 
