@@ -63,7 +63,7 @@ The existing allowance ledger records only the request fingerprint, pseudonymous
 
 Run the changed-flow browser checks and read [READINESS.md](READINESS.md) before deployment. Production `/healthz` must report a healthy database, referenced game files and fresh verified recovery. Verify public studio/account/privacy/contact pages after the rollout. The coordinator owns deployment and the final public acceptance.
 
-Rollback means redeploy a compatible application build to this same service while preserving the volume. Never restore an old database over live user data for a deployment rollback. Account-removal evidence and the deletion-aware recovery helper must be retained; an older recovery command may not serve restored traffic. See [OPERATIONS.md](OPERATIONS.md).
+Rollback means redeploy a compatible application build to this same service while preserving the volume. Builds from before December 30, 2026 copy everything before they answer, so they need a longer health timeout than 30 seconds ([why](qa/server-start.md)). Never restore an old database over live user data for a deployment rollback. Account-removal evidence and the deletion-aware recovery helper must be retained; an older recovery command may not serve restored traffic. See [OPERATIONS.md](OPERATIONS.md).
 
 ## Data controls
 
