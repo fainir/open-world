@@ -60,12 +60,33 @@ class FirstSight(unittest.TestCase):
         taxi = worlds.build_world(next(world for world in worlds.worlds() if world['slug'] == 'taxi'), GAME)
         for own_key in (False, True):
             text = self.told(taxi, own_key)
-            self.assertIn('The game starts on foot at the city, x=-430, z=93 with `yaw=Math.PI/2`, because of an earlier change.', text)
-            self.assertIn('- The city: start at x=-430, z=93 with `yaw=Math.PI/2`.', text)
+            self.assertIn('The game starts in a taxi at the city, x=-430, z=93 with `yaw=Math.PI/2`, because of an earlier change.', text)
+            self.assertIn(agent.CITY_IN_THE_TAXI, text)
             self.assertNotIn('x=-418, z=75', text)
             self.assertIn('- The beach: start at x=785, z=-460 with `yaw=0`.', text)
+        # A castle on the meadow moved the start there: the next wish may still name the city, and there the taxi pulls out again.
+        for start in (start_lines('meadow'), START, start_lines('beach').replace('785', '690')):
+            text = agent.first_sight(taxi.replace(start_lines('city'), start))
+            self.assertNotIn('starts in a taxi at the city', text)
+            self.assertIn(agent.CITY_IN_THE_TAXI, text)
+            self.assertNotIn('x=-418, z=75', text)
         # Somebody on foot at the same start stands there themselves.
-        self.assertIn('The game starts on foot at the city, x=-418, z=75 with', self.told(GAME.replace(START, start_lines('city'))))
+        on_foot = agent.first_sight(GAME.replace(START, start_lines('city')))
+        self.assertIn('The game starts on foot at the city, x=-418, z=75 with', on_foot)
+        self.assertIn(agent.CITY, on_foot)
+        self.assertNotIn('taxi', on_foot)
+
+    def test_the_words_about_the_taxi_fit_its_world(self):
+        world = next(world for world in worlds.worlds() if world['slug'] == 'taxi')
+        self.assertEqual(sum(new.count(agent.TAXI) for _, new in world['edits']), 1)
+        x, z = re.search(r'P\.set\((-\d+),P\.y,(\d+)\)', agent.TAXI).groups()
+        self.assertIn(f'start at x={x}, z={z} with', agent.CITY_IN_THE_TAXI)
+        free = r'x from (-\d+) to (-\d+), z from (\d+) to (\d+)'
+        self.assertEqual(re.search(free, agent.CITY_IN_THE_TAXI).groups(), re.search(free, agent.CITY).groups())
+        half, block, wide = map(int, re.search(r'CH=(\d+),BK=(\d+),ST=(\d+)', GAME).groups())
+        near, far = map(int, re.search(r'The street straight ahead, z from (\d+) to (\d+),', agent.CITY_IN_THE_TAXI).groups())
+        self.assertEqual(((near + half) % block, far - near), (0, wide), 'a street between the houses')
+        self.assertTrue(near < int(z) < far)
 
     def test_the_lines_that_place_the_player_are_shown_with_every_wish(self):
         for wish in ('add a castle', 'اجعل الثلج يتساقط', 'x', 'A rule of my game. ' * 1500):
