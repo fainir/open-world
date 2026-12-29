@@ -156,6 +156,10 @@ try {
     assert.deepEqual(ground[i].on, [], `${name}: the ground is as free, and as dry or wet, as the text says`);
   });
 
+  const [highest, most, houses] = numbers(await readFile(new URL('../app/backend/agent.py', import.meta.url), 'utf8'), /roofs in the city stand at up to (\d+), most below (\d+), the houses on the mountain at up to (\d+)/);
+  const roofs = await tab.evaluate(() => [true, false].map(inside => game.bldgs.filter(b => (Math.abs(b.minX) < 750 && Math.abs(b.minZ) < 750) === inside && b.h < 900).map(b => b.h).sort((a, b) => a - b)));
+  assert.ok(Math.abs(roofs[0].at(-1) - highest) < 2 && Math.abs(roofs[1].at(-1) - houses) < 2 && roofs[0][Math.floor(roofs[0].length * .85)] < most, `the roofs are as high as the text says (${roofs.map(r => r.at(-1))})`);
+
   const rock = await tab.evaluate(([x, z]) => { const h = []; for (let i = -15; i <= 15; i += 5) for (let j = -15; j <= 15; j += 5) h.push(game.getH(x + i, z + j)); return [Math.min(...h), Math.max(...h)]; }, [mountainX, mountainZ]);
   assert.ok(Math.abs(rock[0] - mountainLow) < 2 && Math.abs(rock[1] - mountainHigh) < 2, `the ground on the mountain rises as the text says (${rock})`);
   assert.ok(told.OTHER_PLACE.includes(`\`P.set(${startX},${startY},${startZ})\`, \`yaw=Math.PI\`, \`isFlying=true\` and \`V.set(0,8,60)\``), 'the start to put back is the usual one');
