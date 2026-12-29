@@ -45,6 +45,7 @@ def pieces(before, after):
 
 
 def main(slug, game, place, title, about, picture, *typed):
+    from app.backend.high_sun import sun_above_the_player
     from app.backend.readable_messages import readable_messages
     from app.backend.short_clicks import short_clicks_count
     from app.backend.upright_phone import steered_upright
@@ -52,7 +53,7 @@ def main(slug, game, place, title, about, picture, *typed):
     from app.backend.wish_start import CHOSEN, MARK
     from app.backend.worlds import build_world, read_world
     city = (ROOT / 'index.html').read_text(encoding='utf-8')
-    changed = short_clicks_count(vehicles_where_they_work(readable_messages(steered_upright(Path(game).read_text(encoding='utf-8')))))
+    changed = sun_above_the_player(short_clicks_count(vehicles_where_they_work(readable_messages(steered_upright(Path(game).read_text(encoding='utf-8'))))))
     changed = changed.replace(MARK, '').replace(CHOSEN, '')  # somebody looked at this start: nothing has to look for the wish any more
     for old, new in (('<title>Open World</title>', f'<title>{title}</title>'), ('<h1>OPEN WORLD</h1>', f'<h1>{title.upper()}</h1>')):
         if changed.count(old) == 1:

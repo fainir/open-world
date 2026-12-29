@@ -1,7 +1,7 @@
 title: Stunt plane
 about: You sit in a little red stunt plane above the roofs. Fly through 43 glowing rings, between the towers, low over the sea and up along the snowy mountain, and beat your best time.
 picture: A small red stunt plane flies toward a glowing ring between the towers of a 3D city, with more rings behind it
-place: 3
+place: 4
 typed: let me fly a little red stunt plane. i sit in it when the game starts, high over the city, and it leans into the curves. big glowing rings show me a course between the skyscrapers, out over the sea and back along the mountain. i fly through them one after the other and get points for every ring
 typed: make the course go up and down: close over the roofs and between the towers of the city, then low over the waves, then up along the snowy mountain and back into the city. no house may stand in the way between two rings. a clock runs from the first ring to the last, and my best time stays on the screen. a short flash at every ring is enough, no sentence
 typed: it is too hard for me. make the rings twice as big and the plane a bit slower, so that a child can do it. when i miss a ring, the next one lights up and the clock gets 3 seconds more. a small arrow in front of the plane shows the way to the next ring. after the last ring my time stands big in the middle for a moment

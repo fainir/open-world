@@ -60,7 +60,7 @@ class VehicleStartsTests(unittest.TestCase):
             with self.subTest(edit=name):
                 self.assertNotIn('exactGroundH', vehicles_where_they_work(OLDER.replace(before, after, 1)))
         renamed = vehicles_where_they_work(OLDER.replace(top, 'function baseH(x,z){\n', 1))
-        self.assertIn('function baseH(x,z){\n  return x<-CH-20', renamed)
+        self.assertIn('function baseH(x,z){\n  return x<-CH+23', renamed)
         other_points = vehicles_where_they_work(OLDER.replace('PlaneGeometry(10000,10000,220,220)', 'PlaneGeometry(10000,10000,99,99)', 1))
         self.assertNotIn('exactGroundH', other_points)
 
@@ -71,7 +71,7 @@ class VehicleStartsTests(unittest.TestCase):
 
     def test_a_game_whose_new_lines_were_edited_does_not_get_them_twice(self):
         # Whoever changes a ready-made world edits a file that has the new lines already.
-        for before, after in (('x<-CH-150?h:', 'x<-CH-160?h:'), ('function exactGroundH(x,z){\n', 'function exactGroundH(x,z){\n  const hill=5;\n'),
+        for before, after in (('x<-CH-23?h:', 'x<-CH-33?h:'), ('function exactGroundH(x,z){\n', 'function exactGroundH(x,z){\n  const hill=5;\n'),
                               ('roofAhead+8):null;', 'roofAhead+30):null;'), (' // set it upright', ' // upright')):
             with self.subTest(edit=after):
                 self.assertEqual(GAME.count(before), 1)

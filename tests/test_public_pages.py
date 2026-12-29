@@ -206,6 +206,7 @@ class OpenWorldBrowserGames(unittest.IsolatedAsyncioTestCase):
 
 DRIVING_PAGE = 'https://open-world.gg/open-world-driving-game'
 FLYING_PAGE = 'https://open-world.gg/flying-games'
+SKI_PAGE = 'https://open-world.gg/ski-game'
 
 
 class _PageOfOneWorld:
@@ -308,6 +309,31 @@ class FlyingGames(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
         self.assertEqual(('We typed eleven wishes' in page, len(plane['typed'])), (True, 11))
         self.assertIn('One of them was "it is too hard for me"', page)
         self.assertTrue(any('it is too hard for me' in line for line in plane['typed']))
+
+
+class SkiGame(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
+    """The page for people who search for a ski game that starts at once."""
+
+    path, address, words, world = '/ski-game', SKI_PAGE, 'Free 3D ski game online', 'ski'
+
+    async def test_what_it_says_about_the_game_is_what_the_game_holds(self):
+        # Ridden and measured: qa/ski-game.md.
+        game, page = Path('index.html').read_text(encoding='utf-8'), self.response.text
+        listed = game.partition('const VDEFS={')[2].partition('\n};')[0]
+        self.assertIn(f"you can choose from {len(re.findall(r'^  (?:[a-z]+):.pt:', listed, re.M))}", page)
+        ski = read_world(Path('app/worlds/ski.txt'))
+        code = ''.join(after for _, after in ski['edits'])
+        for words in ('34 gates', 'six ski jumps'):
+            self.assertIn(words, page)
+            self.assertIn(words, ski['about'])
+        self.assertIn('A gate that you miss costs three seconds, a trick in the air gives 200 points', page)
+        self.assertRegex(code, r'skiPenalty\+=3')
+        self.assertNotIn('stays in your browser', page)  # a shared world forgets everything when its page is loaded again
+        for words in ('TIME ', 'GATES ', 'TRICKS ', 'LONGEST FLIGHT ', 'to ski again'):  # the card at the finish
+            self.assertIn(words, code)
+        numbers = ('', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+                   'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen')
+        self.assertIn(f"We typed {numbers[len(ski['typed'])]} wishes for this world", page)
 
 
 MAKER_PAGE = 'https://open-world.gg/ai-open-world-game-maker'
@@ -486,7 +512,7 @@ class HomePage(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.client.get(a['href'], follow_redirects=False)).status_code, 200, a['href'])
 
     async def test_pages_ask_for_https_and_load_no_plugins(self):
-        for path in ('/', '/contact', '/terms', '/privacy', '/account', '/rosebud-alternative', '/open-world-browser-games', '/open-world-driving-game', '/flying-games', '/ai-open-world-game-maker', '/worlds', '/api/store'):
+        for path in ('/', '/contact', '/terms', '/privacy', '/account', '/rosebud-alternative', '/open-world-browser-games', '/open-world-driving-game', '/flying-games', '/ski-game', '/ai-open-world-game-maker', '/worlds', '/api/store'):
             headers = (await self.client.get(path)).headers
             self.assertEqual(headers['strict-transport-security'], 'max-age=31536000', path)
             self.assertIn("object-src 'none'; base-uri 'self'", headers['content-security-policy'], path)

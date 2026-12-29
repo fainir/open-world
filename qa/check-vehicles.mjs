@@ -36,7 +36,7 @@ if (!process.env.RAW) {
     'a flat world': [[last, '\n  return 0;\n']],
     'a ground drawn from other points': [['PlaneGeometry(10000,10000,220,220)', 'PlaneGeometry(10000,10000,100,100)']],
     'a line of its own in the formula': [['  const cityB=1-', '  if(x<-3000)return 5;\n  const cityB=1-']],
-    'another number in the drawn mountain': [['x<-CH-150?h:', 'x<-CH-160?h:']],
+    'another number in the drawn mountain': [['x<-CH-23?h:', 'x<-CH-33?h:']],
     'its own height for planes': [["P.y+10):null;", "P.y+40):null;"], ["roofAhead+8):null;", "roofAhead+30):null;"]],
     ...older && { 'our names used for something else': [["  // Spawn vehicle near player, avoid buildings\n", "  const roofAhead=1,drawnMountain=2;\n"]] },
   };
@@ -100,9 +100,10 @@ try {
   const words = await tab.evaluate(() => document.querySelector('#veh-menu .subtitle')?.textContent); if (!/tap/i.test(words || '')) wrong.push('the list says: ' + words);
   // The ground is drawn from points 45 m apart. On the mountain one must stand on what is drawn, not in it or above it.
   const apart = await tab.evaluate(() => { const ray = new game.THREE.Raycaster(), down = new game.THREE.Vector3(0, -1, 0), far = []; game.terrain.updateMatrixWorld();
-    for (let i = 0; i < 300; i++) { const x = -920 - 1080 * (i * .754877666 % 1), z = -700 + 1400 * (i * .569840291 % 1); ray.set(new game.THREE.Vector3(x, 2000, z), down); const hit = ray.intersectObject(game.terrain)[0]; far.push(Math.abs(hit.point.y - game.getH(x, z))); }
-    return Math.max(...far); });
-  console.log(`the mountain, 300 places: at most ${apart.toFixed(2)} m between the ground one stands on and the ground one sees`); if (apart > .3) wrong.push(`the drawn mountain is ${apart.toFixed(1)} m away`);
+    for (let i = 0; i < 300; i++) { const x = -775 - 1225 * (i * .754877666 % 1), z = -700 + 1400 * (i * .569840291 % 1); ray.set(new game.THREE.Vector3(x, 2000, z), down); const hit = ray.intersectObject(game.terrain)[0]; far.push(Math.abs(hit.point.y - game.getH(x, z))); }
+    const edge = []; for (let i = 0; i < 100; i++) { const x = -730 - 42 * (i * .754877666 % 1), z = -700 + 1400 * (i * .569840291 % 1); ray.set(new game.THREE.Vector3(x, 2000, z), down); edge.push(Math.abs(ray.intersectObject(game.terrain)[0].point.y - game.getH(x, z))); }
+    return [Math.max(...far), Math.max(...edge)]; });
+  console.log(`the mountain, 300 places: at most ${apart[0].toFixed(2)} m between the ground one stands on and the ground one sees; the last strip before the city: ${apart[1].toFixed(2)} m`); if (apart[0] > .3 || apart[1] > .7) wrong.push(`the drawn mountain is ${Math.max(...apart).toFixed(1)} m away`);
   if (errors.length) wrong.push(...errors);
   if (process.env.LOOK) console.log(wrong.map(line => '  ' + line).join('\n')); else assert.deepEqual(wrong, []);
 } finally { await Promise.race([browser.close(), new Promise(done => setTimeout(done, 5000))]); await rm(folder, { recursive: true, force: true }); }
