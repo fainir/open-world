@@ -1,7 +1,9 @@
 """Public marketing pages over ASGI. No account, provider or network request."""
 import os
+import re
 import unittest
 from html.parser import HTMLParser
+from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree
 import test_security  # installs the existing disposable SQLite environment first
@@ -10,6 +12,7 @@ import httpx
 from app.backend.database import init_db
 from app.backend import included_ai
 from app.backend.main import app
+from app.backend.worlds import read_world
 
 PAGE = 'https://open-world.gg/rosebud-alternative'
 DASHES = ['–', '—', '&ndash;', '&mdash;', '&#8211;', '&#8212;', '&#x2013;', '&#x2014;']
@@ -201,6 +204,81 @@ class OpenWorldBrowserGames(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.headers['location'], GAMES_PAGE)
 
 
+DRIVING_PAGE = 'https://open-world.gg/open-world-driving-game'
+
+
+class OpenWorldDrivingGame(unittest.IsolatedAsyncioTestCase):
+    """The page for people who search for a game in which they can drive wherever they like."""
+
+    async def asyncSetUp(self):
+        init_db()
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='https://open-world.gg')
+        self.response = await self.client.get('/open-world-driving-game')
+        self.doc = _Document(self.response.text)
+
+    async def asyncTearDown(self):
+        await self.client.aclose()
+
+    async def test_page_can_be_indexed_under_its_own_address(self):
+        self.assertEqual(self.response.status_code, 200)
+        self.assertNotIn('noindex', self.response.headers.get('x-robots-tag', '').lower())
+        self.assertEqual(self.doc.meta('robots'), [])
+        self.assertEqual([a.get('href') for t, a in self.doc.tags if t == 'link' and a.get('rel') == 'canonical'], [DRIVING_PAGE])
+        self.assertEqual([t for t, _ in self.doc.tags].count('h1'), 1)
+        title = self.response.text.split('<title>', 1)[1].split('</title>', 1)[0]
+        self.assertTrue(title.startswith('Open world driving game'), title)
+        self.assertLessEqual(len(title), 60)
+        description = self.doc.meta('description')[0]
+        self.assertLessEqual(len(description), 155)
+        for name in ('og', 'twitter'):
+            self.assertEqual((self.doc.meta(name + ':title'), self.doc.meta(name + ':description')), ([title], [description]))
+            self.assertEqual(self.doc.meta(name + ':image'), ['https://open-world.gg/static/worlds/taxi-card.jpg'])
+        self.assertEqual(self.doc.meta('og:url'), [DRIVING_PAGE])
+        for dash in DASHES:
+            self.assertNotIn(dash, self.response.text)
+
+    async def test_what_it_says_about_the_game_is_what_the_game_holds(self):
+        # The speeds were driven (qa/open-world-driving-game.md); the game's list holds the same numbers, so a change there shows up here.
+        game = Path('index.html').read_text(encoding='utf-8')
+        listed = game.partition('const VDEFS={')[2].partition('\n};')[0]
+        speeds = dict(re.findall(r"^  (\w+):\{pt:'\w+',ms:(\d+)", listed, re.M))
+        self.assertIn(f'pick one of {len(speeds)}', self.response.text)
+        self.assertIn('the motorbike is the quickest, then the car, the quad bike, the go-kart, the horse, the kick scooter and the bicycle. There are also a plane, a helicopter, a submarine and a skateboard.', self.response.text)
+        self.assertLessEqual({'boat', 'airplane', 'helicopter', 'submarine', 'skateboard'}, set(speeds))
+        # Choosing a boat moves the player to the sea. The game moves skis to grass at the foot of the mountain, so the page does not name them.
+        self.assertIn('Pick a boat, and you are at the sea.', self.response.text)
+        self.assertNotRegex(self.response.text, r'\bskis?\b')
+        self.assertIn("if(def.pt==='water'){sx=Math.max(sx,CH+80);if(P.x<CH+50){sx=CH+80;sz=P.z}}", game)
+        order = [int(speeds[name]) for name in ('motorcycle', 'car', 'atv', 'gokart', 'horse', 'scooter', 'bike')]
+        self.assertEqual(order, sorted(order, reverse=True))
+        taxi = read_world(Path('app/worlds/taxi.txt'))
+        code = ''.join(after for _, after in taxi['edits'])
+        self.assertIn('DRIVE ON', code)
+        self.assertIn("keys['KeyZ']", code)
+        self.assertEqual(('We typed seven wishes' in self.response.text, len(taxi['typed'])), (True, 7))
+
+    async def test_visitors_and_search_engines_can_reach_it_and_go_on_to_drive(self):
+        self.assertIn(f'<loc>{DRIVING_PAGE}</loc>', (await self.client.get('/sitemap.xml')).text)
+        for path in ('/', '/worlds', '/open-world-browser-games'):
+            links = [a.get('href') for t, a in _Document((await self.client.get(path)).text).tags if t == 'a']
+            self.assertIn('/open-world-driving-game', links, path)
+        self.assertEqual([a.get('href') for t, a in self.doc.tags if t == 'a' and a.get('class') == 'button'], ['/shared/taxi', '/shared/taxi'])
+        ids = {a.get('id') for _, a in self.doc.tags if a.get('id')}
+        for tag, a in self.doc.tags:
+            href = a.get('href', '') if tag == 'a' else a.get('src', '') if tag == 'img' else ''
+            if href.startswith('#'):
+                self.assertIn(href[1:], ids)
+            elif href.startswith('/') and not href.startswith(('/shared/', '/remix/')):  # those need the worlds: tests/test_worlds.py
+                self.assertEqual((await self.client.get(href, follow_redirects=False)).status_code, 200, href)
+
+    async def test_default_railway_host_moves_the_page_to_the_real_domain(self):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                     base_url='https://open-world-studio-production.up.railway.app') as client:
+            with patch.dict(os.environ, {'RAILWAY_ENVIRONMENT_NAME': 'production'}):
+                r = await client.get('/open-world-driving-game')
+        self.assertEqual((r.status_code, r.headers['location']), (301, DRIVING_PAGE))
+
+
 MAKER_PAGE = 'https://open-world.gg/ai-open-world-game-maker'
 
 
@@ -377,7 +455,7 @@ class HomePage(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.client.get(a['href'], follow_redirects=False)).status_code, 200, a['href'])
 
     async def test_pages_ask_for_https_and_load_no_plugins(self):
-        for path in ('/', '/contact', '/terms', '/privacy', '/account', '/rosebud-alternative', '/open-world-browser-games', '/ai-open-world-game-maker', '/worlds', '/api/store'):
+        for path in ('/', '/contact', '/terms', '/privacy', '/account', '/rosebud-alternative', '/open-world-browser-games', '/open-world-driving-game', '/ai-open-world-game-maker', '/worlds', '/api/store'):
             headers = (await self.client.get(path)).headers
             self.assertEqual(headers['strict-transport-security'], 'max-age=31536000', path)
             self.assertIn("object-src 'none'; base-uri 'self'", headers['content-security-policy'], path)

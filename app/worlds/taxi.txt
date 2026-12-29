@@ -1,0 +1,298 @@
+title: City taxi
+about: You sit at the wheel of a yellow taxi. Stop in the glowing circle, take the passenger across the city and earn money before the clock runs out. Then you can drive on without it.
+picture: A yellow taxi in a city street with other cars, a green arrow above it and a tall beam of light ahead
+place: 2
+typed: let me drive a yellow taxi through the city. i sit in it when the game starts. passengers wave in a glowing circle, i stop there, they get in, and another glowing circle shows where they want to go. i get money for every ride
+typed: add a big arrow over the taxi that points to the next circle and show how far away it is. give me a clock that starts at 60 seconds, every ride gives me more time. when the time is over show how much i earned and let me start again
+typed: the arrow is hard to read from behind, make it smaller and tilt it up. put a tall beam of light on the circle so i can see it over the houses. and put other cars on the streets that drive around
+typed: 15 seconds is not enough for a long ride, give me more time when the ride is longer. and when the time is over let me choose: play again, or just drive around without the clock
+typed: i hardly see any other cars. i want a lot more of them on the streets, always some near me, and they should stay on the road
+typed: the other cars are all blue, give them different colours. and when i drive into the beam of light my whole screen turns green, that should not happen
+typed: when the time is over and i click on play again with the mouse nothing happens. when i get out of the taxi i can't find it any more, the arrow should show me the way back to it. and on my phone the text at the start covers the whole road, make it much shorter
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>City taxi</title>
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>CITY TAXI</h1>
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-418,getH(-418,75)+1,75);
+  yaw=Math.PI/2; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+
+  // Sky + shadow follow camera
+===
+
+  {taxiTick(dt)}
+  trafficTick(dt);
+  // Sky + shadow follow camera
+>>>SEARCH
+<<<SEARCH
+// ══════════════ LOOP ══════════════
+===
+// ══════════════ LOOP ══════════════
+// ══════════════ TAXI RIDES (yellow taxi, passengers, fares) ══════════════
+const taxiDef={pt:'ground',ms:42,ac:26,tn:2.3,sz:[2.5,1,1.2],tricks:VDEFS.car.tricks};
+function mkTaxiMesh(){
+  const g=new THREE.Group();
+  const yel=new THREE.MeshStandardMaterial({color:0xffc400,roughness:.5});
+  const dk=new THREE.MeshStandardMaterial({color:0x1d2630,roughness:.3,metalness:.3});
+  const body=new THREE.Mesh(new THREE.BoxGeometry(2.5,.6,1.2),yel);body.position.y=.55;g.add(body);
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(1.4,.5,1.1),yel);cab.position.set(-.15,1.05,0);g.add(cab);
+  const win=new THREE.Mesh(new THREE.BoxGeometry(1.42,.22,1.13),dk);win.position.set(-.15,1.1,0);g.add(win);
+  const sign=new THREE.Mesh(new THREE.BoxGeometry(.5,.14,.4),new THREE.MeshStandardMaterial({color:0xffffee,emissive:0xffffaa,emissiveIntensity:.7}));sign.position.set(-.15,1.38,0);g.add(sign);
+  for(const wx of[-.8,.8])for(const wz of[-.62,.62]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.24,8),dk);w.rotation.x=Math.PI/2;w.position.set(wx,.34,wz);g.add(w)}
+  return g;
+}
+function mkTaxiPerson(col){
+  const g=new THREE.Group();
+  const cm=new THREE.MeshStandardMaterial({color:col,roughness:.7});
+  const torso=new THREE.Mesh(new THREE.BoxGeometry(.45,.8,.3),cm);torso.position.y=1.1;g.add(torso);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),new THREE.MeshStandardMaterial({color:0xe0b08a}));head.position.y=1.75;g.add(head);
+  const legs=new THREE.Mesh(new THREE.BoxGeometry(.4,.7,.25),new THREE.MeshStandardMaterial({color:0x2a2a3a}));legs.position.y=.35;g.add(legs);
+  const arm=new THREE.Group();arm.position.set(.3,1.45,0);
+  const am=new THREE.Mesh(new THREE.BoxGeometry(.14,.7,.14),cm);am.position.y=-.35;arm.add(am);
+  g.add(arm);g.userData.arm=arm;
+  return g;
+}
+function taxiMkStop(col,people){
+  const grp=new THREE.Group();
+  const ring=new THREE.Mesh(new THREE.RingGeometry(3.2,4,32),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.7,side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2;ring.position.y=.1;grp.add(ring);
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(3.2,32),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.25,side:THREE.DoubleSide}));
+  disc.rotation.x=-Math.PI/2;disc.position.y=.08;grp.add(disc);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.4,150,16,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.28,depthWrite:false,fog:false,side:THREE.DoubleSide}));beam.position.y=75;grp.add(beam);
+  const ppl=[];
+  if(people)for(let i=0;i<3;i++){const p=mkTaxiPerson([0xe84a4a,0x4a8ee8,0x9ae84a][i]);const a=i*2.1;p.position.set(Math.cos(a)*1.5,0,Math.sin(a)*1.5);p.userData.ph=i*1.7;grp.add(p);ppl.push(p)}
+  scene.add(grp);
+  return {grp,ring,disc,beam,people:ppl,x:0,z:0};
+}
+function taxiPlaceStop(s,x,z){s.x=x;s.z=z;s.grp.position.set(x,getH(x,z),z);s.grp.visible=true}
+function taxiFreeSpot(fx,fz,minD,maxD){
+  for(let i=0;i<200;i++){const a=Math.random()*Math.PI*2,d=minD+Math.random()*(maxD-minD);
+    const x=fx+Math.cos(a)*d,z=fz+Math.sin(a)*d;
+    if(Math.abs(x)>CH-60||Math.abs(z)>CH-60)continue;
+    if(!colBldg(x,z,6))return [x,z]}
+  return [fx,fz+minD];
+}
+const taxiS={seated:false,state:'waiting',money:0,rides:0,time:60,over:false,fare:0,dwell:0,pick:taxiMkStop(0x33ff66,true),drop:taxiMkStop(0xffcc22,false)};
+taxiPlaceStop(taxiS.pick,-466,75);taxiS.drop.grp.visible=false;
+const taxiCar={type:'taxi',mesh:mkTaxiMesh(),def:taxiDef,x:-418,y:0,z:75,ry:Math.PI,speed:0,occupied:false};
+taxiCar.mesh.position.set(-418,getH(-418,75),75);taxiCar.mesh.rotation.y=Math.PI;
+scene.add(taxiCar.mesh);vehicles.push(taxiCar);
+const taxiHud=document.createElement('div');taxiHud.id='taxi-hud';
+taxiHud.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#ffd84a;font-family:"Courier New",monospace;font-size:20px;font-weight:bold;background:rgba(0,0,0,0.55);padding:6px 16px;border-radius:8px;z-index:6;white-space:nowrap;display:none;pointer-events:none';
+document.body.appendChild(taxiHud);
+// Arrow on screen that points back to the taxi while the player is out of it
+const taxiGuide=document.createElement('div');taxiGuide.id='taxi-guide';
+taxiGuide.style.cssText='position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;display:none;pointer-events:none;z-index:6;font-size:36px;line-height:46px;text-align:center;color:#ffd84a;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000';
+taxiGuide.textContent='\u27A4';document.body.appendChild(taxiGuide);
+function taxiGuideTick(){
+  const out=taxiS.seated&&currentVeh!==taxiCar&&!taxiS.over&&!zoneManager.activeZone;
+  taxiGuide.style.display=out?'block':'none';
+  if(!out)return;
+  // a is the angle of the taxi from the view: 0 is straight ahead, positive is to the right
+  const dx=taxiCar.mesh.position.x-P.x,dz=taxiCar.mesh.position.z-P.z;
+  const a=Math.atan2(dx*Math.cos(yaw)-dz*Math.sin(yaw),-dx*Math.sin(yaw)-dz*Math.cos(yaw));
+  const R=Math.min(innerWidth,innerHeight)*.3;
+  taxiGuide.style.left=(innerWidth/2+Math.sin(a)*R)+'px';
+  taxiGuide.style.top=(innerHeight/2-Math.cos(a)*R)+'px';
+  taxiGuide.style.transform='rotate('+(a-Math.PI/2)+'rad)';
+}
+let taxiHudTxt='';
+const taxiArrow=(()=>{
+  const s=new THREE.Shape();s.moveTo(0,2.2);s.lineTo(1.5,.5);s.lineTo(.6,.5);s.lineTo(.6,-1.6);s.lineTo(-.6,-1.6);s.lineTo(-.6,.5);s.lineTo(-1.5,.5);s.closePath();
+  const g=new THREE.ExtrudeGeometry(s,{depth:.3,bevelEnabled:false});g.rotateX(-Math.PI/2);
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x33ff66,side:THREE.DoubleSide}));
+  m.renderOrder=998;m.scale.setScalar(.6);scene.add(m);return m})();
+function taxiArrowUpdate(t,now){
+  const ax=taxiCar.mesh.position.x,az=taxiCar.mesh.position.z;
+  taxiArrow.visible=!taxiS.over;
+  taxiArrow.position.set(ax,taxiCar.mesh.position.y+3.4+Math.sin(now*3)*.25,az);
+  taxiArrow.rotation.set(.45,Math.atan2(ax-t.x,az-t.z),0,'YXZ');
+  taxiArrow.material.color.setHex(taxiS.state==='waiting'?0x33ff66:0xffcc22);
+}
+const taxiOver=document.createElement('div');taxiOver.id='taxi-over';
+taxiOver.style.cssText='position:fixed;top:32%;left:5%;width:90%;text-align:center;font-size:34px;color:#ffd84a;font-family:"Courier New",monospace;font-weight:bold;text-shadow:0 0 10px #000;z-index:50;display:none';
+document.body.appendChild(taxiOver);
+function taxiEndPanel(){
+  taxiOver.textContent='';
+  const a=document.createElement('div');a.textContent="TIME'S UP!";
+  const b=document.createElement('div');b.style.fontSize='24px';b.textContent='Rides: '+taxiS.rides+'   You earned: $'+taxiS.money;
+  const c=document.createElement('button');c.textContent='PLAY AGAIN';
+  c.style.cssText='margin-top:14px;padding:12px 24px;min-height:44px;font-size:24px;font-family:"Courier New",monospace;font-weight:bold;border:0;border-radius:8px;background:#ffd84a;color:#111;cursor:pointer';
+  c.addEventListener('click',taxiRestart);
+  c.addEventListener('touchstart',e=>{e.preventDefault();taxiRestart()},{passive:false});
+  const d=document.createElement('div');d.style.cssText='font-size:18px;margin-top:8px';d.textContent=isMobile?'Tap PLAY AGAIN to drive again':'Press H to drive again';
+  const f=document.createElement('button');f.textContent='DRIVE ON';
+  f.style.cssText='margin-left:12px;padding:12px 24px;min-height:44px;font-size:24px;font-family:"Courier New",monospace;font-weight:bold;border:0;border-radius:8px;background:#9fd8ff;color:#111;cursor:pointer';
+  f.addEventListener('click',taxiDriveOn);
+  f.addEventListener('touchstart',e=>{e.preventDefault();taxiDriveOn()},{passive:false});
+  const g=document.createElement('div');g.style.cssText='font-size:18px;margin-top:8px';g.textContent=isMobile?'Tap DRIVE ON to keep driving with no clock':'Press Z to keep driving with no clock';
+  taxiOver.append(a,b,c,f,d,g);taxiOver.style.display='block';
+  if(!isMobile&&document.pointerLockElement)document.exitPointerLock();
+}
+function taxiDriveOn(){
+  if(!taxiS.over)return;
+  taxiS.over=false;taxiS.free=true;taxiOver.style.display='none';
+  showTip('Free drive! No clock now. Passengers still pay');
+}
+function taxiRestart(){
+  if(!taxiS.over)return;
+  taxiS.over=false;taxiS.free=false;taxiS.time=60;taxiS.money=0;taxiS.rides=0;taxiS.dwell=0;taxiS.state='waiting';
+  taxiOver.style.display='none';taxiHudTxt='';
+  taxiS.drop.grp.visible=false;taxiPlaceStop(taxiS.pick,-466,75);
+  taxiCar.mesh.position.set(-418,getH(-418,75),75);taxiCar.mesh.rotation.y=Math.PI;taxiCar.speed=0;
+  if(currentVeh===taxiCar){P.set(-418,getH(-418,75),75);yaw=Math.PI/2;V.set(0,0,0);hVel.set(0,0)}
+  else if(!currentVeh)mountVehicle(taxiCar);
+  showTip('New shift! Drive to the green circle');
+}
+function taxiTick(dt){
+  const now=performance.now()*.001;
+  if(!taxiS.seated){
+    taxiS.seated=true;
+    taxiCar.mesh.position.set(P.x,getH(P.x,P.z),P.z);
+    taxiCar.mesh.rotation.y=yaw+Math.PI/2;
+    mountVehicle(taxiCar);
+  }
+  const pick=taxiS.pick,drop=taxiS.drop;
+  for(const p of pick.people)p.userData.arm.rotation.z=2.4+Math.sin(now*7+p.userData.ph)*.45;
+  const pulse=.6+Math.sin(now*3)*.25;
+  for(const s of[pick,drop]){s.ring.material.opacity=pulse;s.disc.material.opacity=pulse*.35}
+  // The beam is hidden while the camera or the player is inside it, so it never fills the screen
+  for(const s of[pick,drop])s.beam.visible=Math.hypot(cam.position.x-s.x,cam.position.z-s.z)>2&&Math.hypot(P.x-s.x,P.z-s.z)>2;
+  if(taxiS.over&&keys['KeyH']){keys['KeyH']=false;taxiRestart()}
+  if(taxiS.over&&keys['KeyZ']){keys['KeyZ']=false;taxiDriveOn()}
+  if(!taxiS.over&&!taxiS.free){taxiS.time-=dt;if(taxiS.time<=0){taxiS.time=0;taxiS.over=true;taxiEndPanel()}}
+  const parked=currentVeh===taxiCar&&Math.abs(taxiCar.speed)<1.5;
+  const target=taxiS.state==='waiting'?pick:drop;
+  const near=!taxiS.over&&parked&&Math.hypot(P.x-target.x,P.z-target.z)<4.2;
+  taxiS.dwell=near?taxiS.dwell+dt:0;
+  if(taxiS.dwell>=1){
+    taxiS.dwell=0;
+    if(taxiS.state==='waiting'){
+      const [dx,dz]=taxiFreeSpot(pick.x,pick.z,120,260);
+      taxiS.fare=Math.round(Math.hypot(dx-pick.x,dz-pick.z)*.35+12);taxiS.bonus=Math.round(10+Math.hypot(dx-pick.x,dz-pick.z)/8);
+      taxiS.state='riding';pick.grp.visible=false;taxiPlaceStop(drop,dx,dz);
+      showTip('Passenger on board! Drive to the gold circle. Fare $'+taxiS.fare);
+    }else{
+      taxiS.money+=taxiS.fare;taxiS.time+=taxiS.bonus;taxiS.rides++;drop.grp.visible=false;taxiS.state='waiting';
+      const [px,pz]=taxiFreeSpot(P.x,P.z,50,160);taxiPlaceStop(pick,px,pz);
+      showTip('Passenger out! You earned $'+taxiS.fare+', +'+taxiS.bonus+' seconds');
+    }
+  }
+  const inZone=!!zoneManager.activeZone;
+  taxiHud.style.display=inZone||taxiS.over?'none':'block';
+  const meters=Math.round(Math.hypot(target.x-taxiCar.mesh.position.x,target.z-taxiCar.mesh.position.z));
+  const back=currentVeh!==taxiCar?'BACK TO TAXI: '+Math.round(Math.hypot(P.x-taxiCar.mesh.position.x,P.z-taxiCar.mesh.position.z))+' m':(taxiS.state==='waiting'?'Green circle: ':'Gold circle: ')+meters+' m';
+  const txt=(taxiS.free?'FREE DRIVE':'TIME '+Math.ceil(taxiS.time))+'   $'+taxiS.money+'   '+back;
+  if(txt!==taxiHudTxt){taxiHudTxt=txt;taxiHud.textContent=txt}
+  taxiArrowUpdate(target,now);
+}
+// ══════════════ END TAXI ══════════════
+// ══════════════ CITY TRAFFIC (cars that drive around the streets) ══════════════
+const trafficCars=[];const TRAFFIC_N=22;
+// Traffic cars keep 5 units clear of buildings, so they drive in the streets
+function trafficClear(x,z,except){
+  if(Math.abs(x)>CH-40||Math.abs(z)>CH-40||colBldg(x,z,5))return false;
+  if(Math.hypot(x-P.x,z-P.z)<6||Math.hypot(x-taxiCar.mesh.position.x,z-taxiCar.mesh.position.z)<8)return false;
+  if(Math.hypot(x-taxiS.pick.x,z-taxiS.pick.z)<7||Math.hypot(x-taxiS.drop.x,z-taxiS.drop.z)<7)return false;
+  for(const o of trafficCars)if(o!==except&&o.v.mesh.visible&&Math.hypot(x-o.v.x,z-o.v.z)<4)return false;
+  return true;
+}
+// Is the street clear for len units ahead in direction ry?
+function trafficOpen(x,z,ry,len){
+  const hx=Math.cos(ry),hz=-Math.sin(ry);
+  for(let s=4;s<=len;s+=4){const px=x+hx*s,pz=z+hz*s;if(Math.abs(px)>CH-40||Math.abs(pz)>CH-40||colBldg(px,pz,5))return false}
+  return true;
+}
+// Puts a traffic car on a clear street at a random spot in a ring around (cx,cz), in the direction (fx,fz)
+function trafficPlace(c,cx,cz,fx,fz,dmin,dmax){
+  for(let i=0;i<80;i++){
+    const a=(Math.random()-.5)*Math.PI*1.5,d=dmin+Math.random()*(dmax-dmin),ca=Math.cos(a),sa=Math.sin(a);
+    const x=cx+(fx*ca-fz*sa)*d,z=cz+(fx*sa+fz*ca)*d;
+    if(!trafficClear(x,z,c))continue;
+    const ks=[0,1,2,3].filter(k=>trafficOpen(x,z,k*Math.PI/2,14));
+    if(!ks.length)continue;
+    c.ry=ks[Math.floor(Math.random()*ks.length)]*Math.PI/2;
+    c.v.x=x;c.v.z=z;c.v.y=getH(x,z);
+    c.v.mesh.position.set(x,c.v.y,z);c.v.mesh.rotation.y=c.ry;c.v.mesh.visible=true;
+    c.turnT=3+Math.random()*5;c.wait=0;
+    return true;
+  }
+  return false;
+}
+// Traffic cars: each one gets a paint colour of its own instead of the blue body
+const _trafficPaints=[0xe63946,0xf1faee,0x2a9d8f,0x9b5de5,0xf77f00,0x43aa8b,0x8d99ae,0xff5d8f];
+function paintTraffic(v,i){
+  const col=_trafficPaints[i%_trafficPaints.length],hsl={h:0,s:0,l:0};
+  v.mesh.traverse(o=>{
+    const m=o.material;if(!m||!m.color||Array.isArray(m))return;
+    m.color.getHSL(hsl);
+    if(hsl.s>0.2&&hsl.l>0.2&&hsl.h>0.45&&hsl.h<0.75){o.material=m.clone();o.material.color.setHex(col)}
+  });
+}
+// Many traffic cars: about 22 in the city, placed around the taxi stand
+for(let i=0;i<TRAFFIC_N;i++){
+  spawnV('car',-418,75,0);
+  const c={v:vehicles[vehicles.length-1],ry:0,sp:7+Math.random()*4,turnT:3,wait:0,retry:0};
+  c.v.mesh.visible=false;trafficCars.push(c);paintTraffic(c.v,i);
+  trafficPlace(c,-418,75,-1,0,18,110);
+}
+function trafficTick(dt){
+  const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
+  for(const c of trafficCars){
+    const v=c.v;
+    if(v.occupied)continue;
+    // Cars that fall far behind, or stay behind the player, come back ahead of them on a street
+    const dx=v.x-P.x,dz=v.z-P.z,d=Math.hypot(dx,dz),ahead=dx*fx+dz*fz;
+    if(v.mesh.visible&&(d>160||(d>45&&ahead<0))){if(!trafficPlace(c,P.x,P.z,fx,fz,40,110))v.mesh.visible=false}
+    if(!v.mesh.visible){c.retry=(c.retry||0)-dt;if(c.retry<=0){c.retry=.5;trafficPlace(c,P.x,P.z,fx,fz,40,110)}continue}
+    c.turnT-=dt;
+    if(c.turnT<=0){c.turnT=3+Math.random()*5;if(Math.random()<.5)trafficTurn(c)}
+    if(!trafficOpen(v.x,v.z,c.ry,8)){trafficTurn(c);continue}
+    const nx=v.x+Math.cos(c.ry)*c.sp*dt,nz=v.z-Math.sin(c.ry)*c.sp*dt;
+    if(!trafficClear(nx,nz,c)){c.wait+=dt;if(c.wait>2){c.wait=0;trafficTurn(c)}continue}
+    c.wait=0;
+    v.x=nx;v.z=nz;v.y=getH(nx,nz);
+    v.mesh.position.set(nx,v.y,nz);v.mesh.rotation.y=c.ry;
+  }
+}
+// Turn left or right onto a clear street, or turn back when the way is blocked
+function trafficTurn(c){
+  const v=c.v,k=Math.round(c.ry/(Math.PI/2));
+  const order=Math.random()<.5?[1,3,2]:[3,1,2];
+  for(const d of order){
+    const r=(k+d)*Math.PI/2;
+    if(trafficOpen(v.x,v.z,r,12)){c.ry=r;c.turnT=3+Math.random()*5;return}
+  }
+  c.ry+=Math.PI;
+}
+>>>SEARCH
+<<<SEARCH
+  }
+  if(_auraType==='rainbow'&&_auraLight.intensity>0){const _t=performance.now()*0.003;_auraLight.color.setHSL(_t%1,1,0.5)}
+===
+  }
+  taxiGuideTick();
+  if(_auraType==='rainbow'&&_auraLight.intensity>0){const _t=performance.now()*0.003;_auraLight.color.setHSL(_t%1,1,0.5)}
+>>>SEARCH
+<<<SEARCH
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Taxi! Drive to the green circle':'Taxi! The arrow points to the next circle, and a tall light beam marks it. Stop in the green circle and the passenger gets in. WASD drives, S brakes, E gets out. Longer rides add more time')},1500);
+>>>SEARCH

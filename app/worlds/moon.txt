@@ -1,7 +1,7 @@
 title: Moon walk
 about: Grey ground, a black sky full of stars, and the Earth above you. Every jump is high and slow. Collect ten crystals, and ten new ones appear.
 picture: A player on grey moon ground between glowing crystals, the blue Earth in a black sky with stars
-place: 5
+place: 6
 typed: turn it into the moon: grey ground, black sky with stars, the earth in the sky and very low gravity
 typed: put 10 glowing crystals around me to collect and count them
 
