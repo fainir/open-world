@@ -25,4 +25,8 @@ A reviewer found what the wrong paint had carried: `app/worlds/taxi.txt` started
 
 The start itself stays (-418, 75), because the server knows that place: when somebody adds something later, it moves the start in front of it, and the taxi comes along. It pulls onto the street only when it still stands on the square. Tried with a castle on the meadow (the taxi stands in front of it, as before), a rainy night and two police cars (both start on the street).
 
+The second review found two gaps in that, both repaired and measured in the game:
+- The AI that makes later wishes was still told the place of the square, and what it puts 6 to 20 metres ahead of that stands beside the taxi. `first_sight` in `app/backend/agent.py` now names the place of the taxi. Five small things, 6 to 30 metres ahead: one of them was in the first picture before, now all five are.
+- Whoever already held W while the game started had moved some millimetres, and then the taxi stayed on the square. Now it pulls out from anywhere within two metres.
+
 Driven again by the script, on this spot: five rides in 113 seconds, $434, never stuck; the end of the clock at computer and phone size; PLAY AGAIN near and 990 metres away, and with a real mouse click while the game holds the mouse; DRIVE ON, getting out and the arrow back to the taxi; eight starts with nothing between the taxi and the first circle, 1.9 seconds with W alone. Not tried again: a real phone.

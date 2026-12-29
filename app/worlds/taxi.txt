@@ -165,7 +165,7 @@ function taxiTick(dt){
   const now=performance.now()*.001;
   if(!taxiS.seated){
     taxiS.seated=true;
-    if(P.x===-418&&P.z===75)P.set(-430,P.y,93); // the start is on a square, the taxi waits in the right-hand lane of the street beside it
+    if(Math.hypot(P.x+418,P.z-75)<2)P.set(-430,P.y,93); // the start is on a square, the taxi waits in the right-hand lane of the street beside it
     taxiCar.mesh.position.set(P.x,getH(P.x,P.z),P.z);
     taxiCar.mesh.rotation.y=yaw+Math.PI/2;
     mountVehicle(taxiCar);

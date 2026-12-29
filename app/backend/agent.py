@@ -112,7 +112,13 @@ def first_sight(code):
         return FIRST_SIGHT.replace("{start}", CITY_START)
     if now:
         x, z, yaw = FREE_PLACES[now][0]
-        return FIRST_SIGHT.replace("{start}", PLACE_START.format(place=now, x=x, z=z, yaw=yaw))
+        told = PLACE_START
+        # The taxi of app/worlds/taxi.txt waits in the lane beside its start: what is put ahead of the start stands beside it, out of the picture.
+        waits = re.search(re.escape(f"if(Math.hypot(P.x{-x:+d},P.z{-z:+d})<2)P.set(") + r"(-?\d+),P\.y,(-?\d+)\);", code)
+        if waits:
+            told = told.replace(f"x={x}, z={z}", "x=%s, z=%s" % waits.groups())
+            x, z = waits.groups()
+        return FIRST_SIGHT.replace("{start}", told.format(place=now, x=x, z=z, yaw=yaw))
     city = re.search(r"\bCH=750\b", code)
     _, _, start = code.partition("function startGame(")
     says = re.findall(r"\bisFlying\s*=(?!=)\s*(\w+)", start[:start.find("\n}")])

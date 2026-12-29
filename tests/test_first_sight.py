@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.backend import agent
+from app.backend import agent, worlds
 from app.backend.focus import focus
 from app.backend.game_security import game_response
 from app.backend.included_ai import IncludedError
@@ -54,6 +54,18 @@ class FirstSight(unittest.TestCase):
                 for text in (city, beach, moved, bigger):
                     self.assertEqual(text.count('## WHAT THE PLAYER SEES FIRST'), 1)
                     self.assertNotRegex(text, r'\{(first_sight|start|place|x|z|yaw)\}')
+
+    def test_a_wish_in_the_taxi_stands_ahead_of_the_taxi(self):
+        # The start is on a square and the taxi waits in the lane beside it: ahead of the square is beside the taxi.
+        taxi = worlds.build_world(next(world for world in worlds.worlds() if world['slug'] == 'taxi'), GAME)
+        for own_key in (False, True):
+            text = self.told(taxi, own_key)
+            self.assertIn('The game starts on foot at the city, x=-430, z=93 with `yaw=Math.PI/2`, because of an earlier change.', text)
+            self.assertIn('- The city: start at x=-430, z=93 with `yaw=Math.PI/2`.', text)
+            self.assertNotIn('x=-418, z=75', text)
+            self.assertIn('- The beach: start at x=785, z=-460 with `yaw=0`.', text)
+        # Somebody on foot at the same start stands there themselves.
+        self.assertIn('The game starts on foot at the city, x=-418, z=75 with', self.told(GAME.replace(START, start_lines('city'))))
 
     def test_the_lines_that_place_the_player_are_shown_with_every_wish(self):
         for wish in ('add a castle', 'اجعل الثلج يتساقط', 'x', 'A rule of my game. ' * 1500):

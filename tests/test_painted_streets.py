@@ -43,15 +43,16 @@ class PaintedStreetsTests(unittest.TestCase):
         # They stood on an empty square: the wrong paint was the only street there.
         taxi = next(world for world in worlds.worlds() if world['slug'] == 'taxi')
         code = '\n'.join(new for _, new in taxi['edits'])
-        pulls_out = re.search(r'if\(P\.x===(-\d+)&&P\.z===(\d+)\)P\.set\((-\d+),P\.y,(\d+)\);', code)
+        # Not only from exactly there: a key held during the click has moved the player some millimetres already.
+        pulls_out = re.search(r'if\(Math\.hypot\(P\.x\+(\d+),P\.z-(\d+)\)<2\)P\.set\((-\d+),P\.y,(\d+)\);', code)
         self.assertIsNotNone(pulls_out, 'from the square onto the street')
-        *square, x, street = map(int, pulls_out.groups())
+        west, south, x, street = map(int, pulls_out.groups())
         waits = re.findall(rf"(?:taxiCar\.mesh\.position|P)\.set\({x},getH\({x},{street}\),{street}\)|x:{x},y:0,z:{street},|spawnV\('car',{x},{street}|trafficPlace\(c,{x},{street}|taxiPlaceStop\(taxiS\.pick,{x - 48},{street}\)", code)
         self.assertEqual(len(waits), 8, 'the taxi, PLAY AGAIN, the other cars and the first circle')
         half, block, wide = map(int, re.search(r'CH=(\d+),BK=(\d+),ST=(\d+)', GAME).groups())
         self.assertEqual((street + half) % block, wide / 4, 'the right-hand lane of a street, on the way west')
         # The start itself stays a place that the server knows: whoever adds a castle on the meadow starts in front of it, in the taxi.
-        self.assertEqual(tuple(square), PLACES['city'][0][:2])
+        self.assertEqual((-west, south), PLACES['city'][0][:2])
         self.assertEqual(known_start(worlds.build_world(taxi, GAME)), 'city')
 
 
