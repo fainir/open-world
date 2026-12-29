@@ -38,7 +38,8 @@ empty one in memory: a best time, the player's look and every setting were gone 
   opens it in its own frame, fifteen malformed or oversized messages, a message from outside the frame, signing in and out on the
   home page and in a second tab, a private version, a hostile version that pretends to be the base game while its player signs out.
   At 1280 px: too much, odd signs, starts that break, errors that must not count, leaving right after a best time, two tabs, a million
-  characters, a browser that keeps nothing.
+  characters, a browser that keeps nothing. Its five parts (`phone`, `computer`, `breaks`, `errors`, `off`, as a last word) have a
+  visitor of their own each and can run at the same time.
 - 58 deliberately broken copies, one rule missing in each: every one is noticed by one of the two checks.
 - WebKit (Safari's engine): the restarts and a reload on the shared page, two starts with the same error and the clean one after them,
   signing in and out on the home page, a private version with a restart and a reload.
