@@ -297,7 +297,7 @@ class FlyingGames(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
         game, page = Path('index.html').read_text(encoding='utf-8'), self.response.text
         listed = game.partition('const VDEFS={')[2].partition('\n};')[0]
         speeds = dict(re.findall(r"^  (\w+):\{pt:'\w+',ms:(\d+)", listed, re.M))
-        self.assertIn(f'the same list of {len(speeds)} vehicles, and four of them fly', page)
+        self.assertIn(f'the same {len(speeds)} vehicles in its list, and four of them fly', page)
         order = [int(speeds[name]) for name in ('airplane', 'helicopter', 'paraglider')]
         self.assertEqual((order, order[0]), (sorted(order, reverse=True), 2 * order[1]))
         plane = read_world(Path('app/worlds/plane.txt'))
@@ -305,7 +305,7 @@ class FlyingGames(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
         self.assertIn('43 rings', page)
         self.assertIn('43 glowing rings', plane['about'])
         self.assertIn("keys['mouse0']", code)  # a click, and SHOOT on a phone: the barrel roll
-        self.assertEqual(('We typed five wishes' in page, len(plane['typed'])), (True, 5))
+        self.assertEqual(('We typed ten wishes' in page, len(plane['typed'])), (True, 10))
         self.assertIn('One of them was "it is too hard for me"', page)
         self.assertTrue(any('it is too hard for me' in line for line in plane['typed']))
 

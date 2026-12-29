@@ -7,6 +7,11 @@ typed: make the course go up and down: close over the roofs and between the towe
 typed: it is too hard for me. make the rings twice as big and the plane a bit slower, so that a child can do it. when i miss a ring, the next one lights up and the clock gets 3 seconds more. a small arrow in front of the plane shows the way to the next ring. after the last ring my time stands big in the middle for a moment
 typed: let the plane leave a long trail of red smoke behind it. a click or the shoot button makes a quick barrel roll, and a ring that i pass while i am rolling counts double. and when i hit a house the plane should bounce up with sparks, it flies right through the walls now
 typed: when i get out and take the stunt plane from the vehicle list again, the rings and the clock and the smoke are gone. every stunt plane should work like the first one, and i want to go on with the ring where i stopped. and the plane i left should not stay in the air
+typed: i get lost when i turn away. make the arrow bigger and brighter. when i miss a ring say so for a second, with the 3 seconds. the counter should only count the rings i really flew through. and the first message is too long, on my phone it covers the first ring: one short line is enough
+typed: now the arrow looks like a ball and i cannot see where it points. take it away and put a flat arrow at the top of the screen under the ring counter. it turns to the side where the next ring is, also when the ring is behind me, and shows how many meters it is. and at the start i read tap ENTER to get out, i only want to read how to fly through the rings
+typed: when i get out of the plane i do not know how to get back in, tell me. in the vehicle list the plane should stand at the top, be called stunt plane and have a plane picture, not a car. and when i take it again i want to sit in front of the ring where i stopped, last time it counted as missed
+typed: when i get out the plane lands far away behind the houses and i do not see it, so press E near it does not help me. say that i press V and take the stunt plane from the list, on my phone it is the VEHICLE button. and while i walk the arrow at the top should show the way to my parked plane
+typed: the list works great. but when i walk to my parked plane and press E i sit in it down in the street between the houses and miss the ring. it should be the same as from the list: high up in front of the ring where i stopped
 
 <<<SEARCH
 <title>Open World</title>
@@ -29,6 +34,47 @@ typed: when i get out and take the stunt plane from the vehicle list again, the 
   yaw=Math.PI/2; pitch=-0.1;
   isFlying=false;mode='walk';
   V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+function mountVehicle(v){
+  v.occupied=true;currentVeh=v;mode='vehicle';v.speed=0;
+===
+// The stunt plane always sits you up in front of the next ring, however you get in (E, the V list, or ENTER on a phone)
+function seatStuntPlaneAtRing(){
+  const _rg=stuntRings[stuntNext<stuntRings.length?stuntNext:0],_sn=Math.sin(_rg.ry),_cs=Math.cos(_rg.ry);
+  P.set(_rg.x-_sn*24,_rg.y,_rg.z-_cs*24);
+  stuntPlane.mesh.position.copy(P);stuntPlane.speed=0;
+  stuntPlane.mesh.rotation.set(0,_rg.ry+Math.PI*1.5,0);
+  stuntPrev.copy(P);
+}
+function mountVehicle(v){
+  v.occupied=true;currentVeh=v;mode='vehicle';v.speed=0;
+  if(v===stuntPlane)seatStuntPlaneAtRing();
+>>>SEARCH
+<<<SEARCH
+  charG.visible=!!riderInfo;
+===
+  charG.visible=!!riderInfo;
+  if(v===stuntPlane)stuntPrev.copy(P);
+>>>SEARCH
+<<<SEARCH
+  currentVeh=null;mode='walk';isFlying=false;
+===
+  const _leftStunt=currentVeh===stuntPlane;
+  if(_leftStunt){
+    // Set the plane down on free dry ground just ahead of the player, so it is in sight and in reach
+    const _cand=[];
+    for(const r of [8,14,20])for(let k=0;k<8;k++){const a=yaw+k*Math.PI/4;_cand.push([P.x-Math.sin(a)*r,P.z-Math.cos(a)*r])}
+    const _spot=_cand.find(([x,z])=>getH(x,z)>0.5&&!colBldg(x,z,3)&&Math.abs(getH(x,z)-getH(P.x,P.z))<4)||[P.x,P.z];
+    currentVeh.mesh.position.set(_spot[0],getH(_spot[0],_spot[1])+0.6,_spot[1]);
+  }
+  currentVeh=null;mode='walk';isFlying=false;
+  if(_leftStunt)showTip('Plane parked. Follow the arrow, or '+(isMobile?'tap VEHICLE':'press V')+' and take Stunt plane');
+>>>SEARCH
+<<<SEARCH
+  if(zoneManager.activeZone){zoneManager.update(dt);return}
+===
+  if(zoneManager.activeZone){stuntArrowEl.style.display='none';zoneManager.update(dt);return}
 >>>SEARCH
 <<<SEARCH
 
@@ -62,14 +108,14 @@ typed: when i get out and take the stunt plane from the vehicle list again, the 
       const lat=(P.x-rg.x)*cs-(P.z-rg.z)*sn,dy=P.y-rg.y;
       if((s0<0)!==(s1<0)&&lat*lat+dy*dy>=324){// passed beside the ring: a miss, the next ring lights and 3 seconds are added
         rg.rm.color.setHex(0xff8800);rg.gm.color.setHex(0xff8800);
-        stuntPenalty+=3;if(stuntStartT<0)stuntStartT=clock.elapsedTime;
+        stuntPenalty+=3;if(stuntStartT<0)stuntStartT=clock.elapsedTime;stuntBig.textContent='MISSED! +3 s';stuntBig.style.display='block';clearTimeout(stuntBigTO);stuntBigTO=setTimeout(()=>{stuntBig.style.display='none'},1000);
         stuntNext++;
         if(stuntNext<stuntRings.length){const nr=stuntRings[stuntNext];nr.rm.color.setHex(0x00ffcc);nr.gm.color.setHex(0x00ffcc)}
         else stuntFinish();
         stuntUI();
       }else if((s0<0)!==(s1<0)){
         rg.rm.color.setHex(0x44ff66);rg.gm.color.setHex(0x44ff66);
-        stuntNext++;score+=stuntRollT>=0?200:100;
+        stuntNext++;stuntHits++;score+=stuntRollT>=0?200:100;
         if(stuntNext===1)stuntStartT=clock.elapsedTime;
         rg.rm.color.setHex(0xffffff);rg.gm.color.setHex(0xffffff);
         setTimeout(()=>{rg.rm.color.setHex(0x44ff66);rg.gm.color.setHex(0x44ff66)},200);
@@ -80,14 +126,20 @@ typed: when i get out and take the stunt plane from the vehicle list again, the 
     }
   }else if(stuntSeated){if(stuntOutAt<0)stuntOutAt=clock.elapsedTime;const gy=getH(_spm.position.x,_spm.position.z)+.6;if(_spm.position.y>gy)_spm.position.y=Math.max(gy,_spm.position.y-dt*14)}
   if(stuntDoneAt>=0&&clock.elapsedTime-stuntDoneAt>5){
-    stuntDoneAt=-1;stuntNext=0;stuntPenalty=0;
+    stuntDoneAt=-1;stuntNext=0;stuntHits=0;stuntPenalty=0;
     stuntRings.forEach(r=>{r.rm.color.setHex(0xff8800);r.gm.color.setHex(0xff8800)});
     stuntRings[0].rm.color.setHex(0x00ffcc);stuntRings[0].gm.color.setHex(0x00ffcc);stuntUI();
   }
   stuntHud.style.display=currentVeh===stuntPlane?'block':'none';
-  stuntArrow.visible=currentVeh===stuntPlane&&stuntDoneAt<0&&stuntNext<stuntRings.length;
-  if(stuntArrow.visible){const rg=stuntRings[stuntNext],ax=rg.x-P.x,ay=rg.y-P.y,az=rg.z-P.z,al=Math.hypot(ax,ay,az)||1;
-    stuntArrow.position.set(P.x+ax/al*6,P.y+ay/al*6,P.z+az/al*6);stuntArrow.quaternion.setFromUnitVectors(_stuntUp,new THREE.Vector3(ax/al,ay/al,az/al))}
+  // In the plane the arrow points to the next ring; on foot it points to the parked plane
+  const _arrowRing=currentVeh===stuntPlane&&stuntDoneAt<0&&stuntNext<stuntRings.length;
+  const _arrowOn=_arrowRing||(!currentVeh&&stuntSeated);
+  stuntArrowEl.style.display=_arrowOn?'flex':'none';
+  if(_arrowOn){const tg=_arrowRing?stuntRings[stuntNext]:stuntPlane.mesh.position,ax=tg.x-P.x,ay=tg.y-P.y,az=tg.z-P.z;
+    // Flat arrow turns toward the next ring relative to where the player looks, so it also points back when the ring is behind
+    const _sy=Math.sin(yaw),_cy=Math.cos(yaw),_fw=-_sy*ax-_cy*az,_rt=_cy*ax-_sy*az;
+    stuntArrowSvg.style.transform='rotate('+(Math.atan2(_rt,_fw)*180/Math.PI).toFixed(1)+'deg)';
+    stuntArrowMeters.textContent=Math.round(Math.hypot(ax,ay,az))+' m'}
   if(stuntStartT>=0&&currentVeh===stuntPlane)stuntUI();
   // Red smoke trail behind the stunt plane
   if(currentVeh===stuntPlane){_smClock+=dt;if(_smClock>0.07){_smClock=0;const _sf=flyFwd(),_sj=_smIdx;_smIdx=(_smIdx+1)%_SM_N;
@@ -100,15 +152,35 @@ typed: when i get out and take the stunt plane from the vehicle list again, the 
   // Sky + shadow follow camera
 >>>SEARCH
 <<<SEARCH
+const vehIcons={car:'\u{1F697}',motorcycle:'\u{1F3CD}',bike:'\u{1F6B2}',skateboard:'\u{1F6F9}',rollerblades:'\u{26F8}',pogo:'\u{1F680}',
+===
+const vehIcons={stunt:'\u{2708}',car:'\u{1F697}',motorcycle:'\u{1F3CD}',bike:'\u{1F6B2}',skateboard:'\u{1F6F9}',rollerblades:'\u{26F8}',pogo:'\u{1F680}',
+>>>SEARCH
+<<<SEARCH
+const catLabels={ground:'Ground',wearable:'Wearable',air:'Air',water:'Water',snow:'Snow'};
+const catOrder=['ground','wearable','air','water','snow'];
+===
+const catLabels={top:'Stunt',ground:'Ground',wearable:'Wearable',air:'Air',water:'Water',snow:'Snow'};
+const catOrder=['top','ground','wearable','air','water','snow'];
+>>>SEARCH
+<<<SEARCH
+    const cat=def.pt==='flysuit'?'air':def.pt;
+===
+    const cat=name==='stunt'?'top':def.pt==='flysuit'?'air':def.pt;
+>>>SEARCH
+<<<SEARCH
+      item.innerHTML=`<span class="veh-icon">${vehIcons[v.name]||'\u{1F698}'}</span><span class="veh-name">${v.name.charAt(0).toUpperCase()+v.name.slice(1)}</span><span class="veh-speed">${v.def.ms} km/h</span>`;
+===
+      item.innerHTML=`<span class="veh-icon">${vehIcons[v.name]||'\u{1F698}'}</span><span class="veh-name">${v.name==='stunt'?'Stunt plane':v.name.charAt(0).toUpperCase()+v.name.slice(1)}</span><span class="veh-speed">${v.def.ms} km/h</span>`;
+>>>SEARCH
+<<<SEARCH
 
   // Spawn vehicle near player, avoid buildings
 ===
 
   // The stunt plane is one plane: taking it again brings back the same rings, clock and smoke
   if(type==='stunt'){
-    const sf=fwd(),sx=P.x+sf.x*6,sz=P.z+sf.z*6;
-    P.set(sx,Math.max(getH(sx,sz)+20,P.y+10),sz);
-    stuntPlane.mesh.position.copy(P);stuntPlane.speed=0;
+    // Sit 24 units before the ring that is next, on its approach side, facing through it
     mountVehicle(stuntPlane);
     return;
   }
@@ -150,7 +222,7 @@ stuntCourse.forEach(([x,z],i)=>{
   const y=stuntYs[i];g.position.set(x,y,z);g.rotation.y=ry;g.scale.setScalar(2);scene.add(g);
   stuntRings.push({x,z,y,ry,rm,gm});
 });
-let stuntSeated=false,stuntNext=0,stuntBank=0,stuntDoneAt=-1;
+let stuntHits=0;let stuntSeated=false,stuntNext=0,stuntBank=0,stuntDoneAt=-1;
 let stuntStartT=-1,stuntLapT=0,stuntBest=parseFloat(localStorage.getItem('stunt_best'))||Infinity;
 const stuntPrev=new THREE.Vector3();
 const stuntHud=document.createElement('div');
@@ -160,12 +232,15 @@ let stuntPenalty=0,stuntBigTO=0;
 const stuntBig=document.createElement('div');
 stuntBig.style.cssText='position:fixed;top:32%;left:5%;width:90%;text-align:center;font-size:34px;font-weight:bold;color:#fff;text-shadow:0 0 10px #000;display:none;z-index:5;pointer-events:none';
 document.body.appendChild(stuntBig);
-const stuntArrow=new THREE.Mesh(new THREE.ConeGeometry(.5,1.6,8),new THREE.MeshBasicMaterial({color:0x00ffcc}));stuntArrow.visible=false;scene.add(stuntArrow);
-const _stuntUp=new THREE.Vector3(0,1,0);
+const stuntArrowEl=document.createElement('div');
+stuntArrowEl.style.cssText='position:fixed;top:46px;left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:2px;color:#00ffcc;font:bold 16px sans-serif;text-shadow:0 0 6px #000;z-index:5;pointer-events:none';
+stuntArrowEl.innerHTML='<svg width="44" height="44" viewBox="0 0 40 40" style="display:block;transform-origin:50% 50%"><path d="M20 2 L37 36 L20 28 L3 36 Z" fill="#00ffcc" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg><div class="sa-m"></div>';
+document.body.appendChild(stuntArrowEl);
+const stuntArrowSvg=stuntArrowEl.querySelector('svg'),stuntArrowMeters=stuntArrowEl.querySelector('.sa-m');
 function stuntFinish(){stuntDoneAt=clock.elapsedTime;score+=1000;stuntLapT=clock.elapsedTime-stuntStartT+stuntPenalty;stuntStartT=-1;
   if(stuntLapT<stuntBest){stuntBest=stuntLapT;try{localStorage.setItem('stunt_best',stuntBest)}catch(e){}}
   stuntBig.textContent='FINISH! '+stuntLapT.toFixed(1)+' s';stuntBig.style.display='block';clearTimeout(stuntBigTO);stuntBigTO=setTimeout(()=>{stuntBig.style.display='none'},4000)}
-function stuntUI(){const t=stuntStartT>=0?clock.elapsedTime-stuntStartT+stuntPenalty:stuntLapT;stuntHud.textContent='RINGS '+stuntNext+' / '+stuntRings.length+'   TIME '+t.toFixed(1)+'   BEST '+(stuntBest<Infinity?stuntBest.toFixed(1):'--')}
+function stuntUI(){const t=stuntStartT>=0?clock.elapsedTime-stuntStartT+stuntPenalty:stuntLapT;stuntHud.textContent='RINGS '+stuntHits+' / '+stuntRings.length+'   TIME '+t.toFixed(1)+'   BEST '+(stuntBest<Infinity?stuntBest.toFixed(1):'--')}
 spawnV('stunt',-432,84,0,44);
 const stuntPlane=vehicles[vehicles.length-1];
 stuntRings[0].rm.color.setHex(0x00ffcc);stuntRings[0].gm.color.setHex(0x00ffcc);stuntUI();
@@ -186,5 +261,6 @@ let stuntOutAt=-1;
 <<<SEARCH
 void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
-void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Stunt plane ready: joystick steers, JUMP climbs, fly through the glowing rings. The arrow shows the way, a miss adds 3 seconds. ENTER gets out':'Stunt plane ready: A/D steer, W/S tilt, SPACE climbs, fly through the glowing rings. The arrow shows the way, a miss adds 3 seconds. E gets out')},1500);
+const _tipOrig=showTip;showTip=m=>{if(/ENTER|get out/i.test(m)&&(currentVeh===stuntPlane||stuntSeated&&clock.elapsedTime<2))return;_tipOrig(m)};
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Fly through the rings: joystick steers, JUMP climbs':'Fly through the rings: A/D steer, SPACE climbs')},1500);
 >>>SEARCH

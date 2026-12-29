@@ -4,7 +4,9 @@
 
 ## How the stunt plane world was made
 
-Five wishes were typed one after the other, as they stand on its card on `/worlds`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the rings were small and the plane fast, a missed ring stopped the course, the plane flew right through the walls of houses, and somebody who got out lost the rings and the clock.
+Ten wishes were typed one after the other, as they stand in `app/worlds/plane.txt`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the rings were small and the plane fast, a missed ring stopped the course, the plane flew right through the walls of houses, and somebody who got out lost the rings and the clock.
+
+After the fifth wish a tester who knew nothing about the game played it for the first time. They got lost after turning away, did not notice a missed ring, could not find the plane in the list of vehicles and did not know how to get back in. Wishes six to ten answer that. The sixth answer drew an arrow that looked like a ball from behind, so the seventh asked for the flat one at the top.
 
 Claude Haiku wrote the answers, the model family the studio uses, with the studio's own instructions and with the game's code as the studio sends it. It ran as a helper on our own computer, so no visitor's allowance and no provider call of the site was used. One difference: the helper could think before it answered, the studio's model answers at once.
 
@@ -15,13 +17,15 @@ All of it with the game's own keys. Time ran by pictures, not by the clock, so a
 | Tried | Result |
 |---|---|
 | start | in the seat after half a second, above the roofs, the first ring right ahead |
-| the whole course, by a flying script | 43 rings in 93.8 seconds, no wall touched |
-| the same, by a script that decides only three times a second and steers loosely, like a beginner | 96.7 seconds, never stuck |
+| the whole course, by a flying script | 43 rings in 96.6 seconds, no wall touched |
+| the same, by a script that decides only three times a second and steers loosely, like a beginner | 96.4 seconds, never stuck |
 | straight at the wall of a house, from many sides | the plane goes up along the wall with sparks and on over the roof, never stuck |
-| getting out in the air | the plane sinks to the ground, rings and clock wait |
-| "Stunt" in the list of vehicles | the same plane again, and the course goes on with the ring where it stopped |
+| turning away from the course | the arrow at the top turns until it points down, that is back, and shows the distance |
+| getting out in the air, at 14 places of the course | the plane stands on the ground, at most places 10 to 40 metres away, once 97; the arrow leads to it; rings and clock wait |
+| walking to the parked plane in a straight line and pressing E there | 13 of 14 times back in the air 24 metres in front of the ring where the course stopped, and through it without touching a key; once a house stood in the way |
+| "Stunt plane", the first entry in the list of vehicles | the same as with E, 14 of 14 |
 | a click, with a real mouse while the game holds it | barrel roll; the next ring counts double |
-| a missed ring | three seconds on the clock |
+| a missed ring | "MISSED! +3 s", three seconds on the clock, and the counter does not count it |
 | the finish | time and best time for four seconds, then a new round; the best time stays in this browser |
 
 Every control the page names for a phone, with real touches at 844 x 390:
@@ -30,10 +34,10 @@ Every control the page names for a phone, with real touches at 844 x 390:
 |---|---|
 | stick to the side for a second | turns left, turns right |
 | stick up, stick down | nose up, nose down |
-| JUMP held for 1.5 seconds | 26 metres higher |
+| JUMP held for 1.5 seconds | it climbs, even with the nose down: 12 metres higher |
 | SHOOT | barrel roll |
 | ENTER | out of the plane |
-| VEHICLE, then airplane, helicopter, paraglider, wingsuit, stunt | in it at once, and it flies |
+| VEHICLE, then airplane, helicopter, paraglider, wingsuit, stunt plane | in it at once, and it flies |
 
 The same with real keys on a computer: A, D, left and right turn; W, S, up and down move the nose; the space bar climbs; E gets out; V opens the list.
 
@@ -51,7 +55,7 @@ The airplane crosses the world (9.8 km) in 75 seconds. The highest peak is 840 m
 ## Other facts on the page
 
 - Both wishes that the page suggests were typed into a copy of the finished world and answered by the same helper: "make it night" (a dark blue sky and a pale moon) and "let it snow" (snow falls wherever the plane goes). The whole course was flown in both, no errors.
-- 25 vehicles stand in the game's list (`VDEFS`), four of them fly. In its own world the stunt plane stands in the list too.
+- 25 vehicles stand in the game's list (`VDEFS`), four of them fly. In its own world the stunt plane is the first entry of the list.
 - The game has no sound. Only the dinosaur world roars.
 - GeoFS and fly.pieter.com were opened on 2026-12-26 ([open-world-browser-games.md](open-world-browser-games.md)).
 
