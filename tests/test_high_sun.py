@@ -36,7 +36,8 @@ class HighSunTests(unittest.TestCase):
         for world in worlds.worlds():
             with self.subTest(world=world['slug']):
                 html = worlds.build_world(world, GAME)
-                self.assertEqual((html.count(BEFORE), html.count(AFTER)), (0, 1))
+                # The ski race also lights its start picture, high up on the mountain.
+                self.assertEqual((html.count(BEFORE), html.count(AFTER)), (0, 2 if world['slug'] == 'ski' else 1))
 
 
 if __name__ == '__main__':

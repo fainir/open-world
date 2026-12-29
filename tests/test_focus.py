@@ -303,7 +303,10 @@ class FocusedEdit(unittest.TestCase):
             behind = game.partition(first)[2].partition('</script>')[0]
             late = re.findall(r'^(?:const|let|var|class)\s+([\w$]+)', behind, re.MULTILINE)
             # The stunt plane keeps the game's own showTip under a name there, for its own message filter only.
-            self.assertEqual(late, ['_tipOrig'] if name == 'plane' else [], name)
+            # The ski race keeps its own names there. Nothing in front of them uses one before the first frame.
+            own = {'plane': r'_tipOrig', 'ski': r'ski[A-Z]\w*|_skZ'}.get(name)
+            self.assertEqual([word for word in late if not (own and re.fullmatch(own, word))], [], name)
+            self.assertEqual(bool(late), bool(own), name)
             self.assertEqual([place.split('`')[1] for place in good_places(game, game)], [frame] if late else [first, frame], name)
             view, _ = focus(game, 'Add two more of them', base=self.game, limit=LIMIT)
             self.assertEqual((view.count(first), view.count(frame)), (1, 1), name)
