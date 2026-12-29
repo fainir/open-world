@@ -45,7 +45,7 @@ The game's own keys, in the game's own program without a picture, so that a slow
 - The other two worlds: 43 rings (`app/worlds/plane.txt`), three snowmen who throw snowballs (`app/worlds/winter.txt`). The last jump goes over the forest beside the run.
 - 25 vehicles stand in the game's list (`VDEFS`). On the run snowboard, skis, snowmobile, helicopter and car were taken from it: the ski race takes its own skis off, each one drives, and after getting out one stands on the snow.
 - The game has no sound, no other racers and no picture or 3D model files: trees, people and houses are shapes that the code draws. 3,787 fir trees stand beside the run.
-- The best time stays until the page is closed or loaded again: a shared world runs in a closed frame whose storage is only kept in memory (`EPHEMERAL_STORAGE` in `app/backend/game_security.py`).
+- The best time is kept in the player's browser: a shared world runs in a closed frame without storage of its own, and the page around it keeps what the world saves (`app/backend/kept_notes.py`, checked in `qa/kept-notes.md`). Safari throws such things away after a week without a visit.
 - Both wishes that the page suggests were typed into a copy of the finished world and answered by the same helper: "make it night" and "let it snow". The race was ridden to the end in both, with the same time as before.
 - Two free changes in 24 hours, without an account: `ACTOR_LIMIT` in `app/backend/included_ai.py`; at most four from one network (`IP_LIMIT`), and the money for all visitors together is limited too.
 - No adverts: the game and the pages load none. The source is public at https://github.com/fainir/open-world.

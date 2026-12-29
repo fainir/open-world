@@ -564,7 +564,7 @@ const Auth={
   getToken(){return localStorage.getItem(SK.TOKEN)},
   getUser(){try{return JSON.parse(localStorage.getItem(SK.USER))}catch{return null}},
   setAuth(token,user){localStorage.setItem(SK.TOKEN,token);localStorage.setItem(SK.USER,JSON.stringify(user));resetEditRecovery()},
-  clearAuth(){localStorage.removeItem(SK.TOKEN);localStorage.removeItem(SK.USER);discardPreviewChats();resetEditRecovery()},
+  clearAuth(){localStorage.removeItem(SK.TOKEN);localStorage.removeItem(SK.USER);OWKept.forget('/game/version/');discardPreviewChats();resetEditRecovery()},
   isLoggedIn(){return!!this.getToken()},
   headers(){
     let guest=localStorage.getItem(SK.GUEST);
@@ -711,6 +711,7 @@ function resetEditRecovery(){
 }
 addEventListener('storage',event=>{
   if(event.key===SK.TOKEN||event.key===SK.GUEST||event.key===null){
+    forgetPrivateNotes();
     if(event.key!==SK.GUEST||event.oldValue!==null)discardPreviewChats();
     resetEditRecovery();
   }
@@ -725,7 +726,9 @@ function checkTabOwner(){
   markTab();
 }
 // Back in a page that the browser had put aside, after the person changed: load it anew.
-addEventListener('pageshow',event=>{if(event.persisted&&recoveryViewer!==null&&editViewer()!==recoveryViewer)location.reload()});
+addEventListener('pageshow',event=>{if(event.persisted&&recoveryViewer!==null&&editViewer()!==recoveryViewer){forgetPrivateNotes();location.reload()}});
+// What a private game saved leaves with the person, also when that game still runs in this tab after a sign-out in another one.
+function forgetPrivateNotes(){if(!Auth.getToken())OWKept.forget('/game/version/')}
 function discardPreviewChats(){
   for(const key of Object.keys(sessionStorage))if(key.startsWith(previewPrefix))sessionStorage.removeItem(key);
   writeStore(sessionStorage,SHARE_PROMPT,null);
@@ -1513,23 +1516,23 @@ $('ow-nv-dismiss').onclick=()=>{
 
 let gameLoadRevision=0;
 async function loadGame(){
-  const frame=$('ow-game'),revision=++gameLoadRevision;
+  // A new frame each time, with what this game saved in this browser and with nothing of the game before (js/kept.js).
+  const url=currentVersionId?'/game/version/'+encodeURIComponent(currentVersionId):'/game/base';
+  const frame=OWKept.start(url),revision=++gameLoadRevision;
   gc.classList.toggle('ow-changed',!!currentVersionId);
   // The public base already has the opaque sandbox response policy. Let the browser
   // stream/parse it directly instead of buffering the entire game in the parent.
-  frame.removeAttribute('src');frame.removeAttribute('srcdoc');
   if(!currentVersionId){
     const home=playOnHome&&!document.querySelector('.ow-modal-overlay.ow-show');
     if(home)frame.addEventListener('load',()=>{
       if(revision===gameLoadRevision&&document.activeElement===document.body&&
          !document.querySelector('.ow-modal-overlay.ow-show'))frame.focus({preventScroll:true});
     },{once:true});
-    frame.src=home?'/game/base?autoplay=1':'/game/base';
+    frame.src=home?'/game/base?autoplay=1':url;
     return;
   }
   try{
     // Private versions still require the caller's bearer/guest proof and never put it in a URL.
-    const url='/game/version/'+encodeURIComponent(currentVersionId);
     const r=await fetch(url,{headers:Auth.headers(),cache:'no-store'});
     if(!r.ok)throw new Error('This game is private or unavailable. Sign in as its owner, or open a shared game.');
     const html=await r.text();

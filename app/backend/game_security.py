@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse
 from app.backend.base_game_startup import with_base_startup
 from app.backend.quick_start import is_known_city, with_quick_start
 from app.backend.high_sun import sun_above_the_player
+from app.backend.kept_notes import IN_THE_GAME, ON_THE_PAGE, ON_THE_PAGE_CSP
 from app.backend.readable_messages import readable_messages
 from app.backend.short_clicks import short_clicks_count
 from app.backend.upright_phone import steered_upright
@@ -19,10 +20,6 @@ SHARE_IMAGE = PUBLIC_ORIGIN + '/static/og-card.png'
 SHARE_IMAGE_ALT = 'Open World gameplay: gliding over a 3D city toward snowy mountains'
 SHARED_TITLE_FALLBACK = 'A game made in OpenWorld'
 SHARED_DESCRIPTION_FALLBACK = 'Play this 3D browser game made with AI in OpenWorld, then describe your own change.'
-
-# Legacy games use Web Storage for cosmetic preferences. Opaque documents cannot
-# access origin storage; give each document an empty, bounded, in-memory substitute.
-EPHEMERAL_STORAGE = '''<script>(function(){for(const name of ['localStorage','sessionStorage']){try{window[name].getItem('__ow_storage_probe')}catch{const values=new Map();const storage={getItem:k=>values.has(String(k))?values.get(String(k)):null,setItem(k,v){k=String(k);v=String(v);if(k.length+v.length>16384||values.size>=100)throw new Error('Game preference limit');values.set(k,v)},removeItem:k=>values.delete(String(k)),clear:()=>values.clear(),key:i=>Array.from(values.keys())[i]??null,get length(){return values.size}};Object.defineProperty(window,name,{value:storage})}}})();</script>'''
 
 GAME_CSP = (
     "sandbox allow-scripts allow-pointer-lock; default-src 'none'; "
@@ -60,9 +57,9 @@ def shared_game_head(share_slug, title, description, picture=None):
         '<meta %s="%s" content="%s">' % (kind, key, escape(value, quote=True)) for kind, key, value in values)
 
 
-# The shared page is ours, not the game's: no inline script, and it can only frame our own game URL.
+# The shared page is ours, not the game's: one inline script of our own by its hash, and it can only frame our own game URL.
 SHARED_PAGE_CSP = (
-    "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; "
+    "default-src 'none'; script-src 'self' " + ON_THE_PAGE_CSP + "; style-src 'unsafe-inline'; img-src 'self' data:; "
     "frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 
@@ -88,8 +85,8 @@ def shared_page_response(share_slug, title, description, picture=None):
             '<a class="ow-btn ow-remix" id="ow-remix" href="/remix/' + slug + '">Remix this</a>'
             '<button type="button" class="ow-btn ow-share" id="ow-share">Share</button>'
             '</nav></header>'
-            '<main class="ow-game"><iframe id="ow-game" title="' + name + '" src="/game/shared/' + slug + '" '
-            'allowfullscreen sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer"></iframe></main>'
+            '<main class="ow-game"><iframe id="ow-game" title="' + name + '" data-game="/game/shared/' + slug + '" '
+            'allowfullscreen sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer"></iframe></main>' + ON_THE_PAGE +
             '<div class="ow-copy" id="ow-copy" hidden><label for="ow-copy-link">Copy this link to share the game</label>'
             '<div class="ow-copy-row"><input id="ow-copy-link" readonly>'
             '<button type="button" class="ow-btn ow-share" id="ow-copy-done">Done</button></div></div>'
@@ -144,7 +141,7 @@ def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False
     # A changed game may start on foot, and then nobody is flying.
     html = html.replace(FLIGHT_TIP, FLIGHT_TIP.replace('locked', 'locked&&isFlying'), 1)
     html = html.replace(legacy_store, "if(parent===window)location.href='/';else parent.postMessage({type:'ow-open-store'},'*');")
-    return HTMLResponse('<!doctype html>' + head + EPHEMERAL_STORAGE + html, headers={
+    return HTMLResponse('<!doctype html>' + head + IN_THE_GAME + html, headers={
         "Content-Security-Policy": GAME_CSP,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
@@ -198,4 +195,4 @@ def studio_shell(overlay):
 <meta name="twitter:image" content="https://open-world.gg/static/og-card.png">
 <meta name="twitter:image:alt" content="Open World gameplay: gliding over a 3D city toward snowy mountains">
 <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111;color:#eee;font-family:system-ui}#ow-game-view{width:100%;height:100%}#ow-game{width:100%;height:100%;border:0}#ow-game-error{position:fixed;left:20px;bottom:20px;z-index:99999;padding:15px;background:#222}.ow-for-readers{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style></head>
-<body>''' + WITHOUT_SCRIPT + '''<main id="ow-game-view"><h1 class="ow-for-readers">OpenWorld, a free 3D open world game in your browser</h1><iframe id="ow-game" title="The game" allowfullscreen sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer"></iframe></main>''' + overlay + '''</body></html>'''
+<body>''' + WITHOUT_SCRIPT + '''<main id="ow-game-view"><h1 class="ow-for-readers">OpenWorld, a free 3D open world game in your browser</h1><iframe id="ow-game" title="The game" allowfullscreen sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer"></iframe></main>''' + ON_THE_PAGE + overlay + '''</body></html>'''

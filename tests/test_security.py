@@ -20,6 +20,7 @@ import httpx
 from app.backend.database import init_db, SessionLocal
 from app.backend.models import User, ChatSession, ChatMessage, GameVersion
 from app.backend.auth import create_access_token, hash_api_key
+from app.backend.kept_notes import ON_THE_PAGE, ON_THE_PAGE_CSP
 from app.backend.main import app
 from app.backend.agent import run_agent
 
@@ -119,9 +120,9 @@ class PrivateAccess(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn('ow_token',r.text);self.assertNotIn('ow_api_key',r.text)
         # The shared page is a small first-party page: the game runs only in its opaque frame.
         r=await self.client.get('/shared/'+slug);self.assertEqual(r.status_code,200);csp=r.headers['content-security-policy']
-        self.assertIn("script-src 'self';",csp);self.assertIn("frame-src 'self'",csp);self.assertIn("frame-ancestors 'none'",csp)
+        self.assertIn("script-src 'self' "+ON_THE_PAGE_CSP+";",csp);self.assertIn("frame-src 'self'",csp);self.assertIn("frame-ancestors 'none'",csp)
         self.assertNotIn('PRIVATE_SYNTHETIC_GAME',r.text);self.assertNotIn('onlyGame',r.text)
-        self.assertIn('<iframe id="ow-game" title="A game made in OpenWorld" src="/game/shared/'+slug+'" allowfullscreen sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer">',r.text)
+        self.assertIn('<iframe id="ow-game" title="A game made in OpenWorld" data-game="/game/shared/'+slug+'" allowfullscreen sandbox="allow-scripts allow-pointer-lock" referrerpolicy="no-referrer">',r.text)
         for leaked in ['ow_token','ow_api_key','allow-same-origin','overlay',self.version.id,self.session.id]:
             self.assertNotIn(leaked,r.text)
         self.assertEqual((await self.client.get('/api/chat/history/'+self.session.id)).status_code,404)
@@ -438,7 +439,7 @@ class SharedGameCards(unittest.IsolatedAsyncioTestCase):
         for key, value in expected.items():
             self.assertEqual(doc.meta(key), [value], key)
         self.assertIn('<title>Synthetic Lava Run - OpenWorld</title>', r.text)
-        self.assertIn('src="/game/shared/' + slug + '"', r.text)
+        self.assertIn('data-game="/game/shared/' + slug + '"', r.text)
         for private in ['PRIVATE_SYNTHETIC_CHAT', 'PRIVATE_SYNTHETIC_PROMPT', self.session.id, self.owner.username]:
             self.assertNotIn(private, r.text)
         game = await self.client.get('/game/shared/' + slug)
@@ -459,12 +460,13 @@ class SharedGameCards(unittest.IsolatedAsyncioTestCase):
         doc = _Document(r.text)
         self.assertEqual(doc.meta('og:title'), [title]); self.assertEqual(doc.meta('twitter:title'), [title])
         self.assertEqual(doc.meta('og:description'), [description])
-        # Only the page's own two same-origin scripts; the hostile title stays text everywhere.
+        # Only the page's own scripts: two files and the one inline script its policy names. The hostile title stays text everywhere.
         self.assertEqual([(t, a.get('src')) for t, a in doc.tags if t in ('script', 'img')],
-                         [('script', '/static/js/share-link.js'), ('script', '/static/js/shared.js')])
+                         [('script', '/static/js/share-link.js'), ('script', '/static/js/shared.js'), ('script', None)])
+        self.assertEqual(r.text.count('<script>'), 1); self.assertIn(ON_THE_PAGE, r.text)
         self.assertFalse([a for _, a in doc.tags if 'onerror' in a])
         self.assertEqual([a['title'] for t, a in doc.tags if t == 'iframe'], [title])
-        self.assertIn("script-src 'self';", r.headers['content-security-policy'])
+        self.assertIn("script-src 'self' " + ON_THE_PAGE_CSP + ";", r.headers['content-security-policy'])
 
     async def test_shared_game_without_title_uses_fallback_and_trims_description(self):
         r = await self.client.post('/api/versions/share', json={'version_id': self.version.id}, headers=self.owner_headers)
