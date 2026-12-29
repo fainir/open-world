@@ -248,7 +248,7 @@ class OpenWorldDrivingGame(unittest.IsolatedAsyncioTestCase):
         # Choosing a boat moves the player to the sea, choosing skis up into the snow (qa/check-vehicles.mjs tries all of them).
         self.assertIn('Pick a boat, and you are at the sea.', self.response.text)
         self.assertIn('Pick skis, and you stand high up in the snow with the whole city below you.', self.response.text)
-        self.assertIn("if(def.pt==='water'){if(P.x<CH+50){sx=CH+80;", game)
+        self.assertIn("if(def.pt==='water'){if(P.x<CH+50||getH(P.x,P.z)>-.8){sx=CH+80;", game)
         self.assertIn("if(def.pt==='snow'&&!isOnSnow(sx,sz)){sx=-CH-80;", game)
         order = [int(speeds[name]) for name in ('motorcycle', 'car', 'atv', 'gokart', 'horse', 'scooter', 'bike')]
         self.assertEqual(order, sorted(order, reverse=True))
