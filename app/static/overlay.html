@@ -201,6 +201,7 @@
   border-radius:10px;padding:12px;transition:all .15s}
 .ow-store-card:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.15)}
 .ow-store-picture{display:block;width:calc(100% + 24px);margin:-12px -12px 10px;padding:0;border:none;border-radius:9px 9px 0 0;overflow:hidden;background:#0b0e16;cursor:pointer}
+#ow-overlay-root .ow-store-picture:focus-visible{outline-offset:-4px} /* the list cuts off what stands outside a card */
 .ow-store-picture img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;transition:transform .2s}
 .ow-store-card:hover .ow-store-picture img{transform:scale(1.04)}
 .ow-store-card-title{font-size:14px;color:#e8ecf0;margin-bottom:4px;white-space:nowrap;
@@ -1376,7 +1377,7 @@ async function openStore(){
 function storePicture(card,src,title,play){
   const picture=document.createElement('button'),img=document.createElement('img');
   picture.className='ow-store-picture';picture.type='button';picture.setAttribute('aria-label','Play '+title);picture.onclick=play;
-  img.src=src;img.alt='';img.width=640;img.height=360;
+  img.onerror=()=>picture.remove();img.src=src;img.alt='';img.width=640;img.height=360;
   picture.appendChild(img);card.prepend(picture);
 }
 
