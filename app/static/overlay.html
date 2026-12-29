@@ -291,6 +291,15 @@
 @media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}.ow-ideas-made{-webkit-line-clamp:4}}
 @media(max-height:500px){.ow-ideas-card:has(:is(#ow-ideas-keep-playing,#ow-ideas-again):not([hidden])) .ow-ideas-sub{display:block}}
 @media(prefers-reduced-motion:reduce){.ow-ideas-bar span{transition:none}}
+/* A changed game may write anywhere on its picture, so our buttons stand in a bar above it, as on a shared page. The city itself leaves room for them. */
+#ow-game-container.ow-changed{box-sizing:border-box;padding-top:52px;background:#0b0e14;cursor:auto}
+.ow-changed~#ow-overlay-root :is(#ow-fs-btn,#ow-fab,#ow-vdrop-btn,#ow-ideas-pill){top:4px}
+.ow-changed~#ow-overlay-root #ow-ideas-pill{right:64px;max-width:140px;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:none}
+.ow-changed~#ow-overlay-root:has(#ow-ideas:not([hidden]) #ow-ideas-pill:not([hidden])) #ow-vdrop-btn{max-width:calc(100vw - 428px)}
+@media(min-width:601px){.ow-changed~#ow-overlay-root:has(#ow-panel.ow-open):has(#ow-ideas:not([hidden]) #ow-ideas-pill:not([hidden])) #ow-vdrop-btn{max-width:calc(100vw - 624px)}}
+@media(min-width:601px) and (max-width:760px){.ow-changed~#ow-overlay-root:has(#ow-panel.ow-open):has(#ow-ideas:not([hidden]) #ow-ideas-pill:not([hidden])) #ow-vdrop-btn{left:64px;transform:none;max-width:calc(100vw - 524px)}}
+@media(max-width:600px){.ow-changed~#ow-overlay-root #ow-ideas-pill{right:60px}#ow-panel.ow-open~#ow-ideas .ow-ideas-pill{visibility:hidden}
+  .ow-changed~#ow-overlay-root:has(#ow-ideas:not([hidden]) #ow-ideas-pill:not([hidden])) #ow-vdrop-btn{left:60px;transform:none;max-width:calc(100vw - 268px)}}
 </style>
 
 <div id="ow-overlay-root">
@@ -815,6 +824,8 @@ let ideasMode=null,ideasCollapsed=false,ideasDetail='',ideasBudgetPaused=false,i
 function readStore(store,key){try{return store.getItem(key)}catch{return null}}
 function writeStore(store,key,value){try{value===null?store.removeItem(key):store.setItem(key,value)}catch{}}
 function freeEditsText(){return includedRemaining===1?'1 free AI edit left':includedRemaining+' free AI edits left'}
+// In the bar above a changed game the small button has room for two or three words, on a phone too.
+function pillSays(words,short){ideasPill.textContent=currentVersionId?short:words}
 function ideaButton(className,label,onclick){const b=document.createElement('button');b.type='button';b.className=className;b.textContent=label;b.onclick=onclick;return b}
 // After a change Claude names three next ideas that fit it. They are worth more than snow in a finished world,
 // and they belong to that one version. (Until December 28, 2026 the list was stored without its version.)
@@ -851,7 +862,7 @@ function tickIdeas(){
   if($('ow-ideas-stage').textContent!==stage)$('ow-ideas-stage').textContent=stage;
   $('ow-ideas-time').textContent=clock;
   $('ow-ideas-bar').style.width=(92*(1-Math.exp(-seconds/25))).toFixed(1)+'%';
-  if(ideasCollapsed)ideasPill.textContent='Editing your game '+clock;
+  if(ideasCollapsed)pillSays('Editing your game '+clock,'Editing '+clock);
 }
 function renderIdeas(){
   const left=includedEnabled&&funding.value==='included';
@@ -880,9 +891,12 @@ function renderIdeas(){
   $('ow-ideas-note').textContent=note;$('ow-ideas-note').hidden=!note;
   $('ow-ideas-keep-playing').hidden=!paused;
   if(ideasMode==='working')tickIdeas();
-  else if(ideasMode==='done'){$('ow-ideas-bar').style.width='100%';$('ow-ideas-stage').textContent='Done. Opening your version';ideasPill.textContent='Opening your version'}
-  else if(ideasMode==='ideas'&&canTry)ideasPill.textContent='Try an edit \u00b7 '+freeEditsText();
-  else ideasPill.textContent=ready?'Share your version':failed&&canTry&&sameWish()?'Try your wish again':left&&includedRemaining>0&&!paused?'\u2728 '+freeEditsText():'\u2728 Edit this game';
+  else if(ideasMode==='done'){$('ow-ideas-bar').style.width='100%';$('ow-ideas-stage').textContent='Done. Opening your version';pillSays('Opening your version','Opening it')}
+  else if(ideasMode==='ideas'&&canTry)pillSays('Try an edit \u00b7 '+freeEditsText(),'Try an edit');
+  else if(ready)pillSays('Share your version','Share version');
+  else if(failed&&canTry&&sameWish())pillSays('Try your wish again','Try again');
+  else if(left&&includedRemaining>0&&!paused)pillSays('\u2728 '+freeEditsText(),'\u2728 Try an edit');
+  else pillSays('\u2728 Edit this game','\u2728 Edit this game');
 }
 function syncIdeas(){
   if(!ideasMode){
@@ -1500,6 +1514,7 @@ $('ow-nv-dismiss').onclick=()=>{
 let gameLoadRevision=0;
 async function loadGame(){
   const frame=$('ow-game'),revision=++gameLoadRevision;
+  gc.classList.toggle('ow-changed',!!currentVersionId);
   // The public base already has the opaque sandbox response policy. Let the browser
   // stream/parse it directly instead of buffering the entire game in the parent.
   frame.removeAttribute('src');frame.removeAttribute('srcdoc');
