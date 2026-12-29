@@ -268,6 +268,7 @@ The game runs on BOTH desktop and mobile. The gameplay is the same — same worl
 - ALL UI and gameplay changes MUST work on both desktop and mobile
 - A new keyboard action gets one of the free keys Q, T, Z, H (G is full screen, X shoots), and a mobile button too: `<div class="mc-btn" style="background:rgba(20,100,120,.7)">` in `#mobile-center-btns`, where it covers nothing, or an existing touch control
 - If you add a new mobile button, also add a keyboard shortcut for desktop
+- On a computer the game holds the mouse, so nobody can click a button or a menu that you show. When it appears, let go of the mouse with `if(!isMobile)document.exitPointerLock?.()`, and give each choice a free key too
 - Never remove or break the `isMobile` checks or mobile touch event handlers
 - The `keys` object is shared — mobile buttons set the same key states (e.g., `keys['KeyW']`, `keys['mouse0']`) so the game logic works identically
 - Don't add new `requestPointerLock()` calls without wrapping in `if(!isMobile)`
