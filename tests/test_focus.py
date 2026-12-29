@@ -301,8 +301,10 @@ class FocusedEdit(unittest.TestCase):
         first, frame = (line for line, _ in GOOD_PLACES)
         for name, game in [('city', self.game), *((made['slug'], build_world(made, self.game)) for made in worlds())]:
             behind = game.partition(first)[2].partition('</script>')[0]
-            self.assertEqual(re.findall(r'^(?:const|let|var|class)\s+([\w$]+)', behind, re.MULTILINE), [], name)
-            self.assertEqual([place.split('`')[1] for place in good_places(game, game)], [first, frame], name)
+            late = re.findall(r'^(?:const|let|var|class)\s+([\w$]+)', behind, re.MULTILINE)
+            # The stunt plane keeps the game's own showTip under a name there, for its own message filter only.
+            self.assertEqual(late, ['_tipOrig'] if name == 'plane' else [], name)
+            self.assertEqual([place.split('`')[1] for place in good_places(game, game)], [frame] if late else [first, frame], name)
             view, _ = focus(game, 'Add two more of them', base=self.game, limit=LIMIT)
             self.assertEqual((view.count(first), view.count(frame)), (1, 1), name)
         # A world with a name behind it is told the other place alone.
