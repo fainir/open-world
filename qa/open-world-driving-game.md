@@ -12,17 +12,31 @@ Claude Haiku wrote the answers, the model family the studio uses, with the studi
 
 All of it in Chrome on a Mac with the game's own keys. Time ran by pictures, not by the clock, so a slow computer changes nothing.
 
-The taxi:
+The taxi, after its seventh wish:
 
 | Tried | Result |
 |---|---|
 | start, eight times | always at (-418, 75) on a free street, sitting in the taxi |
-| five rides in a row by a driving script | 106 seconds, $363, 111 seconds left on the clock, never stuck |
+| five rides in a row by a driving script | 107 seconds, $461, 145 seconds left on the clock, never stuck |
 | clock at zero, on a computer | "PLAY AGAIN" (H) and "DRIVE ON" (Z) both work |
 | clock at zero, with touches at 844 x 390 | both buttons work, 163 x 51 and 192 x 51 pixels |
+| a real mouse click on "PLAY AGAIN" and on "DRIVE ON" while the game holds the mouse | both answer; before the seventh wish neither did |
+| getting out and going away | an arrow on the screen and "BACK TO TAXI: 173 m" lead back |
 | "PLAY AGAIN" far away from the start | the taxi stands at the start again, and after one second the camera is behind it |
 | other cars | 22 in all in eight colours, 6 to 15 of them within 60 metres, none in a house, 0.1 to 0.4 ms a picture |
 | driving into the beam of light | the beam is hidden while the taxi is inside it; before the sixth wish the whole screen turned green |
+
+Every control the page names for a phone, with real touches at 844 x 390, two fingers for the stick and BOOST:
+
+| Touched | Result |
+|---|---|
+| stick up for 0.9 seconds | 24 metres a second; with a second finger on BOOST 43 |
+| stick down | brakes, then goes back |
+| stick up and to the side | turns left, turns right |
+| ENTER, and ENTER again | out of the taxi, and in again |
+| VEHICLE, then boat | in the boat at once, at the edge of the sea, and off it goes |
+| VEHICLE, then motorcycle, then airplane | in it at once; it drives, it flies |
+| VEHICLE, then ski | on skis at once, but on grass at the foot of the mountain, with the words "Need snow!". So the page does not name skis |
 
 The roads, in the car:
 
@@ -48,7 +62,7 @@ Speeds: every land vehicle was driven until it went no faster. The order is the 
 
 ## Other facts on the page
 
-- 25 vehicles stand in the game's list (`VDEFS`), among them boats, a plane, a helicopter, a submarine, skis and a skateboard. `tests/test_public_pages.py` counts them.
+- 25 vehicles stand in the game's list (`VDEFS`), among them boats, a plane, a helicopter, a submarine and a skateboard. `tests/test_public_pages.py` counts them.
 - The game has no sound. Only the dinosaur world roars.
 - Beside the race track wait two cars, a motorbike, three go-karts, a quad bike and a kick scooter.
 - Slow Roads is named "on a computer", because on a phone-sized screen we did not get as far as its car ([open-world-browser-games.md](open-world-browser-games.md)).
