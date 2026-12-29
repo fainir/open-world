@@ -1522,6 +1522,11 @@ def open_world_driving_game_page():
     return FileResponse(os.path.join(STATIC_DIR, 'open-world-driving-game.html'), media_type='text/html')
 
 
+@app.get('/flying-games')
+def flying_games_page():
+    return FileResponse(os.path.join(STATIC_DIR, 'flying-games.html'), media_type='text/html')
+
+
 @app.get('/ai-open-world-game-maker')
 def ai_open_world_game_maker_page():
     return FileResponse(os.path.join(STATIC_DIR, 'ai-open-world-game-maker.html'), media_type='text/html')

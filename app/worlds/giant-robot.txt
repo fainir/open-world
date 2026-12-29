@@ -1,7 +1,7 @@
 title: Giant robot
 about: A robot taller than the houses fires at you. Shoot it until its health bar is empty and it falls. Five seconds later it stands up again.
 picture: A giant dark blue robot with orange eyes stands on a meadow in front of a small player
-place: 9
+place: 10
 typed: add a giant robot that attacks me
 typed: give the robot a health bar and let me shoot it until it falls
 

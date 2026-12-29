@@ -1,7 +1,7 @@
 title: Football field
 about: Blue plays against red, and you play for blue. Walk into the ball to kick it, and shoot at the far goal. The board counts the goals of both teams.
 picture: A player in white between players in blue and red on a green football field, the ball rolls ahead of them
-place: 12
+place: 13
 typed: add a football field with players
 typed: let me kick the ball into the goal and count my goals
 typed: add a second goal. only the nearest two players of each team run after the ball and kick it toward the other goal, the others keep their places. count the goals of both teams

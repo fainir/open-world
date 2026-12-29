@@ -183,13 +183,14 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
         for other in ('a-world-of-a-visitor', '../worlds/dragon', 'Dragon', ''):
             self.assertIsNone(ready.share_picture(other))
 
-    async def test_the_driving_page_leads_to_worlds_that_open(self):
+    async def test_the_pages_for_drivers_and_pilots_lead_to_worlds_that_open(self):
         main._add_worlds()
-        page = _Document((await self.client.get('/open-world-driving-game')).text)
-        links = {a['href'] for tag, a in page.tags if tag == 'a' and a.get('href', '').startswith(('/shared/', '/remix/'))}
-        self.assertEqual(links, {'/shared/taxi', '/shared/race', '/shared/stunts', '/remix/taxi'})
-        for link in sorted(links):
-            self.assertEqual((await self.client.get(link, follow_redirects=False)).status_code, 200 if link.startswith('/shared/') else 302, link)
+        for path, first, *others in (('/open-world-driving-game', 'taxi', 'race', 'stunts'), ('/flying-games', 'plane', 'dragon', 'jet')):
+            page = _Document((await self.client.get(path)).text)
+            links = {a['href'] for tag, a in page.tags if tag == 'a' and a.get('href', '').startswith(('/shared/', '/remix/'))}
+            self.assertEqual(links, {f'/remix/{first}', *(f'/shared/{slug}' for slug in (first, *others))}, path)
+            for link in sorted(links):
+                self.assertEqual((await self.client.get(link, follow_redirects=False)).status_code, 200 if link.startswith('/shared/') else 302, link)
 
     async def test_the_page_is_fit_for_search_and_can_be_reached(self):
         response = await self.client.get('/worlds')

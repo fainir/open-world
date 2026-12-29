@@ -1,7 +1,7 @@
 title: Pirate ship
 about: A giant pirate ship stands on the beach and fires its cannons at you. Find the three treasure chests in the sand, or shoot until the ship sinks.
 picture: A giant brown pirate ship with black sails and a white skull towers over a small player on a white beach
-place: 8
+place: 9
 typed: put a giant pirate ship at the beach that shoots cannonballs at me
 typed: hide three treasure chests in the sand and count how many i found
 typed: nothing happens when i shoot the ship. let me sink it, give it a health bar and make my hearts red

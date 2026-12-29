@@ -1,0 +1,190 @@
+title: Stunt plane
+about: You sit in a little red stunt plane above the roofs. Fly through 43 glowing rings, between the towers, low over the sea and up along the snowy mountain, and beat your best time.
+picture: A small red stunt plane flies toward a glowing ring between the towers of a 3D city, with more rings behind it
+place: 3
+typed: let me fly a little red stunt plane. i sit in it when the game starts, high over the city, and it leans into the curves. big glowing rings show me a course between the skyscrapers, out over the sea and back along the mountain. i fly through them one after the other and get points for every ring
+typed: make the course go up and down: close over the roofs and between the towers of the city, then low over the waves, then up along the snowy mountain and back into the city. no house may stand in the way between two rings. a clock runs from the first ring to the last, and my best time stays on the screen. a short flash at every ring is enough, no sentence
+typed: it is too hard for me. make the rings twice as big and the plane a bit slower, so that a child can do it. when i miss a ring, the next one lights up and the clock gets 3 seconds more. a small arrow in front of the plane shows the way to the next ring. after the last ring my time stands big in the middle for a moment
+typed: let the plane leave a long trail of red smoke behind it. a click or the shoot button makes a quick barrel roll, and a ring that i pass while i am rolling counts double. and when i hit a house the plane should bounce up with sparks, it flies right through the walls now
+typed: when i get out and take the stunt plane from the vehicle list again, the rings and the clock and the smoke are gone. every stunt plane should work like the first one, and i want to go on with the ring where i stopped. and the plane i left should not stay in the air
+
+<<<SEARCH
+<title>Open World</title>
+===
+<title>Stunt plane</title>
+>>>SEARCH
+<<<SEARCH
+<h1>OPEN WORLD</h1>
+===
+<h1>STUNT PLANE</h1>
+>>>SEARCH
+<<<SEARCH
+  P.set(-CH-60,getH(-CH-60,0)+100,0);
+  yaw=Math.PI; pitch=-0.1;
+  isFlying=true;mode='walk';
+  const ff=fwd();
+  V.set(ff.x*60,8,ff.z*60);
+===
+  P.set(-418,getH(-418,75)+1,75);
+  yaw=Math.PI/2; pitch=-0.1;
+  isFlying=false;mode='walk';
+  V.set(0,0,0);
+>>>SEARCH
+<<<SEARCH
+
+  // Sky + shadow follow camera
+===
+
+  // ═══ STUNT PLANE: seat, bank, rings, sink ═══
+  if(!stuntSeated&&locked&&!currentVeh&&!zoneManager.activeZone&&clock.elapsedTime>.5){stuntSeated=true;mountVehicle(stuntPlane)}
+  const _spm=stuntPlane.mesh;
+  if(currentVeh===stuntPlane){
+    if(stuntOutAt>=0){if(stuntStartT>=0)stuntStartT+=clock.elapsedTime-stuntOutAt;stuntOutAt=-1}
+    // A house in the way: back out of it and kick up with sparks
+    if(colBldgY(P.x,P.z,P.y,2.5)){
+      P.copy(stuntPrev);stuntBounceV=16;pitch=Math.min(pitch+0.45,Math.PI/2.5);stuntPlane.speed*=0.2;
+      for(let i=0;i<16;i++)emit(P.clone(),new THREE.Vector3((Math.random()-.5)*10,Math.random()*6,(Math.random()-.5)*10));
+    }
+    if(stuntBounceV>0){P.y+=stuntBounceV*dt;stuntBounceV=Math.max(0,stuntBounceV-18*dt)}
+    // A click or the shoot button starts a barrel roll
+    const _fireNow=!!keys['mouse0'];
+    if(_fireNow&&!_stuntFirePrev&&stuntRollT<0)stuntRollT=0;
+    _stuntFirePrev=_fireNow;
+    stuntBank+=((kR()?.55:0)-(kL()?.55:0)-stuntBank)*Math.min(3*dt,1);
+    _spm.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),stuntBank));
+    if(stuntRollT>=0){stuntRollT+=dt;
+      if(stuntRollT>=0.9)stuntRollT=-1;
+      else _spm.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI*2*stuntRollT/0.9))}
+    _spm.position.copy(P);
+    if(stuntNext<stuntRings.length){
+      const rg=stuntRings[stuntNext],sn=Math.sin(rg.ry),cs=Math.cos(rg.ry);
+      const s0=(stuntPrev.x-rg.x)*sn+(stuntPrev.z-rg.z)*cs,s1=(P.x-rg.x)*sn+(P.z-rg.z)*cs;
+      const lat=(P.x-rg.x)*cs-(P.z-rg.z)*sn,dy=P.y-rg.y;
+      if((s0<0)!==(s1<0)&&lat*lat+dy*dy>=324){// passed beside the ring: a miss, the next ring lights and 3 seconds are added
+        rg.rm.color.setHex(0xff8800);rg.gm.color.setHex(0xff8800);
+        stuntPenalty+=3;if(stuntStartT<0)stuntStartT=clock.elapsedTime;
+        stuntNext++;
+        if(stuntNext<stuntRings.length){const nr=stuntRings[stuntNext];nr.rm.color.setHex(0x00ffcc);nr.gm.color.setHex(0x00ffcc)}
+        else stuntFinish();
+        stuntUI();
+      }else if((s0<0)!==(s1<0)){
+        rg.rm.color.setHex(0x44ff66);rg.gm.color.setHex(0x44ff66);
+        stuntNext++;score+=stuntRollT>=0?200:100;
+        if(stuntNext===1)stuntStartT=clock.elapsedTime;
+        rg.rm.color.setHex(0xffffff);rg.gm.color.setHex(0xffffff);
+        setTimeout(()=>{rg.rm.color.setHex(0x44ff66);rg.gm.color.setHex(0x44ff66)},200);
+        if(stuntNext<stuntRings.length){const nr=stuntRings[stuntNext];nr.rm.color.setHex(0x00ffcc);nr.gm.color.setHex(0x00ffcc)}
+        else stuntFinish();
+        stuntUI();
+      }
+    }
+  }else if(stuntSeated){if(stuntOutAt<0)stuntOutAt=clock.elapsedTime;const gy=getH(_spm.position.x,_spm.position.z)+.6;if(_spm.position.y>gy)_spm.position.y=Math.max(gy,_spm.position.y-dt*14)}
+  if(stuntDoneAt>=0&&clock.elapsedTime-stuntDoneAt>5){
+    stuntDoneAt=-1;stuntNext=0;stuntPenalty=0;
+    stuntRings.forEach(r=>{r.rm.color.setHex(0xff8800);r.gm.color.setHex(0xff8800)});
+    stuntRings[0].rm.color.setHex(0x00ffcc);stuntRings[0].gm.color.setHex(0x00ffcc);stuntUI();
+  }
+  stuntHud.style.display=currentVeh===stuntPlane?'block':'none';
+  stuntArrow.visible=currentVeh===stuntPlane&&stuntDoneAt<0&&stuntNext<stuntRings.length;
+  if(stuntArrow.visible){const rg=stuntRings[stuntNext],ax=rg.x-P.x,ay=rg.y-P.y,az=rg.z-P.z,al=Math.hypot(ax,ay,az)||1;
+    stuntArrow.position.set(P.x+ax/al*6,P.y+ay/al*6,P.z+az/al*6);stuntArrow.quaternion.setFromUnitVectors(_stuntUp,new THREE.Vector3(ax/al,ay/al,az/al))}
+  if(stuntStartT>=0&&currentVeh===stuntPlane)stuntUI();
+  // Red smoke trail behind the stunt plane
+  if(currentVeh===stuntPlane){_smClock+=dt;if(_smClock>0.07){_smClock=0;const _sf=flyFwd(),_sj=_smIdx;_smIdx=(_smIdx+1)%_SM_N;
+    _smPos[_sj*3]=P.x-_sf.x*5;_smPos[_sj*3+1]=P.y-_sf.y*5;_smPos[_sj*3+2]=P.z-_sf.z*5;_smLf[_sj]=1}}
+  for(let _i=0;_i<_SM_N;_i++){if(_smLf[_i]<=0)continue;_smLf[_i]-=dt/3.5;
+    if(_smLf[_i]<=0){_smPos[_i*3+1]=-9999;_smSz[_i]=0;_smA[_i]=0;continue}
+    _smSz[_i]=4+(1-_smLf[_i])*10;_smA[_i]=Math.min(1,_smLf[_i]*1.5)*0.8}
+  _smGeo.attributes.position.needsUpdate=true;_smGeo.attributes.size.needsUpdate=true;_smGeo.attributes.alpha.needsUpdate=true;
+  stuntPrev.copy(P);
+  // Sky + shadow follow camera
+>>>SEARCH
+<<<SEARCH
+
+  // Spawn vehicle near player, avoid buildings
+===
+
+  // The stunt plane is one plane: taking it again brings back the same rings, clock and smoke
+  if(type==='stunt'){
+    const sf=fwd(),sx=P.x+sf.x*6,sz=P.z+sf.z*6;
+    P.set(sx,Math.max(getH(sx,sz)+20,P.y+10),sz);
+    stuntPlane.mesh.position.copy(P);stuntPlane.speed=0;
+    mountVehicle(stuntPlane);
+    return;
+  }
+  // Spawn vehicle near player, avoid buildings
+>>>SEARCH
+<<<SEARCH
+// ══════════════ LOOP ══════════════
+===
+// ══════════════ LOOP ══════════════
+// ══════════════ STUNT PLANE & RING COURSE ══════════════
+VDEFS.stunt={pt:'air',ms:50,ac:60,tn:3,sz:[4,1,7],tricks:[flipB,roll,spin,flipF]};
+function mkStuntPlane(){
+  const g=new THREE.Group();
+  const body=cyl(.3,.45,4.2,0xdd1e1e,8);body.rotation.z=Math.PI/2;g.add(body);
+  const wing=box(1.4,.08,7,0xdd1e1e);wing.position.set(.3,0,0);g.add(wing);
+  const tail=box(1.1,.9,.1,0xf2f2f2);tail.position.set(-1.9,.5,0);g.add(tail);
+  const hs=box(.9,.07,2.4,0xdd1e1e);hs.position.set(-1.8,.15,0);g.add(hs);
+  const cabin=box(1,.35,.7,0x222a36);cabin.position.set(.2,.45,0);g.add(cabin);
+  const prop=box(.08,1.6,.25,0x333333);prop.position.set(2.25,0,0);g.add(prop);
+  return g;
+}
+VFACTORY.stunt=mkStuntPlane;
+const stuntCourse=[[-396,84,40],[-316,75,40],[-236,40,40],[-156,0,40],[-76,-40,40],[4,-60,40],[104,-60,40],[204,-60,40],[304,-60,40],[404,-60,40],[504,-60,40],[604,-60,40],[704,-60,40],[830,-60,9],[930,-60,9],[1030,-110,9],[1040,-210,9],[960,-280,9],[860,-280,9],[760,-280,40],[640,-280,40],[520,-280,40],[400,-280,40],[280,-280,40],[160,-280,40],[40,-280,40],[-80,-280,40],[-200,-280,40],[-320,-280,40],[-440,-280,40],[-560,-280,40],[-660,-250,40],[-770,-190,60],[-860,-130,110],[-940,-60,150],[-1010,20,150],[-1040,110,150],[-980,190,120],[-880,190,90],[-790,150,60],[-700,100,40],[-596,88,40],[-496,85,40]];
+// Ring heights: every point of the straight line to the next ring stays 25 above the roofs and ground under it, so no house stands in the way
+const stuntTop=(x,z)=>{let t=getH(x,z);const near=_grid[_ck(x,z)];if(near)for(const b of near)if(x>b.minX&&x<b.maxX&&z>b.minZ&&z<b.maxZ&&b.h>t)t=b.h;return t};
+const stuntYs=stuntCourse.map(c=>c[2]);
+for(let pass=0,fix=true;fix&&pass<200;pass++){fix=false;
+  for(let i=0;i<stuntCourse.length-1;i++){const[ax,az]=stuntCourse[i],[bx,bz]=stuntCourse[i+1],n=Math.ceil(Math.hypot(bx-ax,bz-az)/6);
+    for(let s=0;s<=n;s++){const t=s/n,need=stuntTop(ax+(bx-ax)*t,az+(bz-az)*t)+25,have=stuntYs[i]*(1-t)+stuntYs[i+1]*t;
+      if(have<need-0.05){const d=need-have;stuntYs[i]+=d;stuntYs[i+1]+=d;fix=true}}}}
+const stuntRings=[];
+const stuntRingGeo=new THREE.RingGeometry(8,9.5,32),stuntHaloGeo=new THREE.RingGeometry(9.5,12,32);
+stuntCourse.forEach(([x,z],i)=>{
+  const[nx,nz]=stuntCourse[(i+1)%stuntCourse.length];
+  const ry=Math.atan2(nx-x,nz-z);
+  const rm=new THREE.MeshBasicMaterial({color:0xff8800,side:THREE.DoubleSide});
+  const gm=new THREE.MeshBasicMaterial({color:0xff8800,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false});
+  const g=new THREE.Group();g.add(new THREE.Mesh(stuntRingGeo,rm),new THREE.Mesh(stuntHaloGeo,gm));
+  const y=stuntYs[i];g.position.set(x,y,z);g.rotation.y=ry;g.scale.setScalar(2);scene.add(g);
+  stuntRings.push({x,z,y,ry,rm,gm});
+});
+let stuntSeated=false,stuntNext=0,stuntBank=0,stuntDoneAt=-1;
+let stuntStartT=-1,stuntLapT=0,stuntBest=parseFloat(localStorage.getItem('stunt_best'))||Infinity;
+const stuntPrev=new THREE.Vector3();
+const stuntHud=document.createElement('div');
+stuntHud.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#fff;font:bold 18px sans-serif;text-shadow:0 0 6px #000;display:none;z-index:5;pointer-events:none';
+document.body.appendChild(stuntHud);
+let stuntPenalty=0,stuntBigTO=0;
+const stuntBig=document.createElement('div');
+stuntBig.style.cssText='position:fixed;top:32%;left:5%;width:90%;text-align:center;font-size:34px;font-weight:bold;color:#fff;text-shadow:0 0 10px #000;display:none;z-index:5;pointer-events:none';
+document.body.appendChild(stuntBig);
+const stuntArrow=new THREE.Mesh(new THREE.ConeGeometry(.5,1.6,8),new THREE.MeshBasicMaterial({color:0x00ffcc}));stuntArrow.visible=false;scene.add(stuntArrow);
+const _stuntUp=new THREE.Vector3(0,1,0);
+function stuntFinish(){stuntDoneAt=clock.elapsedTime;score+=1000;stuntLapT=clock.elapsedTime-stuntStartT+stuntPenalty;stuntStartT=-1;
+  if(stuntLapT<stuntBest){stuntBest=stuntLapT;try{localStorage.setItem('stunt_best',stuntBest)}catch(e){}}
+  stuntBig.textContent='FINISH! '+stuntLapT.toFixed(1)+' s';stuntBig.style.display='block';clearTimeout(stuntBigTO);stuntBigTO=setTimeout(()=>{stuntBig.style.display='none'},4000)}
+function stuntUI(){const t=stuntStartT>=0?clock.elapsedTime-stuntStartT+stuntPenalty:stuntLapT;stuntHud.textContent='RINGS '+stuntNext+' / '+stuntRings.length+'   TIME '+t.toFixed(1)+'   BEST '+(stuntBest<Infinity?stuntBest.toFixed(1):'--')}
+spawnV('stunt',-432,84,0,44);
+const stuntPlane=vehicles[vehicles.length-1];
+stuntRings[0].rm.color.setHex(0x00ffcc);stuntRings[0].gm.color.setHex(0x00ffcc);stuntUI();
+// Stunt plane: red smoke trail, barrel roll and bounce state
+const _SM_N=80,_smPos=new Float32Array(_SM_N*3),_smSz=new Float32Array(_SM_N),_smA=new Float32Array(_SM_N),_smLf=new Float32Array(_SM_N);
+for(let i=0;i<_SM_N;i++)_smPos[i*3+1]=-9999;
+const _smGeo=new THREE.BufferGeometry();
+_smGeo.setAttribute('position',new THREE.BufferAttribute(_smPos,3));
+_smGeo.setAttribute('size',new THREE.BufferAttribute(_smSz,1));
+_smGeo.setAttribute('alpha',new THREE.BufferAttribute(_smA,1));
+const smokeTrail=new THREE.Points(_smGeo,new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{c:{value:new THREE.Color(0xbb1111)}},
+  vertexShader:`attribute float size;attribute float alpha;varying float vA;void main(){vA=alpha;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_PointSize=size*(160.0/-mv.z);gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform vec3 c;varying float vA;void main(){float d=length(gl_PointCoord-.5)*2.0;if(d>1.0)discard;gl_FragColor=vec4(c,(1.0-d)*vA);}`}));
+smokeTrail.frustumCulled=false;scene.add(smokeTrail);
+let _smIdx=0,_smClock=0,stuntRollT=-1,_stuntFirePrev=false,stuntBounceV=0;
+let stuntOutAt=-1;
+>>>SEARCH
+<<<SEARCH
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
+===
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Stunt plane ready: joystick steers, JUMP climbs, fly through the glowing rings. The arrow shows the way, a miss adds 3 seconds. ENTER gets out':'Stunt plane ready: A/D steer, W/S tilt, SPACE climbs, fly through the glowing rings. The arrow shows the way, a miss adds 3 seconds. E gets out')},1500);
+>>>SEARCH
