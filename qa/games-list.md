@@ -22,6 +22,10 @@ The purple button at the top opens every published game. It was a list of names,
 
 Not tried: a real phone.
 
-## Seen on the way, not in this change
+## Seen on the way: our buttons over the game
 
-In the editor the button with the game's name lies over the clock of a changed game, and the full screen button over two of its hearts. A first repair moved the game's own texts below the buttons. The same reviewer broke it twice, because an AI writes these texts and any arrangement comes: a hidden "GAME OVER" was pulled into the picture, a clock landed on a health bar, and one line in the wrong place carried all messages away. It was taken out again. The next try leaves the game alone and lets the editor's own buttons make room.
+In the editor the button with the game's name lies over the clock of a changed game, and the full screen button over two of its hearts. A first repair moved the game's own texts below the buttons. The same reviewer broke it twice, because an AI writes these texts and any arrangement comes: a hidden "GAME OVER" was pulled into the picture, a clock landed on a health bar, and one line in the wrong place carried all messages away. It was taken out again.
+
+Now the game is left alone. In a changed game the three buttons, and the small one for a free edit or for sharing, stand in a bar of 52 pixels above the game, as on a shared page, and the game fills everything below it. Nothing of ours can cover anything then, whatever the game writes and wherever. The city itself, which leaves room for the buttons, keeps the whole screen. `node qa/check-buttons-above.mjs <address> <Playwright entry>` against `python qa/local.py` measures it at seven sizes, with every text of the small button and beside the open editor.
+
+The reviewer found two faults of the bar, both repaired: with the open editor in a window of 601 to 745 pixels the game's name lay on the small button, and the small button's text was cut off ("Editing your ga..." without its clock). In the bar it now says two or three words: "Try an edit", "Editing 0:42", "Share version", "Try again". The check fails when one of the repairs is taken out.
