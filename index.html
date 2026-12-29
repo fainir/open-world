@@ -1158,8 +1158,8 @@ function mkHorse(){const g=new THREE.Group();
 
 function mkAirplane(){const g=new THREE.Group();
   const body=cyl(.35,.25,4,0xeeeeee);body.rotation.z=Math.PI/2;body.position.y=.5;g.add(body);
-  const wing=box(6,.06,1,0xcccccc);wing.position.set(0,.5,0);g.add(wing);
-  const tail=box(2,.06,.6,0xcccccc);tail.position.set(-2,.5,0);g.add(tail);
+  const wing=box(1,.12,6,0xcccccc);wing.position.set(0,.5,0);g.add(wing);g.scale.setScalar(2.5); // wings across the body, and big enough to see from behind at full speed
+  const tail=box(.6,.1,2,0xcccccc);tail.position.set(-2,.5,0);g.add(tail);
   const vt=box(.06,1,.5,0x2244cc);vt.position.set(-2,1,0);g.add(vt);
   const prop=box(.05,.1,1.5,0x444444);prop.position.set(2.1,.5,0);g.add(prop);
   const wt=box(.15,.15,.15,0xff4444);wt.position.set(0,.5,.45);g.add(wt);const wt2=wt.clone();wt2.position.z=-.45;g.add(wt2);

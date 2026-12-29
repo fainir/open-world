@@ -1,7 +1,7 @@
 title: Sky whales
 about: Walk under three giant whales that swim slowly through an orange and pink sunset. Nobody chases you here.
 picture: Three giant dark blue whales swim through an orange and pink evening sky above a small player
-place: 10
+place: 11
 typed: let giant whales swim through the sky
 typed: make it sunset with an orange and pink sky
 
