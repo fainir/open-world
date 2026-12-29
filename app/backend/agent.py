@@ -156,6 +156,7 @@ Collision detection uses a spatial hash grid for O(1) lookups instead of O(n) br
 - `_addBldg(b)` — registers a building in both the `bldgs` array AND the spatial grid. Always use this instead of `bldgs.push()` directly
 - `colBldg(x, z, padding)` — checks collision at a point using the grid
 - `colBldgY(x, z, y, padding)` — checks collision with height check
+- `b.h` is the height of a roof above the sea, not above the ground: roofs in the city stand at up to 106, most below 50, the houses on the mountain at up to 680. For something that flies over the city ask for the roofs on its way, never for the highest of all
 - Grid cell size is 40 units (`_CELL=40`)
 - When adding new buildings/obstacles, ALWAYS use `_addBldg()` so they get indexed in the grid
 
