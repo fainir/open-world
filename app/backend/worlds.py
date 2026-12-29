@@ -19,7 +19,8 @@ from .agent import DEFAULT_GAME_PATH, PATCH_BLOCK
 from .models import ChatSession, GameVersion
 
 FOLDER = Path(__file__).resolve().parents[1] / 'worlds'
-PAGE = Path(__file__).resolve().parents[1] / 'static' / 'worlds.html'
+STATIC = Path(__file__).resolve().parents[1] / 'static'
+PAGE = STATIC / 'worlds.html'
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
 
 
@@ -40,6 +41,10 @@ def worlds():
     return sorted((read_world(path) for path in FOLDER.glob('*.txt')), key=lambda world: int(world['place']))
 
 
+def world_id(slug):
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, 'https://open-world.gg/shared/' + slug))
+
+
 def build_world(world, city):
     """The city with every edit in its one place, or an error: a world is never half built."""
     for before, after in world['edits']:
@@ -54,9 +59,9 @@ def add_worlds(db, owner, versions_dir):
     city = Path(DEFAULT_GAME_PATH).read_text(encoding='utf-8')
     written = []
     for world in worlds():
-        world_id = str(uuid.uuid5(uuid.NAMESPACE_URL, 'https://open-world.gg/shared/' + world['slug']))
-        version = db.get(GameVersion, world_id)
-        name = world_id + '.html'
+        own_id = world_id(world['slug'])
+        version = db.get(GameVersion, own_id)
+        name = own_id + '.html'
         target = Path(versions_dir) / name
         html = build_world(world, city)
         if not target.exists() or hashlib.sha256(target.read_bytes()).digest() != hashlib.sha256(html.encode()).digest():
@@ -65,9 +70,9 @@ def add_worlds(db, owner, versions_dir):
             os.replace(fresh, target)
             written.append(world['slug'])
         if version is None:
-            session = db.get(ChatSession, world_id) or ChatSession(id=world_id, user_id=owner.id)
+            session = db.get(ChatSession, own_id) or ChatSession(id=own_id, user_id=owner.id)
             db.add(session)
-            version = GameVersion(id=world_id, session_id=world_id, user_id=owner.id, version_number=1, file_path=name,
+            version = GameVersion(id=own_id, session_id=own_id, user_id=owner.id, version_number=1, file_path=name,
                                   share_slug=world['slug'], is_shared=True, is_published=True,
                                   published_at=datetime.now(timezone.utc))
             db.add(version)
@@ -81,6 +86,13 @@ def share_picture(share_slug):
     path = FOLDER / f'{share_slug}.txt'
     if SLUG.fullmatch(share_slug) and path.is_file():
         return f'/static/worlds/{share_slug}-card.jpg', read_world(path)['picture']
+
+
+def list_picture(share_slug):
+    """The small picture of a game in the list of games, or None. Our worlds have one, and so has every older game with a file in static/games."""
+    if SLUG.fullmatch(share_slug or ''):
+        return next((f'/static/{folder}/{share_slug}.webp' for folder in ('worlds', 'games')
+                     if (STATIC / folder / f'{share_slug}.webp').is_file()), None)
 
 
 def _typed(lines):
