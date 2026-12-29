@@ -4,6 +4,7 @@ import re
 import secrets
 import tempfile
 import unittest
+from html import escape
 from pathlib import Path
 from unittest.mock import patch
 
@@ -40,6 +41,18 @@ class WorldFiles(unittest.TestCase):
             with self.subTest(world=world['slug']):
                 html = ready.build_world(world, CITY)
                 self.assertTrue(readable_messages(steered_upright(html)) == html)
+
+    def test_a_button_of_a_world_can_be_clicked_with_the_mouse(self):
+        # The game holds the mouse while somebody plays, so a click goes to the game and never to a button.
+        # The taxi's PLAY AGAIN and DRIVE ON did not answer until the world let go of the mouse (2026-12-29).
+        with_buttons = []
+        for world in ready.worlds():
+            added = '\n'.join(new for _, new in world['edits'])
+            if re.search(r"createElement\('button'\)|<button", added):
+                with_buttons.append(world['slug'])
+                with self.subTest(world=world['slug']):
+                    self.assertRegex(added, r'exitPointerLock\s*(\?\.)?\(')
+        self.assertEqual(with_buttons, ['taxi'])
 
     def test_the_words_of_a_world_are_fit_for_the_page(self):
         found = ready.worlds()
@@ -143,7 +156,7 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(f"<title>{world['title']}</title>", game.text)
                 self.assertEqual((await self.client.get(f'/remix/{slug}', follow_redirects=False)).status_code, 302)
                 for line in world['typed']:
-                    self.assertIn(f'<li>{line}</li>', response.text)
+                    self.assertIn(f'<li>{escape(line)}</li>', response.text)
         self.assertEqual(len(pictures), len(ready.worlds()))
         slugs = {world['slug'] for world in ready.worlds()}
         self.assertEqual({path.name for path in (STATIC / 'worlds').glob('*')}, {f'{slug}.webp' for slug in slugs} | {f'{slug}-card.jpg' for slug in slugs} | {'card.jpg'})

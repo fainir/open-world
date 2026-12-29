@@ -88,7 +88,7 @@ def _typed(lines):
     items = [f'<li>{escape(line)}</li>' for line in lines]
     if len(items) < 4:
         return f'<ol class="typed">{"".join(items)}</ol>'
-    return (f'<div><ol class="typed">{items[0]}</ol><details><summary>And {len(items) - 1} more wishes</summary>'
+    return (f'<div><ol class="typed">{items[0]}</ol><details><summary>And {len(items) - 1} more</summary>'
             f'<ol class="typed">{"".join(items[1:])}</ol></details></div>')
 
 

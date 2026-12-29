@@ -4,9 +4,9 @@
 
 ## How the taxi world was made
 
-Six wishes were typed one after the other, as they stand on its card on `/worlds`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the arrow was hard to read from behind, 15 seconds were not enough for a long ride, hardly any other cars were to be seen, then all of them were blue and the beam of light filled the screen green. `qa/make-world.py` turned the result into the edits of `app/worlds/taxi.txt`.
+Seven wishes were typed one after the other, as they stand on its card on `/worlds`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the arrow was hard to read from behind, 15 seconds were not enough for a long ride, hardly any other cars were to be seen, then all of them were blue and the beam of light filled the screen green. The seventh wish holds what a tester found who had never seen the world: the two buttons at the end did not answer the mouse, because the game was still holding it; nothing led back to the taxi after getting out; and the first message covered the road on a phone. `qa/make-world.py` turned the result into the edits of `app/worlds/taxi.txt`.
 
-A model with the rules of the studio wrote the answers; no visitor's allowance and no provider call of the site was used.
+Claude Haiku wrote the answers, the model family the studio uses, with the studio's own instructions and with the game's code as the studio sends it. It ran as a helper on our own computer, so no visitor's allowance and no provider call of the site was used. One difference: the helper could think before it answered, the studio's model answers at once.
 
 ## What was driven on 2026-12-29
 
@@ -17,10 +17,12 @@ The taxi:
 | Tried | Result |
 |---|---|
 | start, eight times | always at (-418, 75) on a free street, sitting in the taxi |
-| five rides in a row by a driving script | 134 seconds, $371, 112 seconds left on the clock, never stuck |
+| five rides in a row by a driving script | 106 seconds, $363, 111 seconds left on the clock, never stuck |
 | clock at zero, on a computer | "PLAY AGAIN" (H) and "DRIVE ON" (Z) both work |
 | clock at zero, with touches at 844 x 390 | both buttons work, 163 x 51 and 192 x 51 pixels |
-| other cars, 60 seconds | 22 in all, 8 to 15 of them within 60 metres, none in a house, 0.2 to 0.4 ms a picture |
+| "PLAY AGAIN" far away from the start | the taxi stands at the start again, and after one second the camera is behind it |
+| other cars | 22 in all in eight colours, 6 to 15 of them within 60 metres, none in a house, 0.1 to 0.4 ms a picture |
+| driving into the beam of light | the beam is hidden while the taxi is inside it; before the sixth wish the whole screen turned green |
 
 The roads, in the car:
 
@@ -43,6 +45,13 @@ Waiting beside the race track: two cars, a motorbike, three go-karts, a quad bik
 Off the road, eight seconds straight ahead in the car: 450 to 454 m on the meadow, the desert's sand, the beach, the mountain's snow and in the forest. It is as fast there as on the road. Against a wall the car stops, and it backs out again; nothing breaks.
 
 Speeds: every land vehicle was driven until it went no faster. The order is the one of the game's list (`VDEFS`), and `tests/test_public_pages.py` compares the page with that list. Shift does not raise the top speed, it only gets there sooner. The list in the game writes "km/h" behind its numbers, but they are metres a second, so the page gives an order and times instead of a speed.
+
+## Other facts on the page
+
+- 25 vehicles stand in the game's list (`VDEFS`), among them boats, a plane, a helicopter, a submarine, skis and a skateboard. `tests/test_public_pages.py` counts them.
+- The game has no sound. Only the dinosaur world roars.
+- Beside the race track wait two cars, a motorbike, three go-karts, a quad bike and a kick scooter.
+- Slow Roads is named "on a computer", because on a phone-sized screen we did not get as far as its car ([open-world-browser-games.md](open-world-browser-games.md)).
 
 ## Not tested
 

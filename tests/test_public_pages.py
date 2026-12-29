@@ -243,16 +243,19 @@ class OpenWorldDrivingGame(unittest.IsolatedAsyncioTestCase):
         listed = game.partition('const VDEFS={')[2].partition('\n};')[0]
         speeds = dict(re.findall(r"^  (\w+):\{pt:'\w+',ms:(\d+)", listed, re.M))
         self.assertIn(f'pick one of {len(speeds)}', self.response.text)
-        self.assertIn('The motorbike is the quickest, then the car and the snowmobile, the quad bike, the go-kart, the horse, the kick scooter and the bicycle.', self.response.text)
-        order = [int(speeds[name]) for name in ('motorcycle', 'car', 'snowmobile', 'atv', 'gokart', 'horse', 'scooter', 'bike')]
+        self.assertIn('the motorbike is the quickest, then the car, the quad bike, the go-kart, the horse, the kick scooter and the bicycle. There are also a plane, a helicopter, a submarine and a skateboard.', self.response.text)
+        self.assertLessEqual({'boat', 'airplane', 'helicopter', 'submarine', 'ski', 'skateboard'}, set(speeds))
+        # Choosing one of them moves the player, so the page must not promise "wherever you are".
+        self.assertIn('A boat takes you to the sea with it, and skis take you to the snow.', self.response.text)
+        self.assertIn("if(def.pt==='water'){sx=Math.max(sx,CH+80);if(P.x<CH+50){sx=CH+80;sz=P.z}}", game)
+        self.assertIn("if(def.pt==='snow'){const mx=-CH-80;if(P.x>mx+200){sx=mx;sz=P.z}}", game)
+        order = [int(speeds[name]) for name in ('motorcycle', 'car', 'atv', 'gokart', 'horse', 'scooter', 'bike')]
         self.assertEqual(order, sorted(order, reverse=True))
         taxi = read_world(Path('app/worlds/taxi.txt'))
         code = ''.join(after for _, after in taxi['edits'])
-        self.assertIn('The taxi is a little slower than the horse', self.response.text)
-        self.assertLess(int(re.search(r"taxiDef=\{pt:'ground',ms:(\d+)", code)[1]), int(speeds['horse']))
         self.assertIn('DRIVE ON', code)
         self.assertIn("keys['KeyZ']", code)
-        self.assertEqual(('We typed six wishes' in self.response.text, len(taxi['typed'])), (True, 6))
+        self.assertEqual(('We typed seven wishes' in self.response.text, len(taxi['typed'])), (True, 7))
 
     async def test_visitors_and_search_engines_can_reach_it_and_go_on_to_drive(self):
         server._add_worlds()

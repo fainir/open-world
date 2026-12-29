@@ -24,6 +24,8 @@ main{max-width:860px}
 .actions{margin:8px 0 8px}
 .button{display:inline-flex;align-items:center;justify-content:center}
 .shot{margin:16px 0 8px}
+.phone{display:none;margin:0;color:#b9c4d7}
+@media(max-width:700px){.phone{display:block}}
 .shot a{display:block}
 .shot img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #35445f}
 .shot figcaption{margin-top:6px;font-size:14px;color:#b9c4d7}
@@ -51,7 +53,8 @@ nav{gap:0 24px}
 <h1>Open world driving game in your browser</h1>
 <p class="lede">You sit in a yellow taxi in the middle of a 3D city, and every road is open. Take passengers where they want to go against the clock, or forget them and drive over the mountain to the forest. It is a free open world car game, with no account and nothing to install.</p>
 <div class="actions"><a class="button" href="/shared/taxi">Drive now</a><a href="#worlds">Race or do stunts instead</a></div>
-<figure class="shot"><a href="/shared/taxi"><img src="/static/driving-taxi.webp" width="1440" height="640" alt="A yellow taxi on a street of a 3D city, with cars in many colours, a green arrow above it and a tall green beam of light ahead"></a><figcaption>This is what you see when the taxi world starts. The beam shows where the first passengers wait.</figcaption></figure>
+<p class="phone">On a phone, hold it sideways.</p>
+<figure class="shot"><a href="/shared/taxi"><img src="/static/driving-taxi.webp" width="1440" height="640" alt="A yellow taxi on a street of a 3D city, with cars in many colours, a green arrow above it and a tall green beam of light ahead"></a><figcaption>The taxi world. The arrow and the beam of light lead to the next passengers.</figcaption></figure>
 
 <h2 id="drive">How to drive</h2>
 <table>
@@ -59,22 +62,22 @@ nav{gap:0 24px}
 <tbody>
 <tr><th scope="row">Drive, brake, go back</th><td>W and S, or the arrow keys</td><td>Push the stick up or down</td></tr>
 <tr><th scope="row">Steer</th><td>A and D, or the arrow keys</td><td>Push the stick to the side</td></tr>
-<tr><th scope="row">Pull away faster</th><td>Hold Shift</td><td>Hold BOOST</td></tr>
+<tr><th scope="row">Speed up faster</th><td>Hold Shift</td><td>Hold BOOST</td></tr>
 <tr><th scope="row">Get out, or into another car</th><td>E</td><td>ENTER</td></tr>
-<tr><th scope="row">Take any other vehicle, anywhere</th><td>V</td><td>VEHICLE</td></tr>
+<tr><th scope="row">Choose any other vehicle</th><td>V</td><td>VEHICLE</td></tr>
 </tbody></table>
-<p>A light beam and an arrow show where the next passenger waits. Stop inside the circle, and they get in. Every ride gives you money and more time. When the clock runs out, choose <strong>DRIVE ON</strong> (Z on a keyboard) and go wherever you like without it.</p>
+<p>Stop inside the circle under the beam, and the passenger gets in. Every ride gives you money and more time. When the clock runs out, choose <strong>DRIVE ON</strong> (Z on a keyboard) and go wherever you like without it.</p>
 
 <h2 id="vehicles">What you can drive</h2>
-<p>Press V, on a phone VEHICLE, and pick one of 25. You sit in it at once, wherever you are. We drove the ones for land until they went no faster. The motorbike is the quickest, then the car and the snowmobile, the quad bike, the go-kart, the horse, the kick scooter and the bicycle. The taxi is a little slower than the horse, so that it gets around the corners of the city. Boats, planes and a submarine are in the list too.</p>
+<p>You can pick one of 25, and you sit in it at once. A boat takes you to the sea with it, and skis take you to the snow. Of the ones for the road, the motorbike is the quickest, then the car, the quad bike, the go-kart, the horse, the kick scooter and the bicycle. There are also a plane, a helicopter, a submarine and a skateboard.</p>
 
 <h2 id="roads">Where the roads go</h2>
 <ul class="points">
 <li><strong>Through the city:</strong> straight streets in a grid, with other cars and people on them.</li>
 <li><strong>Up the mountain:</strong> one road climbs 500 metres into the snow and ends in a forest.</li>
 <li><strong>To the next town:</strong> two kilometres over low hills. That is 24 seconds on the motorbike, half a minute in the car and a full minute on the bicycle.</li>
-<li><strong>Into the desert:</strong> 1.6 kilometres from the last house to the dunes.</li>
-<li><strong>Around the race track:</strong> 1.7 kilometres a lap, beside the city. Ten computer cars drive on it, and a car, a motorbike, a go-kart and a quad bike wait in the pit lane.</li>
+<li><strong>Into the desert:</strong> 1.6 kilometres to the dunes.</li>
+<li><strong>Around the race track:</strong> 1.7 kilometres a lap, beside the city. Ten computer cars drive on it, and a car, a motorbike, a go-kart and a quad bike wait beside it.</li>
 </ul>
 <p>You can leave the road wherever you like. Grass, sand and snow carry a car as well.</p>
 
@@ -86,19 +89,17 @@ nav{gap:0 24px}
 </div>
 
 <h2 id="not">What it is not</h2>
-<p>This is an arcade game, not a driving simulator. A crash only stops you, there are no gears, and you hear no engine. The houses are simple shapes that the code draws, so the whole world loads fast, but it looks plainer than a big studio's game. You play alone.</p>
+<p>This is an arcade game, not a driving simulator. A crash only stops you, there are no gears, and the game has no sound. The houses are simple shapes that the code draws, so it looks plainer than a big studio's game.</p>
 <p>For a calm ride on an endless country road try <a href="https://slowroads.io/">Slow Roads</a>, on a computer. We also tested <a href="/open-world-browser-games">11 open world games that run in the browser</a>, most of them made by other people.</p>
 
 <h2 id="change">Change the game by typing</h2>
-<p>The taxi world was made the way you can make one here. We typed six wishes, one after the other, and Claude, an AI by Anthropic, changed the game's code each time. The fourth was "15 seconds is not enough for a long ride", because it was not. You can go on from there: <a href="/remix/taxi">open your own copy of it</a> and type "make it a rainy night" or "let a police car chase me". You get a private version of your own. Two changes in 24 hours are free and need no account, as long as the budget that all visitors share lasts. <a href="/worlds">See all worlds made this way</a>, or <a href="/ai-open-world-game-maker">start from the city with your own idea</a>.</p>
+<p>We typed seven wishes for the taxi world, one after the other, and Claude, an AI by Anthropic, changed the game's code each time. One of them was "15 seconds is not enough for a long ride". You can go on from there: <a href="/remix/taxi">open your own copy of it</a> and type "make it a rainy night" or "let a police car chase me". You get a private version of your own. Two changes in 24 hours are free and need no account, as long as the budget that all visitors share lasts. <a href="/worlds">See all worlds made this way</a>, or <a href="/ai-open-world-game-maker">start from the city with your own idea</a>.</p>
 
 <h2 id="questions">Questions</h2>
 <h3>Is it really free?</h3>
 <p>Yes. Driving costs nothing and there are no adverts in the game. OpenWorld is <a href="https://github.com/fainir/open-world">open source</a>.</p>
-<h3>Do I have to download anything?</h3>
-<p>No. The game starts on this page's Drive now button, in the browser you are using.</p>
 <h3>Does it work on a phone?</h3>
-<p>Yes. Hold it sideways and steer with the stick on the screen. A computer with a keyboard is easier for fast corners.</p>
+<p>Yes. Hold it sideways and steer with the stick on the screen.</p>
 <h3>Can I drive with friends?</h3>
 <p>No, everyone drives alone. You can send a friend the link to the taxi, or to your own changed version of it.</p>
 <p><a class="button" href="/shared/taxi">Drive now</a></p>

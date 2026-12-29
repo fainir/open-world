@@ -1,5 +1,5 @@
 title: City taxi
-about: You sit at the wheel of a yellow taxi. Stop in the glowing circle, take the passenger across the city and earn money before the clock runs out. Or turn the clock off and just drive.
+about: You sit at the wheel of a yellow taxi. Stop in the glowing circle, take the passenger across the city and earn money before the clock runs out. Then you can drive on without it.
 picture: A yellow taxi in a city street with other cars, a green arrow above it and a tall beam of light ahead
 place: 2
 typed: let me drive a yellow taxi through the city. i sit in it when the game starts. passengers wave in a glowing circle, i stop there, they get in, and another glowing circle shows where they want to go. i get money for every ride
@@ -8,6 +8,7 @@ typed: the arrow is hard to read from behind, make it smaller and tilt it up. pu
 typed: 15 seconds is not enough for a long ride, give me more time when the ride is longer. and when the time is over let me choose: play again, or just drive around without the clock
 typed: i hardly see any other cars. i want a lot more of them on the streets, always some near me, and they should stay on the road
 typed: the other cars are all blue, give them different colours. and when i drive into the beam of light my whole screen turns green, that should not happen
+typed: when the time is over and i click on play again with the mouse nothing happens. when i get out of the taxi i can't find it any more, the arrow should show me the way back to it. and on my phone the text at the start covers the whole road, make it much shorter
 
 <<<SEARCH
 <title>Open World</title>
@@ -96,6 +97,22 @@ scene.add(taxiCar.mesh);vehicles.push(taxiCar);
 const taxiHud=document.createElement('div');taxiHud.id='taxi-hud';
 taxiHud.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#ffd84a;font-family:"Courier New",monospace;font-size:20px;font-weight:bold;background:rgba(0,0,0,0.55);padding:6px 16px;border-radius:8px;z-index:6;white-space:nowrap;display:none;pointer-events:none';
 document.body.appendChild(taxiHud);
+// Arrow on screen that points back to the taxi while the player is out of it
+const taxiGuide=document.createElement('div');taxiGuide.id='taxi-guide';
+taxiGuide.style.cssText='position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;display:none;pointer-events:none;z-index:6;font-size:36px;line-height:46px;text-align:center;color:#ffd84a;text-shadow:-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000,2px 2px 0 #000';
+taxiGuide.textContent='\u27A4';document.body.appendChild(taxiGuide);
+function taxiGuideTick(){
+  const out=taxiS.seated&&currentVeh!==taxiCar&&!taxiS.over&&!zoneManager.activeZone;
+  taxiGuide.style.display=out?'block':'none';
+  if(!out)return;
+  // a is the angle of the taxi from the view: 0 is straight ahead, positive is to the right
+  const dx=taxiCar.mesh.position.x-P.x,dz=taxiCar.mesh.position.z-P.z;
+  const a=Math.atan2(dx*Math.cos(yaw)-dz*Math.sin(yaw),-dx*Math.sin(yaw)-dz*Math.cos(yaw));
+  const R=Math.min(innerWidth,innerHeight)*.3;
+  taxiGuide.style.left=(innerWidth/2+Math.sin(a)*R)+'px';
+  taxiGuide.style.top=(innerHeight/2-Math.cos(a)*R)+'px';
+  taxiGuide.style.transform='rotate('+(a-Math.PI/2)+'rad)';
+}
 let taxiHudTxt='';
 const taxiArrow=(()=>{
   const s=new THREE.Shape();s.moveTo(0,2.2);s.lineTo(1.5,.5);s.lineTo(.6,.5);s.lineTo(.6,-1.6);s.lineTo(-.6,-1.6);s.lineTo(-.6,.5);s.lineTo(-1.5,.5);s.closePath();
@@ -127,6 +144,7 @@ function taxiEndPanel(){
   f.addEventListener('touchstart',e=>{e.preventDefault();taxiDriveOn()},{passive:false});
   const g=document.createElement('div');g.style.cssText='font-size:18px;margin-top:8px';g.textContent=isMobile?'Tap DRIVE ON to keep driving with no clock':'Press Z to keep driving with no clock';
   taxiOver.append(a,b,c,f,d,g);taxiOver.style.display='block';
+  if(!isMobile&&document.pointerLockElement)document.exitPointerLock();
 }
 function taxiDriveOn(){
   if(!taxiS.over)return;
@@ -180,7 +198,8 @@ function taxiTick(dt){
   const inZone=!!zoneManager.activeZone;
   taxiHud.style.display=inZone||taxiS.over?'none':'block';
   const meters=Math.round(Math.hypot(target.x-taxiCar.mesh.position.x,target.z-taxiCar.mesh.position.z));
-  const txt=(taxiS.free?'FREE DRIVE':'TIME '+Math.ceil(taxiS.time))+'   $'+taxiS.money+'   '+(taxiS.state==='waiting'?'Green circle: ':'Gold circle: ')+meters+' m';
+  const back=currentVeh!==taxiCar?'BACK TO TAXI: '+Math.round(Math.hypot(P.x-taxiCar.mesh.position.x,P.z-taxiCar.mesh.position.z))+' m':(taxiS.state==='waiting'?'Green circle: ':'Gold circle: ')+meters+' m';
+  const txt=(taxiS.free?'FREE DRIVE':'TIME '+Math.ceil(taxiS.time))+'   $'+taxiS.money+'   '+back;
   if(txt!==taxiHudTxt){taxiHudTxt=txt;taxiHud.textContent=txt}
   taxiArrowUpdate(target,now);
 }
@@ -265,7 +284,15 @@ function trafficTurn(c){
 }
 >>>SEARCH
 <<<SEARCH
+  }
+  if(_auraType==='rainbow'&&_auraLight.intensity>0){const _t=performance.now()*0.003;_auraLight.color.setHSL(_t%1,1,0.5)}
+===
+  }
+  taxiGuideTick();
+  if(_auraType==='rainbow'&&_auraLight.intensity>0){const _t=performance.now()*0.003;_auraLight.color.setHSL(_t%1,1,0.5)}
+>>>SEARCH
+<<<SEARCH
 void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Flying from the mountains! Tap SHOOT to fire':'Flying from the mountains! Click to shoot, B=weapons, V=vehicles')},1500);
 ===
-void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Taxi! The arrow points to the next circle, and a tall light beam marks it. Stop in the green circle and the passenger gets in. Joystick drives, ENTER gets out. Longer rides add more time':'Taxi! The arrow points to the next circle, and a tall light beam marks it. Stop in the green circle and the passenger gets in. WASD drives, S brakes, E gets out. Longer rides add more time')},1500);
+void function hint(f,ms){locked?setTimeout(f,ms):setTimeout(hint,250,f,ms)}(()=>{if(locked)showTip(isMobile?'Taxi! Drive to the green circle':'Taxi! The arrow points to the next circle, and a tall light beam marks it. Stop in the green circle and the passenger gets in. WASD drives, S brakes, E gets out. Longer rides add more time')},1500);
 >>>SEARCH
