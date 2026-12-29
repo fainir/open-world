@@ -19,9 +19,27 @@ def get_db():
         db.close()
 
 
-def init_db():
-    Base.metadata.create_all(bind=engine)
-    _migrate(engine)
+def init_db(on=None):
+    Base.metadata.create_all(bind=on or engine)
+    _migrate(on or engine)
+
+
+def will_change():
+    """Would init_db change the tables that are there? It is tried on an empty copy of them. When that cannot be done: yes."""
+    def tables(eng):
+        with eng.connect() as conn:
+            return [row[0] for row in conn.exec_driver_sql(
+                "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid")]
+    try:
+        now, trial = tables(engine), create_engine('sqlite://')
+        with trial.begin() as conn:
+            for statement in now:
+                conn.exec_driver_sql(statement)
+        init_db(trial)
+        return tables(trial) != now
+    except Exception as error:
+        print('[Recovery] Tables not compared:', type(error).__name__)
+        return True
 
 
 def _migrate(eng):

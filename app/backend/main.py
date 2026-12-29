@@ -3,10 +3,12 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import uuid
 import random
 import asyncio
 import threading
+from pathlib import Path
 from typing import Optional, Literal
 from datetime import datetime, timezone, timedelta
 
@@ -20,7 +22,7 @@ from email_validator import validate_email, EmailNotValidError
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
-from app.backend.database import get_db, init_db, DATA_DIR, SessionLocal
+from app.backend.database import get_db, init_db, will_change, DATA_DIR, SessionLocal
 from app.backend.models import (
     User,
     ChatSession,
@@ -396,15 +398,21 @@ def on_startup():
         raise RuntimeError('Persistent production DATA_DIR and VERSIONS_DIR are required')
     database = os.path.join(DATA_DIR, 'openworld.db')
     if os.path.exists(database):
+        _remove_unfinished_copies()
         reconcile_deleted_accounts(DATA_DIR,VERSIONS_DIR)
-        snapshot(DATA_DIR, VERSIONS_DIR, get_base_game_path())
+        if will_change():
+            snapshot(DATA_DIR, VERSIONS_DIR, get_base_game_path())
     init_db()
     reconcile_deleted_accounts(DATA_DIR,VERSIONS_DIR)
     if os.environ.get("SEED_DEMO_STORE") == "1":
         _seed_store()
     _add_worlds()
-    snapshot(DATA_DIR, VERSIONS_DIR, get_base_game_path())
-    threading.Thread(target=_recovery_loop, daemon=True, name='openworld-recovery').start()
+    # A copy reads every saved game and takes longer with each one. On December 29, 2026 the two copies before the first answer
+    # took 27 seconds, the release missed its health check, and the site was gone. So the site answers first.
+    copy_first = not recovery_health(DATA_DIR)['ok']
+    if copy_first:
+        snapshot(DATA_DIR, VERSIONS_DIR, get_base_game_path())
+    threading.Thread(target=_recovery_loop, args=(copy_first,), daemon=True, name='openworld-recovery').start()
     contact_delivery.start()
 
 
@@ -413,15 +421,28 @@ def on_shutdown():
     contact_delivery.stop()
 
 
-def _recovery_loop():
+def _remove_unfinished_copies():
+    """What a server left that was stopped in the middle of a copy: private data, and nobody else removes it."""
+    folder = Path(DATA_DIR) / 'recovery'
+    for left in [*folder.glob('snapshot-*.partial'), *folder.glob('tmp*')]:
+        try:
+            shutil.rmtree(left) if left.is_dir() and not left.is_symlink() else left.unlink()
+        except OSError as error:
+            print('[Recovery] An unfinished copy stays:', type(error).__name__)
+
+
+def _recovery_loop(just_copied):
+    """One copy after every start, then one every 12 hours."""
     import time
     while True:
+        if not just_copied:
+            try:
+                snapshot(DATA_DIR, VERSIONS_DIR, get_base_game_path())
+            except Exception:
+                # Health fails once the last verified copy ages out; no private exception content.
+                print('[Recovery] Snapshot failed; see health endpoint')
+        just_copied = False
         time.sleep(12 * 3600)
-        try:
-            snapshot(DATA_DIR, VERSIONS_DIR, get_base_game_path())
-        except Exception:
-            # Health fails once the last verified copy ages out; no private exception content.
-            print('[Recovery] Snapshot failed; see health endpoint')
 
 
 @app.get("/healthz")
