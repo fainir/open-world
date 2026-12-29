@@ -32,6 +32,12 @@ The roads, in the car:
 | Mountain Village | North Town | 1,960 m, highest point 303 m | 31.4 s |
 | race track, one lap | | 1,714 m, ten computer cars, all moving | 63 s |
 
+The same road from the city to North Town (x = 0, from z = 760 to z = 2700), with Shift held all the way:
+
+| Motorbike | Car | Quad bike | Go-kart | Horse | Kick scooter | Bicycle | Skateboard |
+|---|---|---|---|---|---|---|---|
+| 24.1 s | 29.6 s | 34.9 s | 38.4 s | 42.6 s | 54.5 s | 59.6 s | 68.0 s |
+
 Waiting beside the race track: two cars, a motorbike, three go-karts, a quad bike and a kick scooter. The page names four of them.
 
 Off the road, eight seconds straight ahead in the car: 450 to 454 m on the meadow, the desert's sand, the beach, the mountain's snow and in the forest. It is as fast there as on the road. Against a wall the car stops, and it backs out again; nothing breaks.
