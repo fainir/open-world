@@ -16,4 +16,13 @@ One line moves the picture: `cTex.offset.y=(ST-CS)/BK`. `index.html` has it, and
 | now | 0 of 1,043 | 35 of 35 | 35 of 35 |
 
 - `node qa/check-painted-streets.mjs <Playwright entry> [game file] [folder for pictures]` (about 15 seconds, no server), on `index.html` and on a copy of the city on the live server.
-- `tests/test_painted_streets.py`: every game the site sends has the line once, the stored file stays, a world with its own ground keeps it, no ready-made world puts the old line back.
+- `tests/test_painted_streets.py`: every game the site sends has the line once, the stored file stays, a world with its own ground keeps it, no ready-made world puts the old line back, the taxi waits on a street.
+- Worlds that visitors saved, counted on the server without reading any: 191 different ones. All have the line once and the same three numbers before it, none moves the ground itself. Nine have other colours or something added to the picture or the houses; no street and no house was moved.
+
+## The taxi
+
+A reviewer found what the wrong paint had carried: `app/worlds/taxi.txt` started at (-418, 75), and the only street there was the painted one. The place is an empty square. Now the taxi waits at (-430, 93), in the right-hand lane of the street beside it, with its first passengers 48 metres ahead. PLAY AGAIN goes back there, the 22 other cars drive around that place, and the three pictures of that world were taken again.
+
+The start itself stays (-418, 75), because the server knows that place: when somebody adds something later, it moves the start in front of it, and the taxi comes along. It pulls onto the street only when it still stands on the square. Tried with a castle on the meadow (the taxi stands in front of it, as before), a rainy night and two police cars (both start on the street).
+
+Driven again by the script, on this spot: five rides in 113 seconds, $434, never stuck; the end of the clock at computer and phone size; PLAY AGAIN near and 990 metres away, and with a real mouse click while the game holds the mouse; DRIVE ON, getting out and the arrow back to the taxi; eight starts with nothing between the taxi and the first circle, 1.9 seconds with W alone. Not tried again: a real phone.

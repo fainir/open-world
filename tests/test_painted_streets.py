@@ -1,10 +1,12 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import re
 import unittest
 
 from app.backend import worlds
 from app.backend.game_security import game_response
 from app.backend.painted_streets import AFTER, BEFORE, streets_between_the_houses
+from app.backend.wish_start import PLACES, known_start
 
 GAME = Path('index.html').read_text(encoding='utf-8')
 OLDER = GAME.replace(AFTER, BEFORE, 1)  # the city on the live server and every world that was saved before
@@ -36,6 +38,21 @@ class PaintedStreetsTests(unittest.TestCase):
         for world in worlds.worlds():
             with self.subTest(world=world['slug']):
                 self.assertNotIn(BEFORE, worlds.build_world(world, GAME))
+
+    def test_the_taxi_and_its_first_passengers_wait_on_a_street(self):
+        # They stood on an empty square: the wrong paint was the only street there.
+        taxi = next(world for world in worlds.worlds() if world['slug'] == 'taxi')
+        code = '\n'.join(new for _, new in taxi['edits'])
+        pulls_out = re.search(r'if\(P\.x===(-\d+)&&P\.z===(\d+)\)P\.set\((-\d+),P\.y,(\d+)\);', code)
+        self.assertIsNotNone(pulls_out, 'from the square onto the street')
+        *square, x, street = map(int, pulls_out.groups())
+        waits = re.findall(rf"(?:taxiCar\.mesh\.position|P)\.set\({x},getH\({x},{street}\),{street}\)|x:{x},y:0,z:{street},|spawnV\('car',{x},{street}|trafficPlace\(c,{x},{street}|taxiPlaceStop\(taxiS\.pick,{x - 48},{street}\)", code)
+        self.assertEqual(len(waits), 8, 'the taxi, PLAY AGAIN, the other cars and the first circle')
+        half, block, wide = map(int, re.search(r'CH=(\d+),BK=(\d+),ST=(\d+)', GAME).groups())
+        self.assertEqual((street + half) % block, wide / 4, 'the right-hand lane of a street, on the way west')
+        # The start itself stays a place that the server knows: whoever adds a castle on the meadow starts in front of it, in the taxi.
+        self.assertEqual(tuple(square), PLACES['city'][0][:2])
+        self.assertEqual(known_start(worlds.build_world(taxi, GAME)), 'city')
 
 
 if __name__ == '__main__':

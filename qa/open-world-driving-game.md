@@ -16,7 +16,7 @@ The taxi, after its seventh wish:
 
 | Tried | Result |
 |---|---|
-| start, eight times | always at (-418, 75) on a free street, sitting in the taxi |
+| start, eight times | always at (-418, 75) on a free street, sitting in the taxi. Since the painted streets lie between the houses ([painted-streets.md](painted-streets.md)) that place is an empty square, so the taxi waits at (-430, 93), in the right-hand lane of the street beside it |
 | five rides in a row by a driving script | 107 seconds, $461, 145 seconds left on the clock, never stuck |
 | clock at zero, on a computer | "PLAY AGAIN" (H) and "DRIVE ON" (Z) both work |
 | clock at zero, with touches at 844 x 390 | both buttons work, 163 x 51 and 192 x 51 pixels |

@@ -90,9 +90,9 @@ function taxiFreeSpot(fx,fz,minD,maxD){
   return [fx,fz+minD];
 }
 const taxiS={seated:false,state:'waiting',money:0,rides:0,time:60,over:false,fare:0,dwell:0,pick:taxiMkStop(0x33ff66,true),drop:taxiMkStop(0xffcc22,false)};
-taxiPlaceStop(taxiS.pick,-466,75);taxiS.drop.grp.visible=false;
-const taxiCar={type:'taxi',mesh:mkTaxiMesh(),def:taxiDef,x:-418,y:0,z:75,ry:Math.PI,speed:0,occupied:false};
-taxiCar.mesh.position.set(-418,getH(-418,75),75);taxiCar.mesh.rotation.y=Math.PI;
+taxiPlaceStop(taxiS.pick,-478,93);taxiS.drop.grp.visible=false;
+const taxiCar={type:'taxi',mesh:mkTaxiMesh(),def:taxiDef,x:-430,y:0,z:93,ry:Math.PI,speed:0,occupied:false};
+taxiCar.mesh.position.set(-430,getH(-430,93),93);taxiCar.mesh.rotation.y=Math.PI;
 scene.add(taxiCar.mesh);vehicles.push(taxiCar);
 const taxiHud=document.createElement('div');taxiHud.id='taxi-hud';
 taxiHud.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);color:#ffd84a;font-family:"Courier New",monospace;font-size:20px;font-weight:bold;background:rgba(0,0,0,0.55);padding:6px 16px;border-radius:8px;z-index:6;white-space:nowrap;display:none;pointer-events:none';
@@ -155,9 +155,9 @@ function taxiRestart(){
   if(!taxiS.over)return;
   taxiS.over=false;taxiS.free=false;taxiS.time=60;taxiS.money=0;taxiS.rides=0;taxiS.dwell=0;taxiS.state='waiting';
   taxiOver.style.display='none';taxiHudTxt='';
-  taxiS.drop.grp.visible=false;taxiPlaceStop(taxiS.pick,-466,75);
-  taxiCar.mesh.position.set(-418,getH(-418,75),75);taxiCar.mesh.rotation.y=Math.PI;taxiCar.speed=0;
-  if(currentVeh===taxiCar){P.set(-418,getH(-418,75),75);yaw=Math.PI/2;V.set(0,0,0);hVel.set(0,0)}
+  taxiS.drop.grp.visible=false;taxiPlaceStop(taxiS.pick,-478,93);
+  taxiCar.mesh.position.set(-430,getH(-430,93),93);taxiCar.mesh.rotation.y=Math.PI;taxiCar.speed=0;
+  if(currentVeh===taxiCar){P.set(-430,getH(-430,93),93);yaw=Math.PI/2;V.set(0,0,0);hVel.set(0,0)}
   else if(!currentVeh)mountVehicle(taxiCar);
   showTip('New shift! Drive to the green circle');
 }
@@ -165,6 +165,7 @@ function taxiTick(dt){
   const now=performance.now()*.001;
   if(!taxiS.seated){
     taxiS.seated=true;
+    if(P.x===-418&&P.z===75)P.set(-430,P.y,93); // the start is on a square, the taxi waits in the right-hand lane of the street beside it
     taxiCar.mesh.position.set(P.x,getH(P.x,P.z),P.z);
     taxiCar.mesh.rotation.y=yaw+Math.PI/2;
     mountVehicle(taxiCar);
@@ -248,10 +249,10 @@ function paintTraffic(v,i){
 }
 // Many traffic cars: about 22 in the city, placed around the taxi stand
 for(let i=0;i<TRAFFIC_N;i++){
-  spawnV('car',-418,75,0);
+  spawnV('car',-430,93,0);
   const c={v:vehicles[vehicles.length-1],ry:0,sp:7+Math.random()*4,turnT:3,wait:0,retry:0};
   c.v.mesh.visible=false;trafficCars.push(c);paintTraffic(c.v,i);
-  trafficPlace(c,-418,75,-1,0,18,110);
+  trafficPlace(c,-430,93,-1,0,18,110);
 }
 function trafficTick(dt){
   const fx=-Math.sin(yaw),fz=-Math.cos(yaw);
