@@ -10,7 +10,7 @@ import test_security  # installs the existing disposable SQLite environment firs
 from test_security import _Document
 import httpx
 from app.backend.database import init_db
-from app.backend import included_ai, main as server
+from app.backend import included_ai
 from app.backend.main import app
 from app.backend.worlds import read_world
 
@@ -258,7 +258,6 @@ class OpenWorldDrivingGame(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(('We typed seven wishes' in self.response.text, len(taxi['typed'])), (True, 7))
 
     async def test_visitors_and_search_engines_can_reach_it_and_go_on_to_drive(self):
-        server._add_worlds()
         self.assertIn(f'<loc>{DRIVING_PAGE}</loc>', (await self.client.get('/sitemap.xml')).text)
         for path in ('/', '/worlds', '/open-world-browser-games'):
             links = [a.get('href') for t, a in _Document((await self.client.get(path)).text).tags if t == 'a']
@@ -269,8 +268,8 @@ class OpenWorldDrivingGame(unittest.IsolatedAsyncioTestCase):
             href = a.get('href', '') if tag == 'a' else a.get('src', '') if tag == 'img' else ''
             if href.startswith('#'):
                 self.assertIn(href[1:], ids)
-            elif href.startswith('/'):
-                self.assertIn((await self.client.get(href, follow_redirects=False)).status_code, (200, 302), href)
+            elif href.startswith('/') and not href.startswith(('/shared/', '/remix/')):  # those need the worlds: tests/test_worlds.py
+                self.assertEqual((await self.client.get(href, follow_redirects=False)).status_code, 200, href)
 
     async def test_default_railway_host_moves_the_page_to_the_real_domain(self):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
