@@ -63,6 +63,7 @@ Speeds: every land vehicle was driven until it went no faster. The order is the 
 ## Other facts on the page
 
 - 25 vehicles stand in the game's list (`VDEFS`), among them boats, a plane, a helicopter, a submarine and a skateboard. `tests/test_public_pages.py` counts them.
+- Both wishes that the page suggests were typed into a copy of the taxi world and answered by the same helper. "make it a rainy night": rain all around, a dark sky, and the rides, the arrow and the clock work as before. "let a police car chase me": two police cars that catch up, five hearts, and one can shoot them. Two rides in each, no errors.
 - The game has no sound. Only the dinosaur world roars.
 - Beside the race track wait two cars, a motorbike, three go-karts, a quad bike and a kick scooter.
 - Slow Roads is named "on a computer", because on a phone-sized screen we did not get as far as its car ([open-world-browser-games.md](open-world-browser-games.md)).
