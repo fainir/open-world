@@ -208,7 +208,7 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_pages_for_drivers_and_pilots_lead_to_worlds_that_open(self):
         main._add_worlds()
-        for path, first, *others in (('/open-world-driving-game', 'taxi', 'race', 'stunts'), ('/flying-games', 'plane', 'dragon', 'jet'), ('/ski-game', 'ski', 'winter', 'plane')):
+        for path, first, *others in (('/open-world-driving-game', 'taxi', 'race', 'stunts'), ('/flying-games', 'plane', 'dragon', 'jet'), ('/ski-game', 'ski', 'winter', 'plane', 'race')):
             page = _Document((await self.client.get(path)).text)
             links = {a['href'] for tag, a in page.tags if tag == 'a' and a.get('href', '').startswith(('/shared/', '/remix/'))}
             self.assertEqual(links, {f'/remix/{first}', *(f'/shared/{slug}' for slug in (first, *others))}, path)
