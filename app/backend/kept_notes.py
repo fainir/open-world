@@ -20,8 +20,8 @@ ON_THE_PAGE_CSP = "'sha256-" + base64.b64encode(hashlib.sha256(_PAGE_SIDE.encode
 # reports nothing, so it can never replace a note it has not seen.
 IN_THE_GAME = r'''<script>(function(){
 const page=parent,given=/^ow-kept (\S+) (.*)$/s.exec(window.name),real=Object.getOwnPropertyDescriptor(window,'name');
-const rename=text=>real.set.call(window,text);
-Object.defineProperty(window,'name',{value:'',writable:true,enumerable:true,configurable:true}); // a game may call something of its own `name`
+const rename=text=>{if(real&&real.set)real.set.call(window,text);else window.name=text};
+if(real&&real.set)Object.defineProperty(window,'name',{value:'',writable:true,enumerable:true,configurable:true}); // a game may call something of its own `name`
 let mine=!!given&&page!==window&&(location.protocol==='about:'||given[1]===location.pathname),soon=false;
 const saved=new Map(),marks=new Map(),mark=key=>key==='ow_errors'||key==='ow_broke';
 if(mine){try{for(const [key,value] of JSON.parse(given[2]))(mark(key)?marks:saved).set(key,value)}catch{}}else rename('');
@@ -44,9 +44,10 @@ for(const kind of ['localStorage','sessionStorage']){try{window[kind].getItem('_
 // goes without it, so reloading repairs the game. An error that also came when nothing was saved has another reason and never counts,
 // nor does a browser or a graphics card that refuses something, nor a start without one of its scripts. After a start without an error,
 // or a minute of play, the last error is forgotten. The game does not see these two marks, and they take no room from it.
+// Safari hides the text of an error unless a module threw it. Then all of them read "Script error." and count as the same one.
 const put=(key,text)=>{if(text)marks.set(key,text);else if(!marks.delete(key))return;change(key)};
 let known=marks.get('ow_errors')||'\n',broke=false,late=false;
-const watch=event=>{const why=event.error||event.reason,text=String(why&&why.message||why).slice(0,99);
+const watch=event=>{const why=event.error||event.reason||event.message,text=String(why&&why.message||why).slice(0,99);
   if(event.target.localName==='script')broke=true;
   if(!mine||!why||why instanceof DOMException||/WebGL/.test(text)||known.includes('\n'+text+'\n'))return;
   if(clean&&(!late||![...saved.keys()].some(key=>key!=='ow_build'))){if(known.length<900)put('ow_errors',known+=text+'\n');return}

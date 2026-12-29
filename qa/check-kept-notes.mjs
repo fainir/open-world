@@ -72,9 +72,9 @@ try {
       await restart(way); assert.equal(await v.has('best'), i ? '5' + (i - 1) : '61.24', at + way);
       await restart(way, '5' + i); assert.equal(await v.has('best'), '5' + i, at + way + ' right after a new best time');
     }
-    await v.run(() => localStorage.setItem('ow_build', 'old')); await restart('reload'); assert.equal(await v.has('ow_build'), null, at + 'the mark of the base game ends with a restart');
+    await v.run(() => localStorage.setItem('ow_build', 'old')); await restart('reload', '54'); assert.equal(await v.has('ow_build'), null, at + 'the mark of the base game ends with a restart');
     await wait(400);
-    await v.again(); assert.equal(await v.has('best'), '53', at + 'and at the next visit');
+    await v.again(); assert.equal(await v.has('best'), '54', at + 'and at the next visit');
     // 4. Removed is removed.
     await v.save('look', 'red'); await v.run(() => localStorage.removeItem('best')); await wait(400);
     await v.again(); assert.equal(await v.has('best'), null); assert.equal(await v.has('look'), 'red');
@@ -87,8 +87,9 @@ try {
       assert.equal(await v.run(() => location.pathname), A, at + 'the other game runs in the same frame'); assert.equal(await v.has('best'), null, at + 'and finds nothing'); await v.save('best', '3');
       assert.deepEqual(await v.kept(), before, at + 'nothing of it is kept');
     }
-    // 6. Nothing but pairs of words, and only from the frame.
-    await v.open(B); const bad = ['{"a":"b"}', '[["a",1]]', '[["a","b","c"]]', '["ab"]', 'null', '[null]', '[[', '', 7, undefined, { a: 1 }, [['a', 'b']], JSON.stringify(Array.from({ length: 201 }, (_, i) => ['k' + i, 'v']))];
+    // 6. Nothing but pairs of words, nothing that would push out the notes of the other games, and only from the frame.
+    await v.open(B); const bad = ['{"a":"b"}', '[["a",1]]', '[["a","b","c"]]', '["ab"]', 'null', '[null]', '[[', '', 7, undefined, { a: 1 }, [['a', 'b']], JSON.stringify(Array.from({ length: 201 }, (_, i) => ['k' + i, 'v'])),
+      ...['world', 'ow_errors'].map(key => JSON.stringify([[key, 'x'.repeat(2e6)]]))];
     for (const changes of bad) await v.run(([game, sent]) => parent.postMessage({ type: 'ow-keep', game, changes: sent }, '*'), [B, changes]);
     await v.page.evaluate(game => { for (const changes of ['[["own","no"]]', null]) postMessage({ type: 'ow-keep', game, changes }, '*'); }, B); await wait(400);
     assert.deepEqual(await v.kept(), before, at + 'refused');
@@ -124,12 +125,12 @@ try {
   assert.equal(await v.has('world0'), null); assert.equal((await v.has('world4')).length, 15000, 'a new one in place of an old one'); assert.equal(await v.has('best'), '61.24');
   await v.run(() => localStorage.clear()); await wait(400);
   // 9. What a game saved breaks it at the start: when two starts in a row break with the same error, the next one goes without it. The game
-  // saves the same again after each break, stays open for more than the ten seconds that count, and has an error that never matters.
+  // saves something bad again after each break, stays open for more than the ten seconds that count, and has an error that never matters.
   const never = "setTimeout(()=>{throw new Error('harmless, made by this check')},50);";
   const fresh = async () => { v.plays(A, ''); await v.run(() => localStorage.clear()); await wait(400); await v.page.evaluate(key => localStorage.removeItem(key), 'ow_kept:' + A); await v.again(); };
   await fresh();
   for (const [breaks, stay, next] of [["throw new Error('made by this check')", 700, 'its own restart'], [never + "Promise.reject(new Error('made by this check'))", 11000, 'a new visit']]) {
-    v.plays(A, `const bad=localStorage.getItem('bad');setTimeout(()=>{localStorage.setItem('more','1');if(bad)localStorage.setItem('bad','1')},200);if(bad){${breaks}}` + (breaks.startsWith(never) ? never : ''));
+    v.plays(A, `const bad=localStorage.getItem('bad');setTimeout(()=>{localStorage.setItem('more','1');if(bad)localStorage.setItem('bad',bad+1)},200);if(bad){${breaks}}` + (breaks.startsWith(never) ? never : ''));
     await v.again(); await wait(300); await v.save('best', '60'); await v.save('bad', '1'); await v.again(); await wait(stay);
     await v.again(); assert.equal(await v.has('best'), '60', 'one break costs nothing'); await wait(stay);
     if (next === 'a new visit') await v.again(); else { await v.run(() => location.reload()); await wait(400); }
