@@ -134,9 +134,13 @@ try {
     await v.again(); await wait(300); await v.save('best', '60'); await v.save('bad', '1'); await v.again(); await wait(stay);
     await v.again(); assert.equal(await v.has('best'), '60', 'one break costs nothing'); await wait(stay);
     if (next === 'a new visit') await v.again(); else { await v.run(() => location.reload()); await wait(400); }
-    assert.equal(await v.has('bad'), null, next); assert.equal(await v.has('best'), null, 'a clean start'); await wait(700); assert.deepEqual(JSON.parse((await v.kept())[A]).filter(pair => pair[0] !== 'ow_errors'), [['more', '1']]);
+    assert.equal(await v.has('bad'), null, next); assert.equal(await v.has('best'), null, 'a clean start'); await wait(700); assert.deepEqual(JSON.parse((await v.kept())[A]).filter(pair => pair[0] !== 'ow_errors'), [['ow_dropped', 'x'], ['more', '1']]);
     await fresh();
   }
+  // A game that can never read what it saved: after the second clean start in a row it runs for good, because nothing is kept for it any more.
+  v.plays(A, "if(localStorage.getItem('bad'))throw new Error('made by this check, it never reads its own save');localStorage.setItem('bad','1');window.ran=1");
+  const ran = []; for (let i = 0; i < 9; i++) { await v.again(); await wait(500); ran.push(await v.run(() => window.ran ? 1 : 0)); }
+  assert.equal(ran.join(''), '100100111', 'four broken starts at the most'); await fresh();
   // 10. Errors for which nothing saved is to blame: two at every start, a refused pointer lock, a refused cookie, no graphics card, a script that
   // does not load. The best time stays, and the game sees nothing of what is remembered about its errors.
   const each = "setTimeout(()=>{throw new Error('made by this check')},100);", saved = "if(localStorage.getItem('best'))";

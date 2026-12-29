@@ -23,8 +23,9 @@ const page=parent,given=/^ow-kept (\S+) (.*)$/s.exec(window.name),real=Object.ge
 const rename=text=>{if(real&&real.set)real.set.call(window,text);else window.name=text};
 if(real&&real.set)Object.defineProperty(window,'name',{value:'',writable:true,enumerable:true,configurable:true}); // a game may call something of its own `name`
 let mine=!!given&&page!==window&&(location.protocol==='about:'||given[1]===location.pathname),soon=false;
-const saved=new Map(),marks=new Map(),mark=key=>key==='ow_errors'||key==='ow_broke';
+const saved=new Map(),marks=new Map(),mark=key=>/^ow_(errors|broke|dropped)$/.test(key);
 if(mine){try{for(const [key,value] of JSON.parse(given[2]))(mark(key)?marks:saved).set(key,value)}catch{}}else rename('');
+if(marks.get('ow_dropped')==='xx')mine=false; // what this game saves always breaks it, so it goes on without, as games did before
 const clean=!saved.size,changed=new Set(),tell=changes=>page.postMessage({type:'ow-keep',game:given[1],changes},'*');
 const carry=pairs=>rename('ow-kept '+given[1]+' '+JSON.stringify(pairs));
 const change=key=>{
@@ -42,18 +43,20 @@ for(const kind of ['localStorage','sessionStorage']){try{window[kind].getItem('_
   Object.defineProperty(window,kind,{value:kind==='localStorage'?local:store(new Map(),()=>{})})}}
 // What a game saved may be the reason why it breaks while it starts. When two starts in a row break with the same error, the next one
 // goes without it, so reloading repairs the game. An error that also came when nothing was saved has another reason and never counts,
-// nor does a browser or a graphics card that refuses something, nor a start without one of its scripts. After a start without an error,
-// or a minute of play, the last error is forgotten. The game does not see these two marks, and they take no room from it.
+// nor does a browser or a graphics card that refuses something, a request that fails, or a start without one of its scripts. After a
+// start without an error, or a minute after which somebody still plays, the last error is forgotten. A game that needs a second clean
+// start before one with its note went well keeps nothing any more. The game does not see these marks, and they take no room from it.
 // Safari hides the text of an error unless a module threw it. Then all of them read "Script error." and count as the same one.
 const put=(key,text)=>{if(text)marks.set(key,text);else if(!marks.delete(key))return;change(key)};
-let known=marks.get('ow_errors')||'\n',broke=false,late=false;
+let known=marks.get('ow_errors')||'\n',broke=false,late=false,plays=false;
+for(const kind of ['keydown','pointerdown'])addEventListener(kind,()=>{plays=true},true);
 const watch=event=>{const why=event.error||event.reason||event.message,text=String(why&&why.message||why).slice(0,99);
   if(event.target.localName==='script')broke=true;
-  if(!mine||!why||why instanceof DOMException||/WebGL/.test(text)||known.includes('\n'+text+'\n'))return;
+  if(!mine||!why||why instanceof DOMException||/WebGL|ResizeObserver|\bfetch\b|\bimport(ing|ed)?\b|load failed/i.test(text)||known.includes('\n'+text+'\n'))return;
   if(clean&&(!late||![...saved.keys()].some(key=>key!=='ow_build'))){if(known.length<900)put('ow_errors',known+=text+'\n');return}
   if(late||broke)return;broke=true;
-  if(marks.get('ow_broke')===text){carry([]);tell(null);mine=false;return}
-  put('ow_broke',text);setTimeout(()=>put('ow_broke'),60000)};
+  if(marks.get('ow_broke')===text){const left=[['ow_dropped',(marks.get('ow_dropped')||'')+'x']];carry(left);tell(null);tell(JSON.stringify(left));mine=false;return}
+  put('ow_broke',text);setTimeout(()=>{plays=false},30000);setTimeout(()=>{if(plays)put('ow_broke')},60000)};
 for(const kind of ['error','unhandledrejection'])addEventListener(kind,watch,true);
-addEventListener('load',()=>setTimeout(()=>{late=true;if(!broke)put('ow_broke')},10000));
+addEventListener('load',()=>setTimeout(()=>{late=true;if(broke)return;put('ow_broke');if(!clean)put('ow_dropped')},10000));
 })();</script>'''

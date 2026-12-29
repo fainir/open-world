@@ -30,6 +30,7 @@ function load(page, frame) { // the game starts in its frame: our script, its ow
   if (frame.game) frame.game.gone = true;
   const none = { configurable: true, get() { throw new DOMException('no storage here', 'SecurityError'); } };
   const game = frame.game = world(Object.defineProperties({ get name() { return frame.name; }, set name(text) { frame.name = text; },
+    press: () => game.fire('keydown', {}),
     parent: { postMessage: data => { sent++; later(page, () => page.fire('message', { data: structuredClone(data), source: frame.contentWindow })); } },
     location: { protocol: 'https:', pathname: GAME, reload: () => later(page, () => load(page, frame), 20) } }, { localStorage: { ...none, enumerable: true }, sessionStorage: { ...none, enumerable: true } }));
   later(game, () => game.run(IN_THE_GAME)); later(game, () => game.run(code)); later(game, () => game.fire('load'), 5);
@@ -51,9 +52,9 @@ let good = 0, all = 0;
 const rule = async (name, work) => { all++; storage = new Map(); queue = []; code = ''; try { await work(); good++; } catch (error) { console.log('FAIL ' + name + ': ' + error.message.replace(/\s+/g, ' ').slice(0, 160)); } };
 
 await rule('one broken start costs nothing, after two comes a clean one, however long they last', async () => { for (const ms of [SHORT, GOOD]) {
-  storage = new Map(); code = BREAKS; await visit(SHORT, save('bad') + save('best', 60)); await visit(ms); assert.equal(await visit(ms, best), '60'); assert.equal(await visit(ms, best), null); assert.deepEqual(note(), []); } });
+  storage = new Map(); code = BREAKS; await visit(SHORT, save('bad') + save('best', 60)); await visit(ms); assert.equal(await visit(ms, best), '60'); assert.equal(await visit(ms, best), null); assert.deepEqual(note(), [['ow_dropped', 'x']]); } });
 await rule('also when it saves something bad again after each break', async () => { code = `const old=${bad};setTimeout(()=>{if(old)localStorage.setItem('bad',old+1)},200);` + BREAKS; await visit(SHORT, save('bad')); await visit(SHORT); await visit(SHORT); assert.equal(await visit(SHORT, bad), null); });
-await rule('also when it starts itself again', async () => { code = BREAKS; const one = await open(); await one.does(save('bad')); for (let i = 0; i < 3; i++) { await one.does('location.reload()'); await pass(300); } assert.equal(await one.does(bad), null); assert.deepEqual(note(), []); });
+await rule('also when it starts itself again', async () => { code = BREAKS; const one = await open(); await one.does(save('bad')); for (let i = 0; i < 3; i++) { await one.does('location.reload()'); await pass(300); } assert.equal(await one.does(bad), null); assert.deepEqual(note(), [['ow_dropped', 'x']]); });
 await rule('also next to an error that comes at every start', async () => { for (const other of ['never matters', 'more than a bad save']) {
   storage = new Map(); code = throws(other, 100) + BREAKS; await visit(SHORT, save('bad')); await visit(SHORT); await visit(SHORT); assert.equal(await visit(SHORT, bad), null, other); } });
 await rule('also when the storage is full', async () => { code = "let n=0;for(let i=0;i<120;i++)n+=localStorage.getItem('part'+i)?1:0;if(n&&n<120)throw new Error('half a world');";
@@ -71,7 +72,16 @@ await rule('a script that did not load costs nothing', async () => { await visit
 await rule('an error whose text the browser hides counts too, a picture that did not load does not', async () => { await visit(SHORT, save('best', 52)); const start = async event => { const one = await open(), seen = await one.does(best); one.frame().game.fire('error', event); await pass(SHORT); one.leave(); return seen; };
   for (let i = 0; i < 4; i++) assert.equal(await start({ target: { localName: 'img' } }), '52'); assert.equal(marks(), ''); for (const seen of ['52', '52', null]) assert.equal(await start({ message: 'Script error.' }), seen); });
 await rule('one broken start is forgotten after a good one, or after a minute of play', async () => { await visit(SHORT, save('best', 54)); const once = throws('once', 50);
-  await visit(SHORT, once); await visit(GOOD); assert.equal(marks(), ''); await visit(SHORT, once); assert.equal(marks(), 'ow_broke'); await visit(61000, throws('another', 50)); assert.equal(marks(), ''); });
+  await visit(SHORT, once); await visit(GOOD); assert.equal(marks(), ''); await visit(SHORT, once); assert.equal(marks(), 'ow_broke'); await visit(61000, throws('another', 50) + 'setTimeout(press,40000)'); assert.equal(marks(), ''); });
+const NEVER = `const old=${bad};if(old)throw new Error('a bad save');${save('bad')}window.ran=1;`;
+await rule('a game that can never read what it saved starts for good after four broken starts', async () => { for (const ms of [SHORT, GOOD, 70000]) {
+  storage = new Map(); queue = []; code = 'setTimeout(press,2000);' + NEVER; const ran = []; for (let i = 0; i < 15; i++) ran.push(await visit(ms, 'window.ran') ? 1 : 0); assert.equal(ran.join(''), '100100111111111', ms + ' ms'); } });
+await rule('also when it starts itself again and again', async () => { code = NEVER; const one = await open(), ran = []; for (let i = 0; i < 12; i++) { ran.push(await one.does('window.ran') ? 1 : 0); await one.does('location.reload()'); await pass(300); } assert.equal(ran.join(''), '100100111111'); });
+await rule('a good start with what was saved makes up for a clean one', async () => { code = BREAKS; for (const time of [60, 61]) { await visit(SHORT, save('bad')); await visit(SHORT); await visit(SHORT); assert.equal(marks(), 'ow_dropped');
+  assert.equal(await visit(GOOD, `const seen=${best};${save('best', time)}seen`), null); assert.equal(await visit(GOOD, best), String(time)); assert.equal(marks(), ''); } });
+await rule('an error after more than ten seconds costs nothing', async () => { await visit(SHORT, save('best', 51)); for (let i = 0; i < 4; i++) { assert.equal(await visit(30000, `const seen=${best};${throws('much later', 15000)}seen`), '51'); assert.equal(marks(), ''); } });
+await rule('a notice of the browser and a request that fails cost nothing', async () => { for (const text of ['ResizeObserver loop completed with undelivered notifications.', 'Failed to fetch', 'Load failed', 'Importing a module script failed.', 'fetch for "a.glb" responded with 404: ']) {
+  storage = new Map(); code = ''; await visit(SHORT, save('best', 50)); for (let i = 0; i < 4; i++) { const one = await open(); assert.equal(await one.does(best), '50', text); one.frame().game.fire('error', { message: text }); await pass(SHORT); one.leave(); } } });
 await rule('the game sees no marks, and they take none of its room', async () => { code = throws('one', 100); await visit(SHORT); assert.equal(marks(), 'ow_errors'); assert.equal(await visit(SHORT, "[localStorage.length,localStorage.key(0),localStorage.getItem('ow_errors')].join()"), '0,,'); await visit(SHORT, "for(let i=0;i<100;i++)localStorage.setItem('k'+i,'x')"); assert.equal(note().length, 101); });
 await rule('a game with a hundred things still starts', async () => { await visit(SHORT, "for(let i=0;i<100;i++)localStorage.setItem('k'+i,'x')"); code = save('ow_build') + 'window.ready=1;'; assert.equal(await visit(SHORT, "window.ready+','+localStorage.length"), '1,101'); assert.equal(note().length, 100); });
 await rule('something new finds the room of something removed', async () => { await visit(SHORT, "for(let i=0;i<3;i++)localStorage.setItem('w'+i,'x'.repeat(16000))"); await visit(SHORT, "localStorage.setItem('w3','y'.repeat(16000));localStorage.removeItem('w0')"); assert.equal(note().map(pair => pair[0]).join(), 'w1,w2,w3'); });
@@ -81,7 +91,7 @@ await rule('the game finds nothing in its name, and the frame of another game is
 // Sixty players with fourteen visits of five seconds to four minutes, a tap that throws after 1 to 25 seconds, and a best time after thirty.
 let seed = 7, visits = 0, lost = 0; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 for (let player = 0; player < 60; player++) { storage = new Map(); queue = []; code = ''; let has = false;
-  for (let i = 0; i < 14; i++) { const ms = 5000 * 48 ** random(), seen = await visit(ms, `const seen=${best};${throws('navigator.vibrate is not a function', 1000 + 24000 * random())}setTimeout(()=>{${save('best')}},30000);seen`);
+  for (let i = 0; i < 14; i++) { const ms = 5000 * 48 ** random(), seen = await visit(ms, `const seen=${best};${throws('navigator.vibrate is not a function', 1000 + 24000 * random())}setInterval(press,5000);setTimeout(()=>{${save('best')}},30000);seen`);
     if (has) { visits++; if (!seen) { lost++; has = false; } } if (ms > 30300) has = true; } }
 console.log(`Kept rules: ${good === all && !lost ? 'PASS' : 'FAIL'}, ${good} of ${all} hold, ${lost} of ${visits} later visits without the best time`);
 process.exit(good === all && !lost ? 0 : 1);

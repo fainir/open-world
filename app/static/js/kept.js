@@ -4,7 +4,7 @@
 // before is left in it. The server writes this file into the page itself, because a request for it would delay the game.
 (function () {
   'use strict';
-  const PREFIX = 'ow_kept:', ONE_GAME = 50000, ALL_GAMES = 1000000, MARKS = ['ow_errors', 'ow_broke'];
+  const PREFIX = 'ow_kept:', ONE_GAME = 50000, ALL_GAMES = 1000000, MARKS = ['ow_errors', 'ow_broke', 'ow_dropped'];
   let frame = null, game = '', changes = new Map(), timer = 0;
 
   // A note is saved as "<time>|<pairs>". The time says which games have not been played for the longest time.

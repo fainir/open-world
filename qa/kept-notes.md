@@ -18,8 +18,11 @@ empty one in memory: a best time, the player's look and every setting were gone 
 - `ow_build` is never kept: the base game marks its own file with it and loads again when it differs.
 - What a game saved may be the reason why it breaks. When two starts in a row break with the same error within ten seconds, the next
   one is a clean one, so reloading still repairs a game. An error that also came when nothing was saved never counts, and neither do a
-  refused pointer lock, a graphics card that refuses or a script that did not load. A start without an error or a minute of play
-  forgets the last one.
+  refused pointer lock, a graphics card that refuses, a request that failed, a notice about sizes or a script that did not load. A start
+  without an error, or a minute after which somebody still plays, forgets the last one.
+- A game whose saves always break it (code that reads a save has never run before, because there was none) needs that clean start again
+  and again. At the second one without a good start in between nothing is kept for it any more, so after four broken starts at the most it
+  always runs, as it did before.
 - A version changed by a wish has an address of its own and starts with an empty note.
 - Whoever signs out leaves nothing of the private versions behind, also when one still runs in a second tab. Shared games and the base
   game keep their note.
@@ -36,7 +39,7 @@ empty one in memory: a best time, the player's look and every setting were gone 
   home page and in a second tab, a private version, a hostile version that pretends to be the base game while its player signs out.
   At 1280 px: too much, odd signs, starts that break, errors that must not count, leaving right after a best time, two tabs, a million
   characters, a browser that keeps nothing.
-- 44 deliberately broken copies, one rule missing in each: every one is noticed by one of the two checks.
+- 58 deliberately broken copies, one rule missing in each: every one is noticed by one of the two checks.
 - WebKit (Safari's engine): the restarts and a reload on the shared page, two starts with the same error and the clean one after them,
   signing in and out on the home page, a private version with a restart and a reload.
 - `tests/test_kept_notes.py`: the shared page allows exactly the one script it carries, and every game gets its note before its own code.
@@ -50,4 +53,6 @@ empty one in memory: a best time, the player's look and every setting were gone 
   reaches this one day, and the game gets the same kind of error as from a full storage.
 - A harmless error costs a best time when it comes in two visits in a row that both end within a minute, and never came while nothing
   was saved. Safari hides the texts of errors in a closed frame, so all of them count as the same one there.
+- Three kinds of bad saves are not repaired by reloading: one that breaks the game only after ten seconds; one that comes in the first ten
+  seconds of the very first visit and throws the same error already then; and in Safari any, when the first visit had some harmless error.
 - What a game saves only in the moment in which the page closes can be lost.
