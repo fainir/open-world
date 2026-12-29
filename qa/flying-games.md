@@ -66,7 +66,7 @@ The tester took the airplane from the list and saw "a tiny blue speck". Its wing
 - Getting back in with ENTER beside the parked plane, by touch: the tester did it twice, both times it worked; with E on a computer three of three times.
 - Everything on this page was flown on a Mac in Chrome, the touches at 844 x 390 pixels.
 - Of the city's four that fly, airplane, helicopter and paraglider start above the roofs ahead; the wingsuit starts a little above the player.
-- Two free changes in 24 hours, without an account: `ACTOR_LIMIT` in `app/backend/included_ai.py`; the money for all visitors together is limited too.
+- Two free changes in 24 hours, without an account: `ACTOR_LIMIT` in `app/backend/included_ai.py`; at most four from one network (`IP_LIMIT`), and the money for all visitors together is limited too.
 - No adverts: the game and the pages load none. The source is public at https://github.com/fainir/open-world.
 - Turning circle: the helicopter turns faster than the airplane at half its speed (`VDEFS`). The start page begins in the wingsuit.
 - GeoFS (a runway and a plane's gauges) and fly.pieter.com (asks for a name; other pilots and advert billboards in the same sky) were opened on 2026-12-26 ([open-world-browser-games.md](open-world-browser-games.md)), the page that also lists 12 games.
