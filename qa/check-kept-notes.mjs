@@ -59,7 +59,7 @@ try {
     assert.equal(await v.page.evaluate(() => history.length), steps, at + 'the way back is as long as before');
     // 2. The other game sees nothing of it, neither in its storage nor in its frame.
     await v.open(B); assert.equal(await v.has('best'), null, at + 'another game');
-    assert.equal(await v.run(() => window.name + location.hash), 'ow-kept ' + B + ' []', at + 'no trace in the frame');
+    assert.equal(await v.run(() => window.name + location.hash), '', at + 'no trace in the frame');
     // 3. A game that starts itself again keeps everything, whatever way it takes, with something new saved and without.
     await v.open(A);
     const restart = async (way, best) => {
@@ -72,6 +72,7 @@ try {
       await restart(way); assert.equal(await v.has('best'), i ? '5' + (i - 1) : '61.24', at + way);
       await restart(way, '5' + i); assert.equal(await v.has('best'), '5' + i, at + way + ' right after a new best time');
     }
+    await v.run(() => localStorage.setItem('ow_build', 'old')); await restart('reload'); assert.equal(await v.has('ow_build'), null, at + 'the mark of the base game ends with a restart');
     await wait(400);
     await v.again(); assert.equal(await v.has('best'), '53', at + 'and at the next visit');
     // 4. Removed is removed.
@@ -81,21 +82,21 @@ try {
     // 5. A game cannot write the note of another one, not even after it opened that game in its own frame.
     await v.save('best', '61.24'); await v.open(B); await v.save('own', 'b'); const before = await v.kept();
     await v.run(other => parent.postMessage({ type: 'ow-keep', game: other, changes: '[["best","1"]]' }, '*'), A); await v.run(other => parent.postMessage({ type: 'ow-keep', game: other, changes: null }, '*'), A); await wait(350);
-    await v.run(other => { window.name = 'ow-kept ' + other + ' [["best","2"]]'; location.href = other; }, A); await wait(500);
-    assert.equal(await v.has('best'), '2', at + 'the planted game runs with what it was given'); await v.save('best', '3');
-    assert.deepEqual(await v.kept(), before, at + 'and nothing of it is kept');
-    await v.open(B); await v.run(other => { location.href = other; }, A); await wait(500);
-    assert.equal(await v.run(() => window.name + localStorage.length), '0', at + 'nothing left of the game before it in the same frame'); await v.save('best', '4');
-    assert.deepEqual(await v.kept(), before, at + 'and nothing is kept from there');
+    for (const plant of [`window.name='ow-kept ${A} [["best","2"]]';`, '']) {
+      await v.open(B); await v.run(plant + `location.href='${A}'`); for (let n = 0; n < 100 && await v.run(() => location.pathname) !== A; n++) await wait(50);
+      assert.equal(await v.run(() => location.pathname), A, at + 'the other game runs in the same frame'); assert.equal(await v.has('best'), null, at + 'and finds nothing'); await v.save('best', '3');
+      assert.deepEqual(await v.kept(), before, at + 'nothing of it is kept');
+    }
     // 6. Nothing but pairs of words, and only from the frame.
     await v.open(B); const bad = ['{"a":"b"}', '[["a",1]]', '[["a","b","c"]]', '["ab"]', 'null', '[null]', '[[', '', 7, undefined, { a: 1 }, [['a', 'b']], JSON.stringify(Array.from({ length: 201 }, (_, i) => ['k' + i, 'v']))];
     for (const changes of bad) await v.run(([game, sent]) => parent.postMessage({ type: 'ow-keep', game, changes: sent }, '*'), [B, changes]);
     await v.page.evaluate(game => { for (const changes of ['[["own","no"]]', null]) postMessage({ type: 'ow-keep', game, changes }, '*'); }, B); await wait(400);
     assert.deepEqual(await v.kept(), before, at + 'refused');
     // 7. The home page: whoever signs in or out finds the game and the look, and private games leave nothing behind.
-    await v.page.goto(base + '/?signin=1'); await v.save('look', 'blue'); const account = accounts[0];
-    await v.page.locator('#ow-login-id').fill(account.username); await v.page.locator('#ow-login-pw').fill(account.password);
-    await v.page.locator('#ow-login-form button[type=submit]').click(); await v.page.locator('#ow-auth-modal').waitFor({ state: 'hidden' }); await wait(500);
+    await v.page.goto(base + '/?signin=1'); await v.save('look', 'blue'); const account = accounts[0], signIn = async () => {
+      await v.page.locator('#ow-login-id').fill(account.username); await v.page.locator('#ow-login-pw').fill(account.password);
+      await v.page.locator('#ow-login-form button[type=submit]').click(); await v.page.locator('#ow-auth-modal').waitFor({ state: 'hidden' }); await wait(500);
+    }; await signIn();
     assert.equal(await v.has('look'), 'blue', at + 'after signing in');
     await v.page.goto(base + '/v/' + account.versionId); assert.equal(await v.has('look'), null, at + 'a version starts for itself');
     await v.save('best', '44'); assert.equal(await v.run(() => location.href), 'about:srcdoc'); await v.again(); assert.equal(await v.has('best'), '44', at + 'private version');
@@ -104,8 +105,14 @@ try {
     await v.run(home => { setInterval(() => localStorage.setItem('best', Math.random()), 1);
       setInterval(() => { window.name = 'ow-kept ' + home + ' [["look","hacked"]]'; parent.postMessage({ type: 'ow-keep', game: home, changes: '[["look","hacked"]]' }, '*'); }, 1); }, HOME);
     await v.page.evaluate(() => document.getElementById('ow-btn-auth').click()); await wait(900);
-    assert.equal(await v.has('look'), 'blue', at + 'after signing out'); const left = await v.kept();
+    assert.equal(await v.has('look'), 'blue', at + 'after signing out'); assert.equal(await v.run(() => location.pathname), HOME, at + 'the private game is closed'); const left = await v.kept();
     assert.equal(left[PRIVATE], undefined, at + 'nothing of a private game stays'); assert.equal(left[HOME], '[["look","blue"]]'); assert.equal(left[A], before[A]);
+    await v.page.goto(base + '/'); assert.equal(await v.has('look'), 'blue', at + 'the plain home page');
+    // ... and while the private game still runs in a second tab.
+    await v.page.goto(base + '/?signin=1'); await signIn(); const second = await v.page.context().newPage(); await second.goto(base + '/v/' + account.versionId);
+    await (await v.game(second)).evaluate(() => { setInterval(() => localStorage.setItem('best', Math.random()), 20); }); await wait(500); assert.match((await v.kept())[PRIVATE], /best/);
+    await v.page.evaluate(() => document.getElementById('ow-btn-auth').click()); await wait(900); assert.equal((await v.kept())[PRIVATE], undefined, at + 'nor while it still runs in a second tab');
+    await second.close(); await wait(200); assert.equal((await v.kept())[PRIVATE], undefined, at + 'nor when that tab closes');
     await v.done();
   }
   const v = await visitor({ viewport: { width: 1280, height: 720 } });
@@ -113,43 +120,49 @@ try {
   const odd = '"\'<b>&amp;</b>\\ \n \r \u0000 \u2028 \ud800 שלום 😀 </script>#%';
   await v.open(A); await v.run(odd => { for (let i = 0; i < 5; i++) localStorage.setItem('world' + i, String(i).repeat(15000)); localStorage.setItem('best', '61.24'); localStorage.setItem(odd, odd); }, odd);
   await wait(400); await v.again(); assert.equal(await v.has('best'), '61.24'); assert.equal((await v.has('world2')).length, 15000); assert.equal(await v.has('world3'), null); assert.equal(await v.has(odd), odd);
+  await v.run(() => { localStorage.setItem('world4', '4'.repeat(15000)); localStorage.removeItem('world0'); }); await wait(400); await v.again();
+  assert.equal(await v.has('world0'), null); assert.equal((await v.has('world4')).length, 15000, 'a new one in place of an old one'); assert.equal(await v.has('best'), '61.24');
   await v.run(() => localStorage.clear()); await wait(400);
-  // 9. A game that what it saved breaks at the start: after two such starts comes a clean one, although it goes on saving after each break.
-  for (const breaks of ["throw new Error('made by this check')", "Promise.reject(new Error('made by this check'))"]) {
-    v.plays(A, `setTimeout(()=>localStorage.setItem('more','1'),200);if(localStorage.getItem('bad')){${breaks}}`);
-    await v.again(); await v.save('best', '60'); await v.save('bad', '1'); await v.again(); await wait(700);
-    await v.again(); assert.equal(await v.has('best'), '60', 'one break costs nothing: ' + breaks); await wait(700);
-    await v.again(); assert.equal(await v.has('bad'), null, breaks); assert.equal(await v.has('best'), null, 'a clean start'); await wait(700); assert.equal((await v.kept())[A], '[["more","1"]]');
-    await v.run(() => localStorage.clear()); await wait(400);
+  // 9. What a game saved breaks it at the start: when two starts in a row break with the same error, the next one goes without it. The game
+  // saves the same again after each break, stays open for more than the ten seconds that count, and has an error that never matters.
+  const never = "setTimeout(()=>{throw new Error('harmless, made by this check')},50);";
+  const fresh = async () => { v.plays(A, ''); await v.run(() => localStorage.clear()); await wait(400); await v.page.evaluate(key => localStorage.removeItem(key), 'ow_kept:' + A); await v.again(); };
+  await fresh();
+  for (const [breaks, stay, next] of [["throw new Error('made by this check')", 700, 'its own restart'], [never + "Promise.reject(new Error('made by this check'))", 11000, 'a new visit']]) {
+    v.plays(A, `const bad=localStorage.getItem('bad');setTimeout(()=>{localStorage.setItem('more','1');if(bad)localStorage.setItem('bad','1')},200);if(bad){${breaks}}` + (breaks.startsWith(never) ? never : ''));
+    await v.again(); await wait(300); await v.save('best', '60'); await v.save('bad', '1'); await v.again(); await wait(stay);
+    await v.again(); assert.equal(await v.has('best'), '60', 'one break costs nothing'); await wait(stay);
+    if (next === 'a new visit') await v.again(); else { await v.run(() => location.reload()); await wait(400); }
+    assert.equal(await v.has('bad'), null, next); assert.equal(await v.has('best'), null, 'a clean start'); await wait(700); assert.deepEqual(JSON.parse((await v.kept())[A]).filter(pair => pair[0] !== 'ow_errors'), [['more', '1']]);
+    await fresh();
   }
-  // 10. Errors for which nothing saved is to blame: at every start, a refused pointer lock, no graphics card. The best time stays.
-  const each = "setTimeout(()=>{throw new Error('made by this check')},100)", saved = "if(localStorage.getItem('best'))";
-  for (const harmless of [each, 'setTimeout(()=>document.cookie,100)', saved + "Promise.reject(new DOMException('made by this check','WrongDocumentError'))", saved + "throw new Error('Error creating WebGL context, made by this check')"]) {
-    v.plays(A, harmless); await v.again(); await wait(500); await v.save('best', '59');
+  // 10. Errors for which nothing saved is to blame: two at every start, a refused pointer lock, a refused cookie, no graphics card, a script that
+  // does not load. The best time stays, and the game sees nothing of what is remembered about its errors.
+  const each = "setTimeout(()=>{throw new Error('made by this check')},100);", saved = "if(localStorage.getItem('best'))";
+  for (const harmless of [each + never, saved + 'document.cookie', saved + "Promise.reject(new DOMException('made by this check','WrongDocumentError'))", saved + "throw new Error('Error creating WebGL context, made by this check')",
+    "</script><script src='/none-made-by-this-check.js'></script><script>" + saved + "throw new Error('its library is missing, made by this check')"]) {
+    v.plays(A, harmless); await v.again(); await wait(500); assert.equal(await v.run(() => localStorage.length), 0, 'the game sees no marks'); await v.save('best', '59');
     for (let i = 0; i < 3; i++) { await v.again(); await wait(500); assert.equal(await v.has('best'), '59', harmless); }
-    await v.run(() => localStorage.clear()); await wait(400);
+    await fresh();
   }
-  // ... and one bad start, with nothing saved or with a best time, is forgotten after a good one.
-  for (const best of [null, '59']) {
-    v.plays(A, ''); await v.again(); if (best) await v.save('best', best);
-    v.plays(A, each); await v.again(); await wait(500); assert.match((await v.kept())[A], /ow_breaks/); v.plays(A, ''); await v.again();
-    for (let i = 0; i < 60 && /ow_breaks/.test((await v.kept())[A]); i++) await wait(250);
-    assert.equal((await v.kept())[A], best ? '[["best","59"]]' : undefined, 'forgotten');
-  }
+  // ... and one bad start is forgotten after a good one.
+  await v.save('best', '59'); v.plays(A, each); await v.again(); await wait(500); assert.match((await v.kept())[A], /ow_broke/); v.plays(A, ''); await v.again();
+  for (let i = 0; i < 60 && /ow_broke/.test((await v.kept())[A]); i++) await wait(250);
+  assert.equal((await v.kept())[A], '[["best","59"]]', 'forgotten');
   // 11. Two best times in a row, and the player leaves at once.
   await v.plays(A, ''); await v.again(); await v.run(() => { localStorage.setItem('best', '58'); setTimeout(() => localStorage.setItem('best', '57'), 100); }); await wait(160);
-  await v.open(B); await v.open(A); assert.equal(await v.has('best'), '57', 'the last one');
+  await v.page.goto('about:blank'); await v.open(A); assert.equal(await v.has('best'), '57', 'the last one');
   // 12. Two tabs: what one saves does not undo what the other saved.
   const tab = await v.page.context().newPage(); await tab.goto(v.page.url()); assert.equal(await v.has('best', tab), '57', 'a new tab');
   await v.save('best', '50'); await (await v.game(tab)).evaluate(() => localStorage.setItem('look', 'green')); await wait(400); await tab.close();
   await v.again(); assert.equal(await v.has('best'), '50'); assert.equal(await v.has('look'), 'green');
-  // 13. A game that calls something of its own `parent`.
-  await v.plays(A, 'var parent={x:1};'); await v.again(); assert.equal(await v.run(() => parent.x), 1); await v.save('best', '49'); await v.again(); assert.equal(await v.has('best'), '49');
+  // 13. A game that calls something of its own `parent` or `name`.
+  await v.plays(A, "var parent={x:1},name=name||'Player';"); await v.again(); assert.equal(await v.run(() => name + parent.x), 'Player1'); await v.save('best', '49'); await v.again(); assert.equal(await v.has('best'), '49');
   // 14. A million signs for all games together, the ones not played for the longest time go first.
   await v.page.evaluate(() => { for (let i = 0; i < 45; i++) localStorage.setItem('ow_kept:/game/shared/old' + i, (1000 + i).toString(36) + '|[["world","' + 'x'.repeat(29980) + '"]]'); });
   await v.save('best', '48'); const left = Object.keys(await v.kept()), others = left.filter(path => path.includes('/old'));
   assert.equal(others.length, 33); assert.ok(left.includes(A)); assert.ok(others.includes('/game/shared/old44')); assert.ok(!others.includes('/game/shared/old5'));
-  await v.done(/made by this check|'cookie' property/);
+  await v.done(/made.by.this.check|'cookie' property/);
   // 15. A browser that keeps nothing: the game runs as it always did.
   const off = await visitor({ viewport: { width: 1280, height: 720 } }, () => { if (window === top) Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('off', 'SecurityError'); } }); });
   await off.open(A); await off.save('best', '1'); assert.equal(await off.has('best'), '1'); await off.again(); assert.equal(await off.has('best'), null);

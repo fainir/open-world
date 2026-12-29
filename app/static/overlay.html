@@ -711,6 +711,7 @@ function resetEditRecovery(){
 }
 addEventListener('storage',event=>{
   if(event.key===SK.TOKEN||event.key===SK.GUEST||event.key===null){
+    forgetPrivateNotes();
     if(event.key!==SK.GUEST||event.oldValue!==null)discardPreviewChats();
     resetEditRecovery();
   }
@@ -725,7 +726,9 @@ function checkTabOwner(){
   markTab();
 }
 // Back in a page that the browser had put aside, after the person changed: load it anew.
-addEventListener('pageshow',event=>{if(event.persisted&&recoveryViewer!==null&&editViewer()!==recoveryViewer)location.reload()});
+addEventListener('pageshow',event=>{if(event.persisted&&recoveryViewer!==null&&editViewer()!==recoveryViewer){forgetPrivateNotes();location.reload()}});
+// What a private game saved leaves with the person, also when that game still runs in this tab after a sign-out in another one.
+function forgetPrivateNotes(){if(!Auth.getToken())OWKept.forget('/game/version/')}
 function discardPreviewChats(){
   for(const key of Object.keys(sessionStorage))if(key.startsWith(previewPrefix))sessionStorage.removeItem(key);
   writeStore(sessionStorage,SHARE_PROMPT,null);

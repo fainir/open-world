@@ -4,7 +4,7 @@
 // before is left in it. The server writes this file into the page itself, because a request for it would delay the game.
 (function () {
   'use strict';
-  const PREFIX = 'ow_kept:', ONE_GAME = 50000, ALL_GAMES = 1000000;
+  const PREFIX = 'ow_kept:', ONE_GAME = 50000, ALL_GAMES = 1000000, MARKS = ['ow_errors', 'ow_broke'];
   let frame = null, game = '', changes = new Map(), timer = 0;
 
   // A note is saved as "<time>|<pairs>". The time says which games have not been played for the longest time.
@@ -19,9 +19,12 @@
     clearTimeout(timer); timer = 0;
     if (!changes.size) return;
     const note = read();
-    for (const [key, value] of changes) {
-      if (value === null) note.delete(key); else note.set(key, value);
-      if (note.size > 100 || JSON.stringify([...note]).length > ONE_GAME) note.delete(key); // what does not fit is not kept
+    // Removals first, they make room. What does not fit is not kept. The marks of a broken start take no room from the game.
+    for (const [key, value] of [...changes].sort((a, b) => (a[1] !== null) - (b[1] !== null))) {
+      if (value === null) { note.delete(key); continue; }
+      note.set(key, value);
+      const own = [...note].filter(pair => !MARKS.includes(pair[0]));
+      if (MARKS.includes(key) ? value.length > 1000 : own.length > 100 || JSON.stringify(own).length > ONE_GAME) note.delete(key);
     }
     changes = new Map();
     try {
