@@ -25,8 +25,9 @@ h1{text-wrap:balance}
 .actions{margin:8px 0 8px}
 .button{display:inline-flex;align-items:center;justify-content:center}
 .shot{margin:16px 0 8px}
-.phone{display:none;margin:0;color:#b9c4d7}
-@media(max-width:700px){.phone{display:block}}
+.start,.phone{margin:0;color:#b9c4d7}
+.phone{display:none}
+@media(max-width:700px){.phone{display:block}.start{display:none}}
 .shot a{display:block}
 .shot img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #35445f}
 .shot figcaption{margin-top:6px;font-size:14px;color:#b9c4d7}
@@ -54,8 +55,9 @@ nav{gap:0 24px}
 
 <h1>Free 3D ski game online, no download</h1>
 <p class="lede">You stand on skis on top of a mountain, and a whole city by the sea lies far below you. Race three kilometres down, through 34 gates and over six ski jumps, or leave the run and ski wherever you like. No account, nothing to install.</p>
-<div class="actions"><a class="button" href="/shared/ski">Ski now</a><a href="#worlds">Throw snowballs instead</a></div>
-<p class="phone">On a phone, hold it sideways.</p>
+<div class="actions"><a class="button" href="/shared/ski">Ski now</a><a href="/shared/winter">Throw snowballs instead</a></div>
+<p class="start">Then click once to start. A and D steer, hold W to go faster.</p>
+<p class="phone">Hold your phone sideways, then tap once to start. The stick steers.</p>
 <figure class="shot"><a href="/shared/ski"><img src="/static/ski-jump.webp" width="1440" height="640" alt="A skier in a red suit and a white helmet flies over a snowy forest, with a whole city by the sea far below"></a><figcaption>The last of the six ski jumps. The race ends on the snow above the city.</figcaption></figure>
 
 <h2 id="ski">How to ski</h2>
@@ -70,15 +72,15 @@ nav{gap:0 24px}
 <tr><th scope="row">Take the skis off, put them on</th><td>E</td><td>ENTER</td></tr>
 <tr><th scope="row">Take a snowboard, a snowmobile or a helicopter</th><td>V</td><td>VEHICLE</td></tr>
 </tbody></table>
-<p>The race starts with 3, 2, 1, GO. The gates stand left and right of the middle, and the next one glows orange, so you see from far away where to steer. A gate that you miss costs three seconds, a trick in the air gives 200 points, and your best time stays in your browser. Crouched all the way, the race takes about a minute and a half.</p>
-<p>The skis glide by themselves and follow the run. A child who presses nothing still comes down, in a bit more than three minutes, but misses most of the gates. If you hit a tree, snow falls and you slide around it slowly. If you get stuck, you are back on the run after five seconds. At the finish the skis brake by themselves, and a card shows your time, your gates, your tricks and your longest flight. Press the space bar, or JUMP on a phone, and you stand at the top again.</p>
+<p>The race starts with 3, 2, 1, GO. The gates stand left and right of the middle, and the next one glows orange, so you see from far away where to steer. A gate that you miss costs three seconds, a trick in the air gives 200 points, and your best time stays until you close or reload the page. If you steer well and stay crouched, the race takes about a minute and a half. If you only hold W, you miss most of the gates, and it is almost three minutes.</p>
+<p>The skis glide by themselves and follow the run. If you press nothing, you still reach the bottom, but your time is more than four minutes. If you hit a tree, you slow down and slide around it. If you get stuck, you are back on the run after five seconds. At the finish the skis brake by themselves, and a card shows your time, your gates, your tricks and your longest flight. Press the space bar, or JUMP on a phone, and you stand at the top again.</p>
 
 <h2 id="mountain">What you can do besides racing</h2>
-<p>The mountain is one part of an open world, not a track with walls. You can turn off the run at any place.</p>
+<p>The mountain is one part of an open world, not a track with walls. You can leave the run anywhere.</p>
 <ul class="points">
 <li><strong>Fly far:</strong> with speed, the last jump carries you 276 metres over the forest.</li>
-<li><strong>Change the vehicle:</strong> the list has 25 of them. Snowboard and snowmobile ride on the snow, and the helicopter brings you to another peak.</li>
-<li><strong>Go into the city:</strong> behind the finish, ski past the red ring (it brings you back to the top) and on down, take the skis off, and walk, drive or fly through the streets.</li>
+<li><strong>Change the vehicle:</strong> you can choose from 25. Snowboard and snowmobile ride on the snow, and the helicopter brings you to another peak.</li>
+<li><strong>Go into the city:</strong> after the finish, ski past beside the red ring and on down, take the skis off, and walk, drive or fly through the streets. The ring itself brings you back to the top.</li>
 </ul>
 
 <h2 id="worlds">More snow, more speed</h2>
@@ -89,15 +91,15 @@ nav{gap:0 24px}
 </div>
 
 <h2 id="not">What it is not</h2>
-<p>This is an arcade game, not a ski simulator. The mountain is made up, there are no real resorts, no other racers and no sound. Trees, people and houses are simple shapes that the code draws, so it looks plainer than the games of a big studio.</p>
+<p>This is an arcade game, not a ski simulator. The mountain is made up, there are no real resorts, no other racers and no sound. It is part of a bigger game, so you also see buttons for shooting and fighting. Trees, people and houses are simple shapes that the code draws, so it looks plainer than the games of a big studio.</p>
 <p>If you want real resorts, a trick game or a ski simulator, <a href="https://snowboardia.com/free-ski-games.html">14 free ski games are compared here</a>, with what each one costs you in adverts and accounts. That list is on Snowboardia, our own free snowboard game, which you can play with your body in front of a webcam.</p>
 
 <h2 id="change">Change the game by typing</h2>
-<p>We typed seventeen wishes for this world, one after the other, and Claude, an AI by Anthropic, changed the game's code each time. It did not work at once: our first three tries were useless, and in one of them the skis slid backwards. You can go on from there: <a href="/remix/ski">open your own private copy of it</a> and type "make it night" or "let it snow". Two changes in 24 hours are free and need no account (at most four from one home or school connection), as long as the budget that all visitors share lasts. <a href="/worlds">See all worlds made this way</a>, or <a href="/ai-open-world-game-maker">start from the city with your own idea</a>.</p>
+<p>We typed eighteen wishes for this world, one after the other, and Claude, an AI by Anthropic, changed the game's code each time. It did not work the first time: our first three tries were useless, and in one of them the skis slid backwards. You can go on from there: <a href="/remix/ski">open your own private copy of it</a> and type "make it night" or "let it snow". Two changes in 24 hours are free and need no account (at most four from one home or school connection), while the shared free budget lasts. <a href="/worlds">See all worlds made this way</a>, or <a href="/ai-open-world-game-maker">start from the city with your own idea</a>.</p>
 
 <h2 id="questions">Questions</h2>
 <h3>Is it really free?</h3>
-<p>Yes. Skiing costs nothing and there are no adverts in the game. OpenWorld is <a href="https://github.com/fainir/open-world">open source</a>.</p>
+<p>Yes. Skiing costs nothing and there are no adverts in the game. The game is made with OpenWorld, which is <a href="https://github.com/fainir/open-world">open source</a>.</p>
 <h3>Does it work on a phone?</h3>
 <p>Yes. Hold it sideways and steer with the stick on the screen.</p>
 <h3>Can I race against friends?</h3>

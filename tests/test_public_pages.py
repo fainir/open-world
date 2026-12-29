@@ -320,7 +320,7 @@ class SkiGame(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
         # Ridden and measured: qa/ski-game.md.
         game, page = Path('index.html').read_text(encoding='utf-8'), self.response.text
         listed = game.partition('const VDEFS={')[2].partition('\n};')[0]
-        self.assertIn(f"the list has {len(re.findall(r'^  (?:[a-z]+):.pt:', listed, re.M))} of them", page)
+        self.assertIn(f"you can choose from {len(re.findall(r'^  (?:[a-z]+):.pt:', listed, re.M))}", page)
         ski = read_world(Path('app/worlds/ski.txt'))
         code = ''.join(after for _, after in ski['edits'])
         for words in ('34 gates', 'six ski jumps'):
@@ -328,10 +328,11 @@ class SkiGame(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
             self.assertIn(words, ski['about'])
         self.assertIn('A gate that you miss costs three seconds, a trick in the air gives 200 points', page)
         self.assertRegex(code, r'skiPenalty\+=3')
+        self.assertNotIn('stays in your browser', page)  # a shared world forgets everything when its page is loaded again
         for words in ('TIME ', 'GATES ', 'TRICKS ', 'LONGEST FLIGHT ', 'to ski again'):  # the card at the finish
             self.assertIn(words, code)
         numbers = ('', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
-                   'fourteen', 'fifteen', 'sixteen', 'seventeen')
+                   'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen')
         self.assertIn(f"We typed {numbers[len(ski['typed'])]} wishes for this world", page)
 
 
