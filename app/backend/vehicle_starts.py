@@ -44,16 +44,28 @@ function exactGroundH(x,z){
 )
 
 
+# What a line needs from the game around it. The oldest builds do not have it.
+NEEDS = {'roofAhead': ('function colBldgY(', '  const ff=fwd();\n  let sx=P.x+ff.x*6, sz=P.z+ff.z*6;')}
+
+
 def ground_is_the_old_one(html: str) -> bool:
-    """The function is cut in two at GROUND, so nothing above that line may be used below it: only comments and level fields."""
-    top = html[:html.index(GROUND)].rpartition('\nfunction ')[2].split('\n')[1:]
-    simple = all(not line.strip() or re.fullmatch(r'\s*(//.*|if\(.*\)\s*return [^;{}]*;\s*(//.*)?)', line) for line in top)
-    return simple and 'new THREE.PlaneGeometry(10000,10000,220,220)' in html
+    """The function is cut in two at GROUND, so nothing above that line may be used below it: only comments and level
+    fields may stand there. And what stands below it must not call the function, or it would call itself for ever."""
+    above, below = html.split(GROUND, 1)
+    first, *lines = above.rpartition('\nfunction ')[2].split('\n')
+    head = re.fullmatch(r'(\w+)\(x,z\)\s*\{\s*(//.*)?', first)
+    level = re.compile(r'\s*(//.*|if\([^;{}]*\)\s*return [^;{}]*;\s*(//.*)?)?')
+    return bool(head) and all(level.fullmatch(line) for line in lines) \
+        and not re.search(rf'\b(getH|{head[1]}|arguments)\b', below.partition('\n}')[0]) \
+        and 'new THREE.PlaneGeometry(10000,10000,220,220)' in html
 
 
 def vehicles_where_they_work(html: str) -> str:
     for before, after in PIECES:
-        if html.count(before) != 1 or any(name in html for name in NEW if name in after):
+        new = [name for name in NEW if name in after]
+        if html.count(before) != 1 or any(name in html for name in new):
+            continue
+        if any(need not in html for name in new for need in NEEDS.get(name, ())):
             continue
         if before is GROUND and not ground_is_the_old_one(html):
             continue

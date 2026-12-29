@@ -53,10 +53,21 @@ class VehicleStartsTests(unittest.TestCase):
                 html = vehicles_where_they_work(OLDER.replace(top, top + first, 1))
                 self.assertEqual(html.count('function exactGroundH(x,z){'), int(cut))
                 self.assertEqual(html.count(GROUND), 1)
+        for name, before, after in (('a value in the first line', top, 'function getH(x,z){const hill=5;\n'),
+                                    ('one more argument', top, 'function getH(x,z,level){\n'),
+                                    ('a value inside a condition', top, top + '  if(x>5){var hill=5}if(z>5)return 0;\n'),
+                                    ('a formula that calls itself', GROUND, GROUND + '\n  if(x<-900&&z===7)return getH(x,0);')):
+            with self.subTest(edit=name):
+                self.assertNotIn('exactGroundH', vehicles_where_they_work(OLDER.replace(before, after, 1)))
         renamed = vehicles_where_they_work(OLDER.replace(top, 'function baseH(x,z){\n', 1))
         self.assertIn('function baseH(x,z){\n  return x<-CH-20', renamed)
         other_points = vehicles_where_they_work(OLDER.replace('PlaneGeometry(10000,10000,220,220)', 'PlaneGeometry(10000,10000,99,99)', 1))
         self.assertNotIn('exactGroundH', other_points)
+
+    def test_the_oldest_builds_can_not_look_for_roofs_so_their_planes_start_as_before(self):
+        html = vehicles_where_they_work(OLDER.replace('function colBldgY(', 'function another('))
+        self.assertNotIn('roofAhead', html)
+        self.assertEqual(html.count('currentVeh.mesh.rotation.set(0,yaw+Math.PI/2,0)'), 1)
 
     def test_a_game_whose_new_lines_were_edited_does_not_get_them_twice(self):
         # Whoever changes a ready-made world edits a file that has the new lines already.

@@ -27,7 +27,7 @@ The city, the meadow, the beach and the desert keep their formula: there the two
 
 On skis from the summit to the grass: eleven seconds, 55 metres a second, in the air over every edge.
 
-A reviewer who had not written it ran the whole game in Node, twice. The first version of this repair turned the taxi the wrong way after PLAY AGAIN, left boats on land for a player at x 800 or more and counted an added hill twice when an edit renames `getH`. The second one stopped games from starting when an edit had put a value into the first line of `getH`, or had changed one of the new lines. All of it is repaired and part of the check.
+A reviewer who had not written it ran the whole game in Node, three times, at the end with all 114 earlier builds of the city. The first version of this repair turned the taxi the wrong way after PLAY AGAIN, left boats on land for a player at x 800 or more and counted an added hill twice when an edit renames `getH`. The second one stopped games from starting when an edit had put a value into the first line of `getH`, or had changed one of the new lines. The third look found four rarer edits of that kind and three builds from February whose planes could not be picked any more. All of it is repaired and part of the check or of `tests/test_vehicle_starts.py`.
 
 ![Skis, boat, plane and helicopter two and a half seconds after they were chosen in a street](vehicles/starts.jpg)
 
