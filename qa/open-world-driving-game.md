@@ -4,7 +4,7 @@
 
 ## How the taxi world was made
 
-Five wishes were typed one after the other, as they stand on its card on `/worlds`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the arrow was hard to read from behind, 15 seconds were not enough for a long ride, hardly any other cars were to be seen. `qa/make-world.py` turned the result into the edits of `app/worlds/taxi.txt`.
+Six wishes were typed one after the other, as they stand on its card on `/worlds`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the arrow was hard to read from behind, 15 seconds were not enough for a long ride, hardly any other cars were to be seen, then all of them were blue and the beam of light filled the screen green. `qa/make-world.py` turned the result into the edits of `app/worlds/taxi.txt`.
 
 A model with the rules of the studio wrote the answers; no visitor's allowance and no provider call of the site was used.
 

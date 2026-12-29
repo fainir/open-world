@@ -252,7 +252,7 @@ class OpenWorldDrivingGame(unittest.IsolatedAsyncioTestCase):
         self.assertLess(int(re.search(r"taxiDef=\{pt:'ground',ms:(\d+)", code)[1]), int(speeds['horse']))
         self.assertIn('DRIVE ON', code)
         self.assertIn("keys['KeyZ']", code)
-        self.assertEqual(('We typed five wishes' in self.response.text, len(taxi['typed'])), (True, 5))
+        self.assertEqual(('We typed six wishes' in self.response.text, len(taxi['typed'])), (True, 6))
 
     async def test_visitors_and_search_engines_can_reach_it_and_go_on_to_drive(self):
         server._add_worlds()
