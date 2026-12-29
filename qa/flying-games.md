@@ -4,9 +4,9 @@
 
 ## How the stunt plane world was made
 
-Ten wishes were typed one after the other, as they stand in `app/worlds/plane.txt`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the rings were small and the plane fast, a missed ring stopped the course, the plane flew right through the walls of houses, and somebody who got out lost the rings and the clock.
+Eleven wishes were typed one after the other, as they stand in `app/worlds/plane.txt`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the rings were small and the plane fast, a missed ring stopped the course, the plane flew right through the walls of houses, and somebody who got out lost the rings and the clock.
 
-After the fifth wish a tester who knew nothing about the game played it for the first time. They got lost after turning away, did not notice a missed ring, could not find the plane in the list of vehicles and did not know how to get back in. Wishes six to ten answer that. The sixth answer drew an arrow that looked like a ball from behind, so the seventh asked for the flat one at the top.
+After the fifth wish a tester who knew nothing about the game played it for the first time. They got lost after turning away, did not notice a missed ring, could not find the plane in the list of vehicles and did not know how to get back in. Wishes six to ten answer that. The sixth answer drew an arrow that looked like a ball from behind, so the seventh asked for the flat one at the top. Then the same tester played it again: all six findings were fixed or better, walking back to the plane worked five of five times, and two messages stood on the screen too long. The eleventh wish answers that.
 
 Claude Haiku wrote the answers, the model family the studio uses, with the studio's own instructions and with the game's code as the studio sends it. It ran as a helper on our own computer, so no visitor's allowance and no provider call of the site was used. One difference: the helper could think before it answered, the studio's model answers at once.
 
@@ -52,11 +52,19 @@ The other aircraft, in the city that everybody starts from:
 
 The airplane crosses the world (9.8 km) in 75 seconds. The highest peak is 840 m. With the nose up and the space bar held for a minute the airplane was 8,636 m high, so there is no ceiling. All three keep moving forward: nothing hovers.
 
+The tester took the airplane from the list and saw "a tiny blue speck". Its wings lay along the body, and at full speed the camera is far behind. The wings stand across now and the plane is two and a half times as big:
+
+![The airplane from behind, before and after](flying-games/airplane.jpg)
+
 ## Other facts on the page
 
 - Both wishes that the page suggests were typed into a copy of the finished world and answered by the same helper: "make it night" (a dark blue sky and a pale moon) and "let it snow" (snow falls wherever the plane goes). The whole course was flown in both, no errors.
 - 25 vehicles stand in the game's list (`VDEFS`), four of them fly. In its own world the stunt plane is the first entry of the list.
 - The game has no sound. Only the dinosaur world roars.
-- GeoFS and fly.pieter.com were opened on 2026-12-26 ([open-world-browser-games.md](open-world-browser-games.md)).
+- The dragon stands a few steps away at the start of its world, the jet within reach of E; in the jet world the player has five hearts and the red planes shoot back (`app/worlds/dragon.txt`, `jet.txt`; started in both on 2026-12-29).
+- Two free changes in 24 hours, without an account: `ACTOR_LIMIT` in `app/backend/included_ai.py`; the money for all visitors together is limited too.
+- No adverts: the game and the pages load none. The source is public at https://github.com/fainir/open-world.
+- Turning circle: the helicopter turns faster than the airplane at half its speed (`VDEFS`). The start page begins in the wingsuit.
+- GeoFS (a runway and a plane's gauges) and fly.pieter.com (asks for a name; other pilots and advert billboards in the same sky) were opened on 2026-12-26 ([open-world-browser-games.md](open-world-browser-games.md)), the page that also lists 12 games.
 
 Not tried: a real phone.

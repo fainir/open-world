@@ -8,6 +8,8 @@ A car that somebody got out of and into again faced the other way for half of al
 with a quaternion, and a turned mesh then says the opposite angle y. So a car is set upright when somebody gets out.
 The slope pushed the wrong way: skis hardly moved down the mountain and flew up it. And the mountain that people stood
 on was not the one they saw: on two of three places a skier was more than a metre in or above the snow.
+The airplane's wings lay along its body and it was as small as a car, so from behind, where the camera flies, it was a blue
+dot. Now they stand across and it is ten metres long.
 index.html has these lines. The city on the live server and the worlds that visitors saved come from older files, so they
 get them while they are sent, each one only where the game still has the old line. (The live city is older than the
 slope and has no line for it.)
@@ -39,6 +41,10 @@ function exactGroundH(x,z){
     ("  const yOverride=def.pt==='water'?0.2:def.pt==='air'?Math.max(getH(sx,sz)+20,P.y+10):null;",
      "  let roofAhead=0;if(def.pt==='air')for(let far=-20;far<=300;far+=10){const x=sx+ff.x*far,z=sz+ff.z*far;for(let b;(b=colBldgY(x,z,roofAhead,8))&&b.h-getH(x,z)<400;)roofAhead=b.h} // above the houses ahead\n  const yOverride=def.pt==='water'?0.2:def.pt==='air'?Math.max(getH(sx,sz)+20,P.y+10,roofAhead+8):null;"),
     ('      v.speed-=fwdDot*22*dt;', '      v.speed+=fwdDot*22*dt;'),
+    ('  const wing=box(6,.06,1,0xcccccc);wing.position.set(0,.5,0);g.add(wing);\n'
+     '  const tail=box(2,.06,.6,0xcccccc);tail.position.set(-2,.5,0);g.add(tail);',
+     '  const wing=box(1,.12,6,0xcccccc);wing.position.set(0,.5,0);g.add(wing);g.scale.setScalar(2.5); // wings across the body, and big enough to see from behind at full speed\n'
+     '  const tail=box(.6,.1,2,0xcccccc);tail.position.set(-2,.5,0);g.add(tail);'),
     ('<div class="subtitle">Use arrows &amp; enter to select</div>',
      '<div class="subtitle">Click or tap one. Arrow keys and Enter work too</div>'),
 )

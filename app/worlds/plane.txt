@@ -12,6 +12,7 @@ typed: now the arrow looks like a ball and i cannot see where it points. take it
 typed: when i get out of the plane i do not know how to get back in, tell me. in the vehicle list the plane should stand at the top, be called stunt plane and have a plane picture, not a car. and when i take it again i want to sit in front of the ring where i stopped, last time it counted as missed
 typed: when i get out the plane lands far away behind the houses and i do not see it, so press E near it does not help me. say that i press V and take the stunt plane from the list, on my phone it is the VEHICLE button. and while i walk the arrow at the top should show the way to my parked plane
 typed: the list works great. but when i walk to my parked plane and press E i sit in it down in the street between the houses and miss the ring. it should be the same as from the list: high up in front of the ring where i stopped
+typed: when i take the plane again, the message that it is parked still stands in front of the rings. it should go away as soon as i sit in it. and when i miss a ring at the start, MISSED stands right on top of the first message on my phone and i can read neither. only one of them at a time please
 
 <<<SEARCH
 <title>Open World</title>
@@ -47,9 +48,11 @@ function seatStuntPlaneAtRing(){
   stuntPlane.mesh.rotation.set(0,_rg.ry+Math.PI*1.5,0);
   stuntPrev.copy(P);
 }
+// Hides the message on screen at once, so only one message shows at a time
+function hideTip(){clearTimeout(tipTO);document.getElementById('tip').style.opacity='0'}
 function mountVehicle(v){
   v.occupied=true;currentVeh=v;mode='vehicle';v.speed=0;
-  if(v===stuntPlane)seatStuntPlaneAtRing();
+  if(v===stuntPlane){seatStuntPlaneAtRing();hideTip()}
 >>>SEARCH
 <<<SEARCH
   charG.visible=!!riderInfo;
@@ -108,7 +111,7 @@ function mountVehicle(v){
       const lat=(P.x-rg.x)*cs-(P.z-rg.z)*sn,dy=P.y-rg.y;
       if((s0<0)!==(s1<0)&&lat*lat+dy*dy>=324){// passed beside the ring: a miss, the next ring lights and 3 seconds are added
         rg.rm.color.setHex(0xff8800);rg.gm.color.setHex(0xff8800);
-        stuntPenalty+=3;if(stuntStartT<0)stuntStartT=clock.elapsedTime;stuntBig.textContent='MISSED! +3 s';stuntBig.style.display='block';clearTimeout(stuntBigTO);stuntBigTO=setTimeout(()=>{stuntBig.style.display='none'},1000);
+        stuntPenalty+=3;if(stuntStartT<0)stuntStartT=clock.elapsedTime;hideTip();stuntBig.textContent='MISSED! +3 s';stuntBig.style.display='block';clearTimeout(stuntBigTO);stuntBigTO=setTimeout(()=>{stuntBig.style.display='none'},1000);
         stuntNext++;
         if(stuntNext<stuntRings.length){const nr=stuntRings[stuntNext];nr.rm.color.setHex(0x00ffcc);nr.gm.color.setHex(0x00ffcc)}
         else stuntFinish();

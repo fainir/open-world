@@ -290,14 +290,14 @@ class OpenWorldDrivingGame(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
 class FlyingGames(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
     """The page for people who search for a flying game that starts at once."""
 
-    path, address, words, world = '/flying-games', FLYING_PAGE, 'Flying games online', 'plane'
+    path, address, words, world = '/flying-games', FLYING_PAGE, 'Free flying and plane games online', 'plane'
 
     async def test_what_it_says_about_the_game_is_what_the_game_holds(self):
         # Flown and measured: qa/flying-games.md.
         game, page = Path('index.html').read_text(encoding='utf-8'), self.response.text
         listed = game.partition('const VDEFS={')[2].partition('\n};')[0]
         speeds = dict(re.findall(r"^  (\w+):\{pt:'\w+',ms:(\d+)", listed, re.M))
-        self.assertIn(f'the same {len(speeds)} vehicles in its list, and four of them fly', page)
+        self.assertIn(f'The city has {len(speeds)} vehicles in its list, and four of them fly', page)
         order = [int(speeds[name]) for name in ('airplane', 'helicopter', 'paraglider')]
         self.assertEqual((order, order[0]), (sorted(order, reverse=True), 2 * order[1]))
         plane = read_world(Path('app/worlds/plane.txt'))
@@ -305,7 +305,7 @@ class FlyingGames(_PageOfOneWorld, unittest.IsolatedAsyncioTestCase):
         self.assertIn('43 rings', page)
         self.assertIn('43 glowing rings', plane['about'])
         self.assertIn("keys['mouse0']", code)  # a click, and SHOOT on a phone: the barrel roll
-        self.assertEqual(('We typed ten wishes' in page, len(plane['typed'])), (True, 10))
+        self.assertEqual(('We typed eleven wishes' in page, len(plane['typed'])), (True, 11))
         self.assertIn('One of them was "it is too hard for me"', page)
         self.assertTrue(any('it is too hard for me' in line for line in plane['typed']))
 
