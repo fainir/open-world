@@ -8,7 +8,10 @@ const [address, entry, folder] = process.argv.slice(2), origin = new URL(address
 assert.equal(new URL(origin).hostname, '127.0.0.1');
 const { chromium } = await import(pathToFileURL(entry));
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'] });
-const sizes = { computer: [1280, 720], 'phone held sideways': [844, 390, 1], 'upright phone': [390, 844, 1], 'small phone': [320, 568, 1] };
+const sizes = { computer: [1280, 720], 'half a window': [720, 700], 'phone held sideways': [844, 390, 1], 'small phone held sideways': [667, 375, 1], 'computer at 200%': [640, 360], 'upright phone': [390, 844, 1], 'small phone': [320, 568, 1] };
+// Every text of the small button in the bar, read from the page itself.
+const words = [...(await (await fetch(`${origin}/`)).text()).matchAll(/pillSays\([^;}]*,'([^']+)'(\+clock)?\)/g)].map(([, text, clock]) => JSON.parse(`"${text}"`) + (clock ? '12:34' : ''));
+assert.ok(words.length >= 6 && words.includes('Share version') && words.includes('Editing 12:34'), JSON.stringify(words));
 const look = page => page.evaluate(() => {
   const box = e => { const b = e.getBoundingClientRect(); return { id: e.id, left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
   return { game: box(document.getElementById('ow-game')), width: innerWidth, height: innerHeight,
@@ -35,13 +38,17 @@ try {
     const open = await page.locator('#ow-panel').evaluate(e => e.classList.contains('ow-open'));
     if (open) await page.locator('#ow-panel-close').click();
     await page.waitForTimeout(400); above(await look(page), `${name}, a changed game`);
-    // The button for a free edit or for sharing is only there at times: with its longest words.
-    const words = ['Try an edit \u00b7 2 free AI edits left', 'Share your version', 'Opening your version'];
-    for (const text of words) { await page.evaluate(text => { const box = document.getElementById('ow-ideas'), pill = document.getElementById('ow-ideas-pill'); box.hidden = pill.hidden = false; document.getElementById('ow-ideas-card').hidden = true; pill.textContent = text; }, text);
-      const seen = await look(page); assert.ok(seen.buttons.some(b => b.id === 'ow-ideas-pill')); above(seen, `${name}, "${text}"`); }
+    // The button for a free edit or for sharing is only there at times: with every text, and none of them cut off.
+    const say = async (text, what, right = width) => { await page.evaluate(text => { const box = document.getElementById('ow-ideas'), pill = document.getElementById('ow-ideas-pill'); box.hidden = pill.hidden = false; document.getElementById('ow-ideas-card').hidden = true; pill.textContent = text; }, text);
+      const seen = await look(page); assert.ok(seen.buttons.some(b => b.id === 'ow-ideas-pill')); above({ ...seen, buttons: seen.buttons.filter(b => right === width || b.id !== 'ow-fab'), width: right }, `${name}, "${text}"${what}`);
+      assert.ok(await page.locator('#ow-ideas-pill').evaluate(e => e.scrollWidth <= e.clientWidth), `${name}: "${text}" is cut off`); };
+    for (const text of words) await say(text, '');
     if (folder) await page.screenshot({ path: `${folder}/${name.replaceAll(' ', '-')}-with-button.png` });
-    if (width > 600) { await page.locator('#ow-fab').click(); await page.waitForTimeout(500); const seen = await look(page); above({ ...seen, buttons: seen.buttons.filter(b => b.id !== 'ow-fab'), width: seen.width - 300 }, `${name}, beside the open editor`);
+    if (width > 600) { await page.locator('#ow-fab').click(); await page.waitForTimeout(500); for (const text of words) await say(text, ', beside the open editor', width - 300);
       if (folder) await page.screenshot({ path: `${folder}/${name.replaceAll(' ', '-')}-editor.png` }); await page.locator('#ow-panel-close').click(); await page.waitForTimeout(400); }
+    else { const place = await page.locator('#ow-ideas-pill').boundingBox(); await page.locator('#ow-fab').click(); await page.waitForTimeout(500);
+      assert.notEqual(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id, [place.x + place.width / 2, place.y + place.height / 2]), 'ow-ideas-pill', `${name}: nothing unseen can be pressed beside the editor`);
+      await page.locator('#ow-panel-close').click(); await page.waitForTimeout(400); }
     // The clock of the taxi was the reason: whatever is at its place in the page is the game, not a button.
     await page.evaluate(() => { document.getElementById('ow-ideas').hidden = true; });
     const around = await page.locator('#ow-game').boundingBox(), middle = [around.x + around.width / 2, around.y + around.height / 2];

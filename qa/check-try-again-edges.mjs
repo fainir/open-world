@@ -47,7 +47,7 @@ const {id:dragon,share_slug:slug}=list.find(v=>/dragon/i.test(v.publish_title||v
 try{
  {// Somebody else's game at its plain address, also after a reload: the next try goes on in the visitor's own copy.
   const t=await open(phone,'/v/'+dragon,['real','real']),p=t.p;await wish(p,'fixture misfit');await refused(p);await p.reload();
-  const pill=p.locator('#ow-ideas-pill');await pill.filter({hasText:'Try your wish again'}).waitFor();await pill.tap();await p.locator('#ow-ideas-again').tap();
+  const pill=p.locator('#ow-ideas-pill');await pill.filter({hasText:'Try again'}).waitFor();await pill.tap();await p.locator('#ow-ideas-again').tap();
   await p.waitForURL(u=>/^\/v\/[0-9a-f-]{36}$/.test(u.pathname)&&!u.pathname.endsWith(dragon));
   assert.deepEqual(t.posts.map(x=>[x.path,x.message,x.current_version_id]),[['/api/chat','fixture misfit',dragon],['/api/chat/again','fixture misfit',dragon]]);
   await p.locator('#ow-ideas-title').filter({hasText:'Your version is ready'}).waitFor();await t.done();}
@@ -105,13 +105,13 @@ try{
   const t=await open(desktop,'/',['named','refuse','refuse']),p=t.p;await wish(p,'Add a castle');await p.waitForURL(/\/v\/[0-9a-f-]{36}$/);
   await p.locator('#ow-ideas-title').filter({hasText:'Your version is ready'}).waitFor();await p.waitForTimeout(300);const before=await mine(p),own=p.url();assert.ok(before.every(Boolean));
   await p.goto(base+'/v/'+dragon);await wish(p,'make it night');await refused(p);assert.deepEqual(await mine(p),before);assert.deepEqual(await lines(p),['make it night',NO_FIT]);
-  await p.reload();const pill=p.locator('#ow-ideas-pill');await pill.filter({hasText:'Try your wish again'}).waitFor();assert.deepEqual(await mine(p),before);assert.deepEqual(await lines(p),['make it night',NO_FIT]);
+  await p.reload();const pill=p.locator('#ow-ideas-pill');await pill.filter({hasText:'Try again'}).waitFor();assert.deepEqual(await mine(p),before);assert.deepEqual(await lines(p),['make it night',NO_FIT]);
   await p.goto(own);assert.deepEqual(await offered(p),[false,false,false]);await versions(p);
   assert.deepEqual(await p.locator('#ow-versions-list .ow-ver-num').allTextContents(),['v2','Base']);
   // Claude's ideas belong to the version they were made for: the plain city does not offer to deepen a moat.
   await p.locator('#ow-versions-list .ow-ver-item').filter({hasText:'Base'}).getByRole('button',{name:'Use'}).click();await p.waitForURL(base+'/');
   await wish(p,'make it night');await p.locator('#ow-included-status').filter({hasText:NO_FIT}).waitFor({state:'attached'});await p.reload();
-  await pill.filter({hasText:'Try your wish again'}).waitFor();await pill.click();assert.deepEqual(await ideas(p),GENERAL);assert.equal(await p.locator('#ow-sugg-list button').count(),0);await t.done();}
+  await pill.filter({hasText:'Try again'}).waitFor();await pill.click();assert.deepEqual(await ideas(p),GENERAL);assert.equal(await p.locator('#ow-sugg-list button').count(),0);await t.done();}
  {// A wish that works at once on somebody else's game starts the chat of the new game: no line of the game before stands in it.
   const t=await open(desktop,'/',['named','named']),p=t.p;await wish(p,'Make a red castle');await p.waitForURL(/\/v\/[0-9a-f-]{36}$/);await p.locator('#ow-ideas-made').filter({hasText:SAID}).waitFor();
   await p.goto(base+'/v/'+dragon);await wish(p,'Add a castle');await p.waitForURL(u=>/^\/v\/[0-9a-f-]{36}$/.test(u.pathname)&&!u.pathname.endsWith(dragon));
