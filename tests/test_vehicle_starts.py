@@ -4,7 +4,7 @@ import unittest
 
 from app.backend import worlds
 from app.backend.game_security import game_response
-from app.backend.vehicle_starts import PIECES, vehicles_where_they_work
+from app.backend.vehicle_starts import GROUND, PIECES, vehicles_where_they_work
 
 GAME = Path('index.html').read_text(encoding='utf-8')
 # The city on the live server and every world that was saved before the repair still have the old lines.
@@ -40,6 +40,32 @@ class VehicleStartsTests(unittest.TestCase):
         html = vehicles_where_they_work(own)
         self.assertIn("  if(def.pt==='snow'){sx=0;sz=0}", html)
         self.assertEqual([html.count(after) for _, after in PIECES], [int(at != snow) for at in range(len(PIECES))])
+
+    def test_a_ground_that_an_edit_changed_is_only_cut_in_two_where_that_is_safe(self):
+        # The new text ends getH and starts a second function, so a value from above that place would be missing below it.
+        top = 'function getH(x,z){\n'
+        self.assertEqual(OLDER.count(top), 1)
+        for name, first, cut in (('a level field', '  if(x>-480&&x<-420&&z>855&&z<985)return 3.5;\n', True),
+                                 ('a comment', '  // the ground\n', True),
+                                 ('a value', '  const hill=5;\n', False),
+                                 ('a field in several lines', '  if(x>5){\n    return 3.5;\n  }\n', False)):
+            with self.subTest(edit=name):
+                html = vehicles_where_they_work(OLDER.replace(top, top + first, 1))
+                self.assertEqual(html.count('function exactGroundH(x,z){'), int(cut))
+                self.assertEqual(html.count(GROUND), 1)
+        renamed = vehicles_where_they_work(OLDER.replace(top, 'function baseH(x,z){\n', 1))
+        self.assertIn('function baseH(x,z){\n  return x<-CH-20', renamed)
+        other_points = vehicles_where_they_work(OLDER.replace('PlaneGeometry(10000,10000,220,220)', 'PlaneGeometry(10000,10000,99,99)', 1))
+        self.assertNotIn('exactGroundH', other_points)
+
+    def test_a_game_whose_new_lines_were_edited_does_not_get_them_twice(self):
+        # Whoever changes a ready-made world edits a file that has the new lines already.
+        for before, after in (('x<-CH-150?h:', 'x<-CH-160?h:'), ('function exactGroundH(x,z){\n', 'function exactGroundH(x,z){\n  const hill=5;\n'),
+                              ('roofAhead+8):null;', 'roofAhead+30):null;'), (' // set it upright', ' // upright')):
+            with self.subTest(edit=after):
+                self.assertEqual(GAME.count(before), 1)
+                edited = GAME.replace(before, after, 1)
+                self.assertTrue(vehicles_where_they_work(edited) == edited)
 
     def test_no_ready_made_world_puts_an_old_line_back(self):
         # The offline packages for game portals are built without the server.

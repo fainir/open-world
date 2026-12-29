@@ -14,20 +14,20 @@ December 29, 2026. Found while the page about driving was checked: whoever chose
 | Mountain | drawn from points 45 m apart, but one stood on the exact formula: more than a metre in or above the snow on 64 of 100 places, up to 15 | one stands on what is drawn, 0.00 apart on 300 places. It is computed 20 times faster, too |
 | The list says | "Use arrows & enter to select" | "Click or tap one. Arrow keys and Enter work too" |
 
-The city, the meadow, the beach and the desert keep their formula: there the two are at most a metre and a half apart, mostly less than 30 centimetres. A level field that somebody asks for is a new first line in `getH`, and it still counts everywhere. The points of the mountain are read once: a game that changes the ground while it runs must also empty `drawnMountain`.
+The city, the meadow, the beach and the desert keep their formula: there the two are at most a metre and a half apart, mostly less than 30 centimetres. A level field that somebody asks for is a new first line in `getH`, and it still counts everywhere. The points of the mountain are read once: a game that changes the ground while it runs must also empty `drawnMountainH.points`.
 
-`app/backend/vehicle_starts.py` gives the same lines to the city on the live server and to every saved world while they are sent. Each line goes in only where the game still has the old one, and the mountain only where the game still draws its ground from the same points. Read on the live server: every saved change has the old lines.
+`app/backend/vehicle_starts.py` gives the same lines to the city on the live server and to every saved world while they are sent. Each line goes in only where the game still has the old one and none of the new names. For the mountain the ground function is cut in two, so that goes in only where the game still draws its ground from the same points and nothing but comments and level fields stands above the cut. A dry run on the live server (read only, counts): every saved change gets the lines for the vehicles, a few keep a ground of their own, no game gets a line twice.
 
 ## Checked
 
-`node qa/check-vehicles.mjs <Playwright entry> [game file] [folder for pictures]` (about 50 seconds, no server): all 25 vehicles, each chosen in nine places (a street, the middle of the city, the beach, dry sand at the water, the sea, the coast in the far south, the foot of the mountain, the town in the north, the desert); 72 times into a car, motorcycle or horse again or put back by the game; 300 places on the mountain; grounds that an edit has changed.
+`node qa/check-vehicles.mjs <Playwright entry> [game file] [folder for pictures]` (about 50 seconds, no server): all 25 vehicles, each chosen in nine places (a street, the middle of the city, the beach, dry sand at the water, the sea, the coast in the far south, the foot of the mountain, the town in the north, the desert); 72 times into a car, motorcycle or horse again or put back by the game; 300 places on the mountain; and eight kinds of edited games, which must still be programs with a ground after the server has sent them.
 
 - `index.html` and a copy of the city on the live server: no faults, no errors.
 - Both without the repair (`RAW=1`): 75 of 225 starts wrong, 15 of 72 directions, the mountain up to 14 m away.
 
 On skis from the summit to the grass: eleven seconds, 55 metres a second, in the air over every edge.
 
-A reviewer who had not written it ran the whole game in Node and found that the first version of this repair turned the taxi the wrong way after PLAY AGAIN, that boats still stood on land for a player at x 800 or more, and that an added hill counted twice when an edit renames `getH`. All three are repaired and are part of the check.
+A reviewer who had not written it ran the whole game in Node, twice. The first version of this repair turned the taxi the wrong way after PLAY AGAIN, left boats on land for a player at x 800 or more and counted an added hill twice when an edit renames `getH`. The second one stopped games from starting when an edit had put a value into the first line of `getH`, or had changed one of the new lines. All of it is repaired and part of the check.
 
 ![Skis, boat, plane and helicopter two and a half seconds after they were chosen in a street](vehicles/starts.jpg)
 

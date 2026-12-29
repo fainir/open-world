@@ -365,10 +365,10 @@ function getH(x,z){
   return x<-CH-20&&x>-5000&&Math.abs(z)<5000?drawnMountainH(x,z):exactGroundH(x,z);
 }
 // The mountain in the west is drawn from points 45 m apart, up to 15 m above or below the formula. People stand on what is drawn
-const drawnMountain=new Map();
 function drawnMountainH(x,z){
   const s=10000/220,u=(x+5000)/s,v=(z+5000)/s,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
-  const at=(i,j)=>{const k=i*1000+j;if(!drawnMountain.has(k))drawnMountain.set(k,exactGroundH(i*s-5000,j*s-5000));return drawnMountain.get(k)};
+  const points=drawnMountainH.points||(drawnMountainH.points=new Map());
+  const at=(i,j)=>{const k=i*1000+j;if(!points.has(k))points.set(k,exactGroundH(i*s-5000,j*s-5000));return points.get(k)};
   const p=at(i,j+1),q=at(i+1,j),r=a+b<1?at(i,j):at(i+1,j+1),h=a+b<1?r+(q-r)*a+(p-r)*b:r+(p-r)*(1-a)+(q-r)*(1-b);
   return x<-CH-150?h:lerp(exactGroundH(x,z),h,smoothstep(-CH-20,-CH-150,x));
 }
@@ -10880,8 +10880,8 @@ function spawnAndMount(type){
   if(def.pt==='snow'&&!isOnSnow(sx,sz)){sx=-CH-80;sz=clamp(P.z,-600,600);yaw=-Math.PI/2;for(let x=sx;x>sx-900;x-=10)if(getH(x,sz)>=300&&!colBldg(x,sz,4)){sx=x;break}}
   if(def.pt==='air'){/* air spawns anywhere */}
   const ry=yaw+Math.PI/2;// mesh rotation = yaw + PI/2 to align +X forward
-  let roof=0;if(def.pt==='air')for(let far=-20;far<=300;far+=10)for(let b;(b=colBldgY(sx+ff.x*far,sz+ff.z*far,roof,8))&&b.h<400;)roof=b.h; // above the houses ahead
-  const yOverride=def.pt==='water'?0.2:def.pt==='air'?Math.max(getH(sx,sz)+20,P.y+10,roof+8):null;
+  let roofAhead=0;if(def.pt==='air')for(let far=-20;far<=300;far+=10){const x=sx+ff.x*far,z=sz+ff.z*far;for(let b;(b=colBldgY(x,z,roofAhead,8))&&b.h-getH(x,z)<400;)roofAhead=b.h} // above the houses ahead
+  const yOverride=def.pt==='water'?0.2:def.pt==='air'?Math.max(getH(sx,sz)+20,P.y+10,roofAhead+8):null;
   seedR(Math.abs(sx*100+sz*7+type.length*31)|0);
   const mesh=VFACTORY[type]();
   const y=yOverride!==null?yOverride:getH(sx,sz);

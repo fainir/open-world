@@ -4,7 +4,7 @@
 // LOOK=1 lists what is wrong and goes on; RAW=1 takes the file as it is, without what the server adds.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,19 +26,42 @@ const body = `${html.slice(0, end)}
 window.game={R,P,V,VDEFS,THREE,terrain,getH,isOnSnow,colBldg,colBldgY,startGame,spawnAndMount,mountVehicle,dismountVehicle,keys,hVel,get currentVeh(){return currentVeh},get isFlying(){return isFlying},get yaw(){return yaw},
   stand(x,z,turn=0){if(currentVeh)dismountVehicle();P.set(x,getH(x,z)+1,z);yaw=turn;pitch=-0.1;isFlying=false;mode='walk';V.set(0,0,0);if(typeof hVel!=='undefined')hVel.set(0,0);document.getElementById('tip').textContent=''}};
 ${html.slice(end)}`.replace(/hVel,get currentVeh/, html.includes('hVel=') ? 'hVel,get currentVeh' : 'get currentVeh');
-// Edits change the ground. A hill that somebody adds around a renamed getH counts once, on the mountain too, a level field as a new first line is level, and a flat world is flat.
+// A saved world is an edited file, and it is repaired while it is sent. Every one must still be a program, and its ground a number everywhere.
 if (!process.env.RAW) {
-  const lines = html.split('\n'), helpers = lines.filter(line => /^(const (lerp|smoothstep|hash2|CS)=|function (noise2|fbm)\()/.test(line)).join('\n');
-  const from = html.indexOf('function getH(x,z){'), ground = html.slice(from, html.indexOf('\n}\n', html.indexOf('function exactGroundH(x,z){')) + 3);
-  const height = (code, x, z) => vm.runInNewContext(`${helpers}\n${code}\ngetH(${x},${z})`, { Math, Map });
-  const own = ground.replace('function getH(x,z){', 'function baseH(x,z){') + '\nfunction getH(x,z){return baseH(x,z)+(Math.hypot(x+1250,z-50)<200?100:0)}';
-  const pad = ground.replace('function getH(x,z){\n', 'function getH(x,z){\n  if(x>-1300&&x<-1200&&z>0&&z<100)return 180;\n'), flat = ground.replace(/\n  return lerp\(mt.*\n/, '\n  return 0;\n');
-  for (const [x, z] of [[-1250, 50], [-1010, 333], [-840, -20], [-300, 1100], [0, 0], [-4999, 4999], [-5001, 0]]) {
-    const plain = height(ground, x, z); assert.ok(Number.isFinite(plain), `the ground at ${x}, ${z} is a number`);
-    assert.ok(Math.abs(height(own, x, z) - plain - (Math.hypot(x + 1250, z - 50) < 200 ? 100 : 0)) < 1e-6, `an added hill counts once at ${x}, ${z}`); assert.equal(height(flat, x, z), 0, 'a flat world is flat');
+  const source = await readFile(game, 'utf8'), top = 'function getH(x,z){\n', mesh = '\nconst tG=new THREE.PlaneGeometry(', older = !source.includes('exactGroundH'), last = /\n  return lerp\(mt.*\n/.exec(source)[0], hill = '100*Math.max(0,1-Math.hypot(x+1250,z-50)/300)';
+  const edits = {
+    'a level field as a new first line': [[top, `${top}  if(x>-480&&x<-420&&z>855&&z<985)return 3.5;\n`]],
+    ...older && { 'a hill declared in the first line': [[top, `${top}  const hill=${hill};\n`], [last, last.replace('return ', 'return hill+')]] },
+    'a hill around a renamed getH': [[top, 'function baseH(x,z){\n'], [mesh, `\nfunction getH(x,z){return baseH(x,z)+${hill}}${mesh}`]],
+    'a flat world': [[last, '\n  return 0;\n']],
+    'a ground drawn from other points': [['PlaneGeometry(10000,10000,220,220)', 'PlaneGeometry(10000,10000,100,100)']],
+    'a line of its own in the formula': [['  const cityB=1-', '  if(x<-3000)return 5;\n  const cityB=1-']],
+    'another number in the drawn mountain': [['x<-CH-150?h:', 'x<-CH-160?h:']],
+    'its own height for planes': [["P.y+10):null;", "P.y+40):null;"], ["roofAhead+8):null;", "roofAhead+30):null;"]],
+    ...older && { 'our names used for something else': [["  // Spawn vehicle near player, avoid buildings\n", "  const roofAhead=1,drawnMountain=2;\n"]] },
+  };
+  const names = [];
+  for (const [name, pairs] of Object.entries(edits)) { const known = pairs.filter(([before]) => source.split(before).length === 2); if (!known.length) continue;
+    await writeFile(join(folder, `edit-${names.push(name) - 1}.html`), known.reduce((text, [before, after]) => text.replace(before, () => after), source)); }
+  execFileSync(process.env.PYTHON || 'python3', ['-c', `
+import sys
+from pathlib import Path
+from app.backend.game_security import game_response
+for file in Path(sys.argv[1]).glob('edit-*.html'):
+    file.write_bytes(game_response(str(file)).body)
+`, folder], { env: { ...process.env, PYTHONPATH: '.' } });
+  for (const [i, name] of names.entries()) {
+    const sent = await readFile(join(folder, `edit-${i}.html`), 'utf8'), script = [...sent.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(m => m[1]).sort((p, q) => q.length - p.length)[0];
+    await writeFile(join(folder, `edit-${i}.mjs`), script); execFileSync(process.execPath, ['--check', join(folder, `edit-${i}.mjs`)]);
+    const lines = script.split('\n'), first = lines.findIndex(line => /^function (getH|baseH)\(x,z\)\{/.test(line)), end = lines.findIndex(line => line.startsWith(mesh.trim()) || line.startsWith('const tG='));
+    const code = [...lines.filter(line => /^(const (lerp|smoothstep|hash2|CS)=|function (noise2|fbm)\()/.test(line)), ...lines.slice(first, end)].join('\n');
+    const at = (x, z) => vm.runInNewContext(`${code}\ngetH(${x},${z})`, { Math, Map }), heights = [[-1250, 50], [-1010, 333], [-840, -20], [-450, 900], [0, 0], [-4999, 4999], [-5001, 0], [1000, 0]].map(([x, z]) => at(x, z));
+    assert.ok(heights.every(Number.isFinite), `${name}: ${heights}`);
+    if (name.startsWith('a level field')) assert.equal(heights[3], 3.5, name);
+    if (name === 'a flat world') assert.ok(heights.every(high => high === 0), name);
+    if (name.includes('hill')) { const twice = heights[0] - at(-1250, 351); assert.ok(twice > 0 && twice < 190, `${name}: the hill counts once, ${twice}`); }
   }
-  assert.equal(height(pad, -1210, 90), 180, 'a level field on the mountain is level');
-  console.log('changed grounds: a hill counts once, a level field is level, a flat world is flat');
+  console.log(`${names.length} edited games are still programs with a ground: ${names.join(', ')}`);
 }
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const wrong = [];

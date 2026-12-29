@@ -12,15 +12,19 @@ index.html has these lines. The city on the live server and the worlds that visi
 get them while they are sent, each one only where the game still has the old line. (The live city is older than the
 slope and has no line for it.)
 """
+import re
+
+# Names that only the new text has. A game that has one of them got these lines before, or uses the name itself.
+NEW = ('drawnMountain', 'exactGroundH', 'currentVeh.mesh.rotation.set(0,yaw+Math.PI/2,0)', 'roofAhead')
 GROUND = '''  const cityB=1-smoothstep(CH-20,CH+120,Math.max(Math.abs(x),Math.abs(z)));'''
 PIECES = (
     (GROUND, '''  return x<-CH-20&&x>-5000&&Math.abs(z)<5000?drawnMountainH(x,z):exactGroundH(x,z);
 }
 // The mountain in the west is drawn from points 45 m apart, up to 15 m above or below the formula. People stand on what is drawn
-const drawnMountain=new Map();
 function drawnMountainH(x,z){
   const s=10000/220,u=(x+5000)/s,v=(z+5000)/s,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
-  const at=(i,j)=>{const k=i*1000+j;if(!drawnMountain.has(k))drawnMountain.set(k,exactGroundH(i*s-5000,j*s-5000));return drawnMountain.get(k)};
+  const points=drawnMountainH.points||(drawnMountainH.points=new Map());
+  const at=(i,j)=>{const k=i*1000+j;if(!points.has(k))points.set(k,exactGroundH(i*s-5000,j*s-5000));return points.get(k)};
   const p=at(i,j+1),q=at(i+1,j),r=a+b<1?at(i,j):at(i+1,j+1),h=a+b<1?r+(q-r)*a+(p-r)*b:r+(p-r)*(1-a)+(q-r)*(1-b);
   return x<-CH-150?h:lerp(exactGroundH(x,z),h,smoothstep(-CH-20,-CH-150,x));
 }
@@ -33,17 +37,25 @@ function exactGroundH(x,z){
     ("  if(def.pt==='snow'){const mx=-CH-80;if(P.x>mx+200){sx=mx;sz=P.z}}",
      "  if(def.pt==='snow'&&!isOnSnow(sx,sz)){sx=-CH-80;sz=clamp(P.z,-600,600);yaw=-Math.PI/2;for(let x=sx;x>sx-900;x-=10)if(getH(x,sz)>=300&&!colBldg(x,sz,4)){sx=x;break}}"),
     ("  const yOverride=def.pt==='water'?0.2:def.pt==='air'?Math.max(getH(sx,sz)+20,P.y+10):null;",
-     "  let roof=0;if(def.pt==='air')for(let far=-20;far<=300;far+=10)for(let b;(b=colBldgY(sx+ff.x*far,sz+ff.z*far,roof,8))&&b.h<400;)roof=b.h; // above the houses ahead\n  const yOverride=def.pt==='water'?0.2:def.pt==='air'?Math.max(getH(sx,sz)+20,P.y+10,roof+8):null;"),
+     "  let roofAhead=0;if(def.pt==='air')for(let far=-20;far<=300;far+=10){const x=sx+ff.x*far,z=sz+ff.z*far;for(let b;(b=colBldgY(x,z,roofAhead,8))&&b.h-getH(x,z)<400;)roofAhead=b.h} // above the houses ahead\n  const yOverride=def.pt==='water'?0.2:def.pt==='air'?Math.max(getH(sx,sz)+20,P.y+10,roofAhead+8):null;"),
     ('      v.speed-=fwdDot*22*dt;', '      v.speed+=fwdDot*22*dt;'),
     ('<div class="subtitle">Use arrows &amp; enter to select</div>',
      '<div class="subtitle">Click or tap one. Arrow keys and Enter work too</div>'),
 )
 
 
+def ground_is_the_old_one(html: str) -> bool:
+    """The function is cut in two at GROUND, so nothing above that line may be used below it: only comments and level fields."""
+    top = html[:html.index(GROUND)].rpartition('\nfunction ')[2].split('\n')[1:]
+    simple = all(not line.strip() or re.fullmatch(r'\s*(//.*|if\(.*\)\s*return [^;{}]*;\s*(//.*)?)', line) for line in top)
+    return simple and 'new THREE.PlaneGeometry(10000,10000,220,220)' in html
+
+
 def vehicles_where_they_work(html: str) -> str:
     for before, after in PIECES:
-        if before is GROUND and 'new THREE.PlaneGeometry(10000,10000,220,220)' not in html:
-            continue  # this game draws its ground from other points
-        if html.count(before) == 1 and after not in html:
-            html = html.replace(before, after, 1)
+        if html.count(before) != 1 or any(name in html for name in NEW if name in after):
+            continue
+        if before is GROUND and not ground_is_the_old_one(html):
+            continue
+        html = html.replace(before, after, 1)
     return html
