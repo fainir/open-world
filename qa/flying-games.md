@@ -62,6 +62,10 @@ The tester took the airplane from the list and saw "a tiny blue speck". Its wing
 - 25 vehicles stand in the game's list (`VDEFS`), four of them fly. In its own world the stunt plane is the first entry of the list.
 - The game has no sound. Only the dinosaur world roars.
 - The dragon stands a few steps away at the start of its world, the jet within reach of E; in the jet world the player has five hearts and the red planes shoot back (`app/worlds/dragon.txt`, `jet.txt`; started in both on 2026-12-29).
+- In the jet world a click or SHOOT fires at the red planes, on the dragon it breathes fire for as long as it is held (both worlds say so when they start). Both start on foot.
+- Getting back in with ENTER beside the parked plane, by touch: the tester did it twice, both times it worked; with E on a computer three of three times.
+- Everything on this page was flown on a Mac in Chrome, the touches at 844 x 390 pixels.
+- Of the city's four that fly, airplane, helicopter and paraglider start above the roofs ahead; the wingsuit starts a little above the player.
 - Two free changes in 24 hours, without an account: `ACTOR_LIMIT` in `app/backend/included_ai.py`; the money for all visitors together is limited too.
 - No adverts: the game and the pages load none. The source is public at https://github.com/fainir/open-world.
 - Turning circle: the helicopter turns faster than the airplane at half its speed (`VDEFS`). The start page begins in the wingsuit.
