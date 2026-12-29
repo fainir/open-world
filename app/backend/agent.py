@@ -103,22 +103,30 @@ OTHER_PLACE = """
 Let the game start on foot at one of the places below only when the request names it, when it is about something in water or about the houses of the city%s. Use `P.set(x,getH(x,z)+1,z)`, `yaw`, `isFlying=false` and `V.set(0,0,0)`, and for the air `P.set(-810,108,0)`, `yaw=Math.PI`, `isFlying=true` and `V.set(0,8,60)`:
 """ + PLACES
 SMALL = ", or when it is about something small on the ground"
+# The ready-made taxi (app/worlds/taxi.txt) pulls out of the city's start into the lane beside it. What the rules put ahead of the
+# start would stand beside the taxi there, and a house in the middle would stand across its street.
+TAXI = "if(Math.hypot(P.x+418,P.z-75)<2)P.set(-430,P.y,93);"
+CITY = PLACES[PLACES.index("- The city: "):PLACES.index("\n- The air")]
+CITY_IN_THE_TAXI = "- The city: start at x=-430, z=93 with `yaw=Math.PI/2`, in the taxi. The street straight ahead, z from 90 to 102, stays free for driving: only small things stand on it, beside the middle. Everything larger, a house or a castle too, stands in the empty block on the right instead of the middle: x from -456 to -486, z from 60 to 90."
 
 
 def first_sight(code):
     """What the model is told about the start of this game. A bigger city or a later line in startGame() moves the start too."""
     now = known_start(code)
     if now == "air":
-        return FIRST_SIGHT.replace("{start}", CITY_START)
-    if now:
+        told = CITY_START
+    elif now:
         x, z, yaw = FREE_PLACES[now][0]
-        return FIRST_SIGHT.replace("{start}", PLACE_START.format(place=now, x=x, z=z, yaw=yaw))
-    city = re.search(r"\bCH=750\b", code)
-    _, _, start = code.partition("function startGame(")
-    says = re.findall(r"\bisFlying\s*=(?!=)\s*(\w+)", start[:start.find("\n}")])
-    walks = says[-1:] == ["false"]
-    place = OTHER_PLACE % ("" if walks else SMALL) if city else ""
-    return FIRST_SIGHT.replace("{start}", OTHER_START + (WALKS if walks else FLIES) + place)
+        told = PLACE_START.format(place=now, x=x, z=z, yaw=yaw)
+    else:
+        city = re.search(r"\bCH=750\b", code)
+        _, _, start = code.partition("function startGame(")
+        says = re.findall(r"\bisFlying\s*=(?!=)\s*(\w+)", start[:start.find("\n}")])
+        walks = says[-1:] == ["false"]
+        told = OTHER_START + (WALKS if walks else FLIES) + (OTHER_PLACE % ("" if walks else SMALL) if city else "")
+    if TAXI in code:
+        told = told.replace(CITY, CITY_IN_THE_TAXI).replace("starts on foot at the city, x=-418, z=75", "starts in a taxi at the city, x=-430, z=93")
+    return FIRST_SIGHT.replace("{start}", told)
 
 
 SYSTEM_PROMPT = """You are an expert game developer assistant. You modify an Open World 3D browser game built with Three.js.

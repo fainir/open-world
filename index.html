@@ -442,7 +442,7 @@ x.beginPath();x.moveTo(0,512-rw/2);x.lineTo(512,512-rw/2);x.stroke();x.setLineDa
 x.strokeStyle='#666';x.lineWidth=1;x.strokeRect(rw+4,4,512-rw-8,512-rw-8);
 x.fillStyle='#4a4a4a';x.fillRect(rw+6,6,512-rw-12,2);x.fillRect(rw+6,512-rw-8,512-rw-12,2);
 return c}
-const cTex=new THREE.CanvasTexture(mkCityTex());cTex.wrapS=cTex.wrapT=THREE.RepeatWrapping;cTex.repeat.set(CS/BK,CS/BK);
+const cTex=new THREE.CanvasTexture(mkCityTex());cTex.wrapS=cTex.wrapT=THREE.RepeatWrapping;cTex.repeat.set(CS/BK,CS/BK);cTex.offset.y=(ST-CS)/BK; // the painted streets lie between the houses
 const cityGnd=new THREE.Mesh(new THREE.PlaneGeometry(CS,CS),new THREE.MeshStandardMaterial({map:cTex,roughness:.92}));
 cityGnd.rotation.x=-Math.PI/2;cityGnd.position.y=.08;cityGnd.receiveShadow=true;scene.add(cityGnd);
 
