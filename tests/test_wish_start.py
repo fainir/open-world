@@ -24,8 +24,9 @@ class WishStart(unittest.TestCase):
                 for named in NAMES:
                     with self.subTest(now=now, mark=mark, named=named):
                         # The first wish is looked for everywhere. Another place later is a choice: something stands elsewhere already.
+                        # What an answer built for the view from the air is not looked for on the ground.
                         first = now == 'air' and not mark
-                        after = (mark or MARK) if named == now or first else CHOSEN
+                        after = CHOSEN if named == 'air' else (mark or MARK) if named == now or first else CHOSEN
                         self.assertEqual(with_start(starting(now, mark), f'<start>{named}</start>\n<<<SEARCH\n'), starting(named, after))
 
     def test_an_answer_that_names_no_place_keeps_the_start_and_its_mark(self):

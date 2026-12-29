@@ -11,15 +11,20 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const [entry, game = 'index.html'] = process.argv.slice(2);
 const { chromium } = await import(pathToFileURL(entry).href);
 const html = await readFile(game, 'utf8');
-const [starts, stands, finder, sent] = JSON.parse(execFileSync(process.env.PYTHON ?? 'python3', ['-c', `
-import importlib.util, json, sys
+const [starts, stands, finder, sent, dragon] = JSON.parse(execFileSync(process.env.PYTHON ?? 'python3', ['-c', `
+import importlib.util, json, re, sys
+from pathlib import Path
 spec = importlib.util.spec_from_file_location('wish_start', sys.argv[1]); wish = importlib.util.module_from_spec(spec); spec.loader.exec_module(wish)
 castle = "const castle=new THREE.Mesh(new THREE.BoxGeometry(70,40,50),new THREE.MeshLambertMaterial());castle.position.set(-450,getH(-450,1180)+20,1180);scene.add(castle);\\n"
 game = sys.stdin.read(); end = game.rindex('</script>')
-print(json.dumps([{name: wish.start_lines(name) for name in ('air', *wish.PLACES)}, {name: stand for name, (_, _, stand) in wish.PLACES.items()}, [wish.FINDER.replace('__ONLY__', only) for only in ('false', 'true')], wish.looks_for_the_wish(wish.with_start(game[:end] + castle + game[end:], ''))]))`,
+ours = Path(sys.argv[1]).parents[2]; dragon = (ours / 'index.html').read_text(encoding='utf-8')
+edits = re.findall(r'<<<SEARCH\\n(.*?)\\n===\\n(.*?)\\n?>>>', (ours / 'app/worlds/dragon.txt').read_text(encoding='utf-8'), re.S); assert edits
+for before, after in edits:
+    assert dragon.count(before) == 1; dragon = dragon.replace(before, after)
+print(json.dumps([{name: wish.start_lines(name) for name in ('air', *wish.PLACES)}, {name: stand for name, (_, _, stand) in wish.PLACES.items()}, [wish.FINDER.replace('__ONLY__', only) for only in ('false', 'true')], wish.looks_for_the_wish(wish.with_start(game[:end] + castle + game[end:], '')), wish.looks_for_the_wish(wish.with_start(dragon, ''))]))`,
   fileURLToPath(new URL('../app/backend/wish_start.py', import.meta.url))], { encoding: 'utf8', input: html, maxBuffer: 1e8 }));
 const page = html => { const end = html.lastIndexOf('</script>'); return `${html.slice(0, end)}
-window.game={scene,cam,P,V,getH,colBldg,_addBldg,startGame,THREE,keys,targets,get yaw(){return yaw},get isFlying(){return isFlying},find:{${Object.entries(starts).flatMap(([name, lines]) => [`${name}(){${lines}${finder[0]}}`, `${name}Chosen(){${lines}${finder[1]}}`])}}};
+window.game={scene,cam,P,V,getH,colBldg,_addBldg,startGame,THREE,keys,targets,stop(){V.set(0,0,0);if(typeof hVel!=='undefined')hVel.set(0,0)},get yaw(){return yaw},get isFlying(){return isFlying},find:{${Object.entries(starts).flatMap(([name, lines]) => [`${name}(){${lines}${finder[0]}}`, `${name}Chosen(){${lines}${finder[1]}}`])}}};
 ${html.slice(end)}`; };
 assert.equal(html.split(starts.air).length, 2, 'the usual start stands in the game once');
 const at = Object.fromEntries(Object.entries(starts).slice(1).map(([name, lines]) => [name, lines.match(/P\.set\((-?\d+),.*?,(-?\d+)\);/).slice(1).map(Number)]));
@@ -49,6 +54,7 @@ const cases = {
   // The model does not always keep to the strip that its rules name.
   'the first castle of a visitor, 100 units beside the strip': [[[80, 28, 80, -300, 1050]], 'meadow', 'meadow', .95, 250],
   'a castle at the western end of the meadow': [[[70, 40, 50, -640, 1000]], 'meadow', 'meadow', .95, 250],
+  "a house with one of the city's own trees before it": [[[10, 12, 9, -540, 960]], 'meadow', ({ x, z, flies }) => !flies && !(z > 893 && z < 928 && Math.abs(x + 521) < 9), .95, 60],
   'a dog near the houses': [[[1, 1.2, 2.5, -300, 830]], 'meadow', 'meadow', .95, 12],
   'a pyramid far west in the desert': [[[60, 40, 60, -620, -1000]], 'desert', 'desert', .95, 200],
   'a camel far east in the desert': [[[3, 4, 6, 520, -1000]], 'desert', 'desert', .95, 40],
@@ -76,7 +82,11 @@ const cases = {
   'a castle on the mountain': [[[40, 30, 40, -890, 450]], 'air', 'air', 0, 0],
   // An independent reader of the finder built these.
   'an old castle on the sand, and a ship chosen later': [[[70, 40, 50, 800, -640, 0, 40], [12, 12, 5, 890, -620]], 'seaChosen', ({ x, z, flies }) => !flies && (x === 860 || z > -613 || z < -667), .8, 60],
-  'balloons over the whole land': [Array.from({ length: 24 }, (_, k) => [8, 10, 8, 900 * Math.cos(k * Math.PI / 12), 900 * Math.sin(k * Math.PI / 12), 110]), 'air', 'air', 0, 0],
+  'an old castle on the sand, and a ship far down the coast chosen later': [[[70, 40, 50, 800, -380, 0, 40], [15, 25, 60, 1000, -300]], 'seaChosen', ({ z, flies }) => !flies && (z > -350 || z < -410), .8, 60],
+  'a robot in the desert, with six rocks around it': [[...[[-236, -842], [-27, -1083], [-31, -957], [-19, -1084], [-282, -802], [-117, -852]].map(([x, z]) => [5, 4, 5, x, z, 0, 1]), [6, 10, 18, -190, -969]], 'desert', at.desert, .95, 200],
+  'a castle and three balloons, no place named': [[...[[-640, 1100], [-280, 850], [-300, 1400]].map(([x, z]) => [14, 18, 14, x, z, 80, 1]), [70, 40, 50, -450, 957]], 'air', 'meadow', .8, 250],
+  'a sail close beside the start of the sea': [[[3, 12, 10, 877.5, -600]], 'sea', ({ x, z, flies }) => !flies && x >= 840 && Math.abs(z + 620) <= 16, .8, 90],
+  'balloons over the whole land': [Array.from({ length: 24 }, (_, k) => [8, 10, 8, 900 * Math.cos(k * Math.PI / 12), 900 * Math.sin(k * Math.PI / 12), 35]), 'air', 'air', 0, 0],
   'forty cactuses over the whole desert': [Array.from({ length: 40 }, (_, k) => [1.5, 5, 1.5, -720 + k * 97 % 1440, -1280 + k * 61 % 490]), 'desert', at.desert, 0, 0],
   'nothing, no place named': [[], 'air', 'air', 0, 0],
   ...Object.fromEntries(Object.keys(at).map(name => [`nothing, and the answer named ${name}`, [[], name, at[name], 0, 0]])),
@@ -137,7 +147,7 @@ try {
         play(180);
         const all = made.map(thing => new THREE.Box3().setFromObject(thing)), r = { x, z, yaw, flies, took, inside, ...look(all.slice(boxes.length > 1 && boxes[0].length === 7 ? -1 : 0)) };
         r.covers = all.some(b => !flies && P.x > b.min.x - 1 && P.x < b.max.x + 1 && P.z > b.min.z - 1 && P.z < b.max.z + 1);
-        if (!flies) { keys.KeyW = true; play(90); keys.KeyW = false; r.walked = Math.hypot(P.x - x, P.z - z); play(30); } // to a stop, or the next start on the shallow water slides away
+        if (!flies) { keys.KeyW = true; play(90); keys.KeyW = false; r.walked = Math.hypot(P.x - x, P.z - z); } game.stop(); // on the shallow water the walk goes on by itself for seconds, into the next case
         made.forEach(thing => { scene.remove(thing); const n = targets.findIndex(crate => crate.mesh === thing); if (n >= 0) targets.splice(n, 1); if (thing.wall) { thing.wall.minX = thing.wall.maxX = thing.wall.minZ = thing.wall.maxZ = 9e4; } });
         return r;
       }, [boxes, start]);
@@ -174,6 +184,15 @@ try {
   const real = await tab.evaluate(() => { play(2); game.startGame(); const { x, z } = game.P, flies = game.isFlying; play(180); return { x, z, flies, ...look([new game.THREE.Box3(new game.THREE.Vector3(-485, 2, 1155), new game.THREE.Vector3(-415, 42, 1205))]) }; });
   console.log(`a saved game with a castle: ${JSON.stringify(real)}`);
   assert.ok(!real.flies && real.shown > .95 && real.pixels > 250, 'the player stands in front of the castle');
+  // Our own dragon world, once somebody has changed it: the dragon stands close beside the start and eight rings hang far behind it.
+  // On a wide picture it is in view, so the start stays. (In a square window half of it is outside, and the player steps back.)
+  for (const [width, height] of [[1280, 720], [844, 390]]) {
+    const tab = await open(dragon, width, height);
+    const start = await tab.evaluate(() => { play(2); game.startGame(); return [game.P.x, game.P.z, game.isFlying]; });
+    console.log(`${width} x ${height}, our dragon world after a change: starts at ${start}`);
+    assert.deepEqual(start, [...at.meadow, false], 'the start beside the dragon stays');
+    await tab.close();
+  }
   assert.deepEqual(troubles, [], 'no error');
   console.log('A changed game starts in front of the wish.');
 } finally {
