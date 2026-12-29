@@ -51,7 +51,7 @@ class ShareLoop(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ids['ow-remix'],('a',{'class':'ow-btn ow-remix','id':'ow-remix','href':'/remix/'+self.slug}))
         self.assertEqual(ids['ow-share'][1].get('type'),'button')
         self.assertIn('hidden',ids['ow-copy'][1]);self.assertEqual(ids['ow-status'][1].get('aria-live'),'polite')
-        self.assertEqual(ids['ow-game'][1]['src'],'/game/shared/'+self.slug)
+        self.assertEqual(ids['ow-game'][1]['data-game'],'/game/shared/'+self.slug)
         for path in ['/static/js/share-link.js','/static/js/shared.js']:
             self.assertIn('<script src="'+path+'" defer></script>',r.text)
             self.assertEqual((await self.client.get(path)).status_code,200)

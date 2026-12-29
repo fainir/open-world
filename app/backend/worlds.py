@@ -3,7 +3,8 @@
 Every file in app/worlds is one world: the sentences that were typed into the editor and the edits
 Claude made to the city after them. At start each becomes a shared world of the OpenWorld account,
 built from this build's own index.html. A world keeps its id and its address for good, a changed
-file updates its world, and no other row or file is touched.
+file updates its world, and no other row or file is touched. What a player saved in it stays too
+(kept_notes.py), so a changed track gives its best time a new name.
 """
 
 import hashlib
