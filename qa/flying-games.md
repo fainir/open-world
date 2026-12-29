@@ -26,7 +26,7 @@ All of it with the game's own keys. Time ran by pictures, not by the clock, so a
 | "Stunt plane", the first entry in the list of vehicles | the same as with E, 14 of 14 |
 | a click, with a real mouse while the game holds it | barrel roll; the next ring counts double |
 | a missed ring | "MISSED! +3 s", three seconds on the clock, and the counter does not count it |
-| the finish | time and best time for four seconds, then a new round; the best time stays in this browser |
+| the finish | time and best time for four seconds, then a new round; the best time stays in this browser (true since `qa/kept-notes.md`; before that it was gone after a reload) |
 
 Every control the page names for a phone, with real touches at 844 x 390:
 

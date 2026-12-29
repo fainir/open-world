@@ -1511,6 +1511,9 @@ $('ow-nv-dismiss').onclick=()=>{
 
 // Panel closes only via × button or Escape key — clicking the game does NOT close it
 
+// What a game saves (a best time, the player's look) stays in this browser and comes back with the next start of the same game.
+const shownGame=()=>currentVersionId?'/game/version/'+encodeURIComponent(currentVersionId):'/game/base';
+OWKept.listen($('ow-game'),shownGame);
 let gameLoadRevision=0;
 async function loadGame(){
   const frame=$('ow-game'),revision=++gameLoadRevision;
@@ -1524,18 +1527,17 @@ async function loadGame(){
       if(revision===gameLoadRevision&&document.activeElement===document.body&&
          !document.querySelector('.ow-modal-overlay.ow-show'))frame.focus({preventScroll:true});
     },{once:true});
-    frame.src=home?'/game/base?autoplay=1':'/game/base';
+    frame.src=OWKept.address(home?'/game/base?autoplay=1':shownGame(),shownGame());
     return;
   }
   try{
     // Private versions still require the caller's bearer/guest proof and never put it in a URL.
-    const url='/game/version/'+encodeURIComponent(currentVersionId);
-    const r=await fetch(url,{headers:Auth.headers(),cache:'no-store'});
+    const r=await fetch(shownGame(),{headers:Auth.headers(),cache:'no-store'});
     if(!r.ok)throw new Error('This game is private or unavailable. Sign in as its owner, or open a shared game.');
     const html=await r.text();
     if(revision!==gameLoadRevision)return;
     const policy="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://cdn.jsdelivr.net https://unpkg.com; font-src data:; media-src blob:; worker-src blob:; base-uri 'none'; form-action 'none'";
-    frame.srcdoc='<!doctype html><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+html;
+    frame.srcdoc='<!doctype html><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+OWKept.tag(shownGame())+html;
   }catch(e){if(revision===gameLoadRevision)showToast(e.message)}
 }
 
