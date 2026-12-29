@@ -193,12 +193,16 @@
   font-family:inherit;font-weight:500;transition:opacity .15s;margin-bottom:12px}
 .ow-store-random:hover{opacity:.85}
 .ow-place-links{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.ow-store-grid{display:flex;flex-direction:column;gap:10px;max-height:50vh;overflow-y:auto;padding-right:4px}
+.ow-store-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px;max-height:56vh;overflow-y:auto;padding-right:4px}
+.ow-store-grid .ow-store-empty{grid-column:1/-1}
 .ow-store-grid::-webkit-scrollbar{width:5px}
 .ow-store-grid::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:3px}
 .ow-store-card{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
   border-radius:10px;padding:12px;transition:all .15s}
 .ow-store-card:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.15)}
+.ow-store-picture{display:block;width:calc(100% + 24px);margin:-12px -12px 10px;padding:0;border:none;border-radius:9px 9px 0 0;overflow:hidden;background:#0b0e16;cursor:pointer}
+.ow-store-picture img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;transition:transform .2s}
+.ow-store-card:hover .ow-store-picture img{transform:scale(1.04)}
 .ow-store-card-title{font-size:14px;color:#e8ecf0;margin-bottom:4px;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis}
 .ow-store-card-author{font-size:11px;color:#6b7280;margin-bottom:8px}
@@ -282,6 +286,7 @@
   #ow-ideas .ow-ideas-pill{max-width:140px;padding-inline:10px;white-space:normal;text-wrap:balance}
 }
 #ow-ideas button:focus-visible{outline:3px solid #a9c6ff;outline-offset:2px}
+@media(max-height:500px){.ow-store-grid{max-height:none}}
 @media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}.ow-ideas-made{-webkit-line-clamp:4}}
 @media(max-height:500px){.ow-ideas-card:has(:is(#ow-ideas-keep-playing,#ow-ideas-again):not([hidden])) .ow-ideas-sub{display:block}}
 @media(prefers-reduced-motion:reduce){.ow-ideas-bar span{transition:none}}
@@ -443,7 +448,8 @@
       <div class="ow-store-header">
         <h3>Game Store</h3>
         <div class="ow-store-sort">
-          <button class="ow-active" data-sort="recent">Recent</button>
+          <button class="ow-active" data-sort="picks">Our picks</button>
+          <button data-sort="recent">Recent</button>
           <button data-sort="stars">Top Starred</button>
         </div>
       </div>
@@ -1341,7 +1347,7 @@ function updateAuthUI(){
 $('ow-btn-store').onclick=()=>openStore();
 $('ow-store-close').onclick=()=>$('ow-store-modal').classList.remove('ow-show');
 
-let storeSort='recent',storePage=0;
+let storeSort='picks',storePage=0;
 const storeSortBtns=$('ow-store-modal').querySelectorAll('.ow-store-sort button');
 storeSortBtns.forEach(btn=>{
   btn.onclick=()=>{
@@ -1364,6 +1370,14 @@ async function openStore(){
   $('ow-store-modal').classList.add('ow-show');
   loadStore(true);
   mp('store_opened');
+}
+
+// The picture on top of a card plays the game too.
+function storePicture(card,src,title,play){
+  const picture=document.createElement('button'),img=document.createElement('img');
+  picture.className='ow-store-picture';picture.type='button';picture.setAttribute('aria-label','Play '+title);picture.onclick=play;
+  img.src=src;img.alt='';img.width=640;img.height=360;
+  picture.appendChild(img);card.prepend(picture);
 }
 
 async function loadStore(clear){
@@ -1401,12 +1415,14 @@ async function loadStore(clear){
           else{starBtn.classList.remove('ow-starred');starBtn.innerHTML='&#9734; <span>'+sd.star_count+'</span>';mp('version_unstarred')}
         }catch(e){showToast('Error: '+e.message)}
       };
-      card.querySelector('.ow-store-play').onclick=()=>{
+      const play=()=>{
         mp('store_play_clicked');
         setDropLabel(v.title||v.description);
         $('ow-store-modal').classList.remove('ow-show');
         window.location.href='/v/'+v.id+'?remix=1';
       };
+      card.querySelector('.ow-store-play').onclick=play;
+      if(v.picture)storePicture(card,v.picture,v.title||v.description,play);
       grid.appendChild(card);
     });
     // Base game link at bottom (only on first page)
@@ -1416,11 +1432,13 @@ async function loadStore(clear){
       base.innerHTML='<div class="ow-store-card-title">&#127758; Open World (Main Version)</div>'+
         '<div class="ow-store-card-author">Base game</div>'+
         '<div class="ow-store-card-footer"><button class="ow-store-play">Play</button></div>';
-      base.querySelector('.ow-store-play').onclick=()=>{
+      const play=()=>{
         setDropLabel('Open World');
         $('ow-store-modal').classList.remove('ow-show');
         window.location.href='/?preview=base';
       };
+      base.querySelector('.ow-store-play').onclick=play;
+      storePicture(base,'/static/open-world-flight.webp','Open World (Main Version)',play);
       grid.appendChild(base);
     }
     moreBtn.style.display=(storePage+1)*20<d.total?'block':'none';

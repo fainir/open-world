@@ -4,6 +4,7 @@ import re
 import secrets
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +14,7 @@ from test_security import _Document
 import httpx
 from app.backend import main, worlds as ready
 from app.backend.database import SessionLocal, init_db
+from app.backend.editor_buttons import BELOW_THE_BUTTONS, clear_of_the_buttons
 from app.backend.models import ChatSession, GameVersion, User
 from app.backend.readable_messages import readable_messages
 from app.backend.upright_phone import steered_upright
@@ -162,6 +164,40 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({path.name for path in (STATIC / 'worlds').glob('*')}, {f'{slug}.webp' for slug in slugs} | {f'{slug}-card.jpg' for slug in slugs} | {'card.jpg'})
         store = (await self.client.get('/api/store/versions?limit=50')).json()['versions']
         self.assertLessEqual({world['title'] for world in ready.worlds()}, {row['title'] for row in store})
+
+    async def test_the_list_of_games_shows_our_worlds_first_and_with_a_picture(self):
+        main._add_worlds()
+        slug = secrets.token_hex(5)
+        chat = ChatSession(user_id=main._demo_owner(self.db).id); self.db.add(chat); self.db.flush()
+        self.db.add(GameVersion(session_id=chat.id, version_number=1, description='mine', file_path=f'{slug}.html', is_shared=True, is_published=True,
+                                share_slug=slug, published_at=datetime.now(timezone.utc)))
+        self.db.commit()
+        lists = {sort: (await self.client.get(f'/api/store/versions?limit=50&sort={sort}')).json()['versions'] for sort in ('picks', 'recent', 'stars')}
+        ours = [world['slug'] for world in ready.worlds()]
+        self.assertEqual([row['share_slug'] for row in lists['picks']][:len(ours) + 1], [*ours, slug])
+        self.assertEqual(lists['recent'][0]['share_slug'], slug)
+        self.assertEqual(len({frozenset(row['id'] for row in rows) for rows in lists.values()}), 1)
+        for row in lists['picks']:
+            expected = f"/static/worlds/{row['share_slug']}.webp" if row['share_slug'] in ours else None
+            if (STATIC / 'games' / f"{row['share_slug']}.webp").is_file():
+                expected = f"/static/games/{row['share_slug']}.webp"
+            self.assertEqual(row['picture'], expected, row['title'])
+        for other in ('a-game-of-a-visitor', '../worlds/dragon', 'Dragon', '', None):
+            self.assertIsNone(ready.list_picture(other))
+        small = [await self.client.get(f'/api/store/versions?limit=5&page={page}&sort=picks') for page in range(3)]
+        self.assertEqual([row['share_slug'] for page in small for row in page.json()['versions']], [row['share_slug'] for row in lists['picks'][:15]])
+
+    async def test_only_the_editor_moves_a_game_below_its_buttons(self):
+        main._add_worlds()
+        world = ready.world_id('taxi')
+        in_editor = (await self.client.get(f'/game/version/{world}')).text
+        self.assertEqual(in_editor.count(BELOW_THE_BUTTONS), 1)
+        self.assertTrue(in_editor.endswith(BELOW_THE_BUTTONS + in_editor[in_editor.rindex('</body>'):]))
+        for address in ('/game/shared/taxi', '/game/base'):
+            page = await self.client.get(address)
+            self.assertEqual(page.status_code, 200)
+            self.assertNotIn(BELOW_THE_BUTTONS, page.text, address)
+        self.assertEqual(clear_of_the_buttons('<p>no end'), '<p>no end' + BELOW_THE_BUTTONS)
 
     async def test_a_link_to_a_world_shows_that_world(self):
         main._add_worlds()

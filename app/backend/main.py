@@ -49,7 +49,7 @@ from app.backend import contact_delivery
 from app.backend import included_ai
 from app.backend.island_design import router as island_design_router
 from app.backend.wish_start import without_start
-from app.backend.worlds import add_worlds, share_picture, worlds, worlds_page
+from app.backend.worlds import add_worlds, list_picture, share_picture, world_id, worlds, worlds_page
 from app.backend.agent import (
     keep_refusal,
     run_agent,
@@ -956,7 +956,7 @@ def api_store_versions(
     db: Session = Depends(get_db),
     user: Optional[User] = Depends(get_current_user_optional),
 ):
-    from sqlalchemy import func
+    from sqlalchemy import case, func
 
     star_count = (
         db.query(Star.version_id, func.count(Star.id).label("star_count"))
@@ -973,6 +973,13 @@ def api_store_versions(
     if sort == "stars":
         query = query.order_by(
             func.coalesce(star_count.c.star_count, 0).desc(),
+            GameVersion.published_at.desc(),
+        )
+    elif sort == "picks":
+        # The ready-made worlds first, in the order of /worlds, then everybody's games, the newest first.
+        place = {world_id(world["slug"]): number for number, world in enumerate(worlds())}
+        query = query.order_by(
+            case(place, value=GameVersion.id, else_=len(place)),
             GameVersion.published_at.desc(),
         )
     else:
@@ -997,6 +1004,7 @@ def api_store_versions(
                 "title": v.publish_title or v.description,
                 "description": v.description,
                 "share_slug": v.share_slug,
+                "picture": list_picture(v.share_slug),
                 "username": v.user.username if v.user else "Anonymous",
                 "star_count": sc or 0,
                 "starred_by_me": v.id in user_stars,
@@ -1299,7 +1307,7 @@ def serve_game_version(version_id: str, request: Request, db: Session = Depends(
     path = os.path.join(VERSIONS_DIR, version.file_path)
     if not os.path.isfile(path):
         raise HTTPException(404, "Version not found")
-    return game_response(path, base_demo=_is_published_demo(version))
+    return game_response(path, base_demo=_is_published_demo(version), in_editor=True)
 
 
 @app.get("/game/shared/{share_slug}")
