@@ -20,7 +20,7 @@ import re
 NEW = ('drawnMountain', 'exactGroundH', 'currentVeh.mesh.rotation.set(0,yaw+Math.PI/2,0)', 'roofAhead')
 GROUND = '''  const cityB=1-smoothstep(CH-20,CH+120,Math.max(Math.abs(x),Math.abs(z)));'''
 PIECES = (
-    (GROUND, '''  return x<-CH-20&&x>-5000&&Math.abs(z)<5000?drawnMountainH(x,z):exactGroundH(x,z);
+    (GROUND, '''  return x<-CH+23&&x>-5000&&Math.abs(z)<5000?drawnMountainH(x,z):exactGroundH(x,z);
 }
 // The mountain in the west is drawn from points 45 m apart, up to 15 m above or below the formula. People stand on what is drawn
 function drawnMountainH(x,z){
@@ -28,7 +28,7 @@ function drawnMountainH(x,z){
   const points=drawnMountainH.points||(drawnMountainH.points=new Map());
   const at=(i,j)=>{const k=i*1000+j;if(!points.has(k))points.set(k,exactGroundH(i*s-5000,j*s-5000));return points.get(k)};
   const p=at(i,j+1),q=at(i+1,j),r=a+b<1?at(i,j):at(i+1,j+1),h=a+b<1?r+(q-r)*a+(p-r)*b:r+(p-r)*(1-a)+(q-r)*(1-b);
-  return x<-CH-150?h:lerp(exactGroundH(x,z),h,smoothstep(-CH-20,-CH-150,x));
+  return x<-CH-23?h:lerp(exactGroundH(x,z),h,smoothstep(-CH+23,-CH-23,x));
 }
 function exactGroundH(x,z){
 ''' + GROUND),

@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse
 
 from app.backend.base_game_startup import with_base_startup
 from app.backend.quick_start import is_known_city, with_quick_start
+from app.backend.high_sun import sun_above_the_player
 from app.backend.readable_messages import readable_messages
 from app.backend.short_clicks import short_clicks_count
 from app.backend.upright_phone import steered_upright
@@ -135,7 +136,7 @@ def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False
     city = guide and is_known_city(html)
     if base_demo:
         html = with_base_startup(html, autoplay=autoplay, guide=guide)
-    html = looks_for_the_wish(vehicles_where_they_work(short_clicks_count(readable_messages(steered_upright(with_quick_start(html, city=city))))))
+    html = looks_for_the_wish(vehicles_where_they_work(sun_above_the_player(short_clicks_count(readable_messages(steered_upright(with_quick_start(html, city=city)))))))
     legacy_store = """fetch('/api/store/random-slug').then(r=>r.json()).then(d=>{
           if(d.share_slug)window.location.href='/shared/'+d.share_slug;
           else showTip('No published games yet!');
