@@ -291,6 +291,14 @@
 @media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}.ow-ideas-made{-webkit-line-clamp:4}}
 @media(max-height:500px){.ow-ideas-card:has(:is(#ow-ideas-keep-playing,#ow-ideas-again):not([hidden])) .ow-ideas-sub{display:block}}
 @media(prefers-reduced-motion:reduce){.ow-ideas-bar span{transition:none}}
+/* A changed game may write anywhere on its picture, so our buttons stand in a bar above it, as on a shared page. The city itself leaves room for them. */
+#ow-game-container.ow-changed{box-sizing:border-box;padding-top:52px;background:#0b0e14;cursor:auto}
+.ow-changed~#ow-overlay-root :is(#ow-fs-btn,#ow-fab,#ow-vdrop-btn,#ow-ideas-pill){top:4px}
+.ow-changed~#ow-overlay-root #ow-ideas-pill{right:64px;max-width:190px;padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:none}
+.ow-changed~#ow-overlay-root:has(#ow-ideas:not([hidden]) #ow-ideas-pill:not([hidden])) #ow-vdrop-btn{max-width:calc(100vw - 528px)}
+@media(min-width:601px){.ow-changed~#ow-overlay-root:has(#ow-panel.ow-open):has(#ow-ideas:not([hidden]) #ow-ideas-pill:not([hidden])) #ow-vdrop-btn{max-width:calc(100vw - 724px)}}
+@media(max-width:600px){.ow-changed~#ow-overlay-root #ow-ideas-pill{right:60px;max-width:140px;padding:0 10px}
+  .ow-changed~#ow-overlay-root:has(#ow-ideas:not([hidden]) #ow-ideas-pill:not([hidden])) #ow-vdrop-btn{left:60px;transform:none;max-width:calc(100vw - 268px)}}
 </style>
 
 <div id="ow-overlay-root">
@@ -1500,6 +1508,7 @@ $('ow-nv-dismiss').onclick=()=>{
 let gameLoadRevision=0;
 async function loadGame(){
   const frame=$('ow-game'),revision=++gameLoadRevision;
+  gc.classList.toggle('ow-changed',!!currentVersionId);
   // The public base already has the opaque sandbox response policy. Let the browser
   // stream/parse it directly instead of buffering the entire game in the parent.
   frame.removeAttribute('src');frame.removeAttribute('srcdoc');
