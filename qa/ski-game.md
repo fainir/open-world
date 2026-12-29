@@ -4,7 +4,7 @@
 
 ## How the ski race world was made
 
-Eighteen wishes were typed one after the other, as they stand in `app/worlds/ski.txt`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the skier stood still in flat snow, the mountain looked empty, the white band of the run hung in the air like a roof, a ski jump threw the skier 40 metres up, somebody who hit a tree slid around it forever, at the finish there was no time to read the result, and nobody could ski on into the city without being sent up again.
+Nineteen wishes were typed one after the other, as they stand in `app/worlds/ski.txt`. Each answer was tried out before the next wish was typed, so the wishes are what a player missed: the skier stood still in flat snow, the mountain looked empty, the white band of the run hung in the air like a roof, a ski jump threw the skier 40 metres up, somebody who hit a tree slid around it forever, at the finish there was no time to read the result, and nobody could ski on into the city without being sent up again.
 
 Three first tries were thrown away before that. The words were too short ("i want to ski down the big snow mountain ..."): once the slope was very short, once the skier rode on rails and could not leave the gates, once the skis slid backwards. The first wish that is kept says what the skis do when nobody presses a key.
 
@@ -16,7 +16,7 @@ The tester was an AI agent with a computer and a phone-sized screen, twice on 20
 
 - After ten wishes: "No second run, and I would not send it to a friend." The skis rode through the gates by themselves, braking to look around put the skier back on the run, the phone said "press E", the camera sat in the trees, and the clock stood still while the skis were off. Wishes eleven to fourteen are the answers.
 - After fourteen: "Second run: yes, one, to beat my time. Send to a friend: still no." The finish was one line of text and off it went again, and the points of the first run stayed in the second. Wishes fifteen to seventeen are the answers: the skis brake, a card shows the result, and a new run starts with 0 points.
-- A third reader, a judge who compared this page with the game's code, found that crossing the line of the red ring anywhere sent the skier up again. Wish eighteen: only the ring itself does.
+- A third reader, a judge who compared this page with the game's code, found that crossing the line of the red ring anywhere sent the skier up again. Wish eighteen: only the ring itself does. Then the judge saw that the skis no longer braked for somebody who came through the arch at its side: wish nineteen.
 - Left as it is: speed, time and gates are not shown on foot while the clock goes on, and from the helicopter one sees a lot of sky, as in the city itself.
 
 ## What was ridden on 2026-12-29
@@ -32,8 +32,9 @@ The game's own keys, in the game's own program without a picture, so that a slow
 
 - Upright the skis reach 80 km/h, crouched 130. The longest flight is 276 m, over the last jump, crouched.
 - A trick pressed in each flight more than two metres above the snow counted in 14 of 15 flights (once the next one came before the first was over).
-- At the finish, with W still held, the skis stood still after about five seconds, 11 m in front of the red ring, and the card stayed. The space bar brought the skier back to the top with 0 points, and so did riding through the ring. A second run gave the same result.
-- After the finish, W held again: a touch to the right goes through the ring and up to the top, straight on passes the ring 9 m beside its middle (its radius is 7 m) and ends at the houses at the edge of the city, 15 m above the sea.
+- At the finish, with W still held, the skis stood still after about five seconds, 11 m in front of the red ring, and the card stayed. The space bar brought the skier back to the top with 0 points, and so did riding through the ring itself. A second run gave the same result.
+- After the finish, W held again: a touch to the right goes through the ring and up to the top, straight on passes 9 m beside its middle and ends at the houses at the edge of the city, 15 m above the sea. Four metres beside the middle the ring still takes you up, six metres beside it you ski on; the ring is 14 m wide and stands so low that it is about 10 m wide at the height of the snow.
+- Who turns away at the finish, up to 30 m to the side, is braked too, and the card stays.
 - 24 riders who steer at random for a minute, off the run too: nobody stood still for more than five seconds.
 - The card fits on 1280 x 800, on an upright phone and on a phone on its side, and leaves the JUMP button free.
 

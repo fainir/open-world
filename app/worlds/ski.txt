@@ -20,6 +20,7 @@ typed: my friend rides a second time now! but the finish is only a line of text 
 typed: the finish card is great! three things. i was still steering when i crossed the line and the card was gone before i could read it: keep it until i stand still, and after that only W or the stick pushed up takes it away. when i ski through the red ring it should take me up to the top again like before, with 0 points. and i fly 10 metres high over the bumps but FLIP says tricks count only off a ski jump: let a trick count whenever i am more than two metres above the snow, off a jump or a bump. tell me about the tricks just before the first ski jump, not at the start
 typed: perfect finish now! only the tricks line on the card gets very long when i do many: count them, like TRICKS 14: 9 FRONT FLIP, 5 SPIN, and keep the card small enough for a phone
 typed: i wanted to ski on into the city, but also when i ride past beside the red ring i am suddenly at the top again. only when i go through the ring itself, inside it, it should take me up. beside it i just ski on down, also when the race is over
+typed: after the finish the skis should always brake by themselves until i stand still, also when i come through the arch far on its side. and the ring should only take me up when i really go through the hole of it. when i ski close beside it i go on down
 
 <<<SEARCH
 <title>Open World</title>
@@ -377,14 +378,14 @@ function skiStep(dt){
   // the clock starts when the skis start to slide; on the run they never drop below 40 km/h unless braking
   if(!skiRun&&!skiDone&&hVel.length()>1)skiRun=true;
   // the clock runs in update(), with the skis on or off
-  if(skiCard){const toRing=-((P.x-skiRing.position.x)*skiRing.userData.dx+(P.z-skiRing.position.z)*skiRing.userData.dz);const lat=-(P.x-skiRing.position.x)*skiRing.userData.dz+(P.z-skiRing.position.z)*skiRing.userData.dx;if(Math.abs(lat)<8)vf=Math.max(0,Math.min(vf-14*dt,0.8*(toRing-6)))} // after the finish the skis brake by themselves and stop in front of the red ring
+  if(skiCard){const toRing=-((P.x-skiRing.position.x)*skiRing.userData.dx+(P.z-skiRing.position.z)*skiRing.userData.dz);vf=Math.max(0,Math.min(vf-14*dt,0.8*(toRing-6)))} // after the finish the skis brake by themselves and stop in front of the red ring
   vf=clamp(vf,skiSlowT>0||off||down||!skiRun?0:11.1,skiSlowT>0?5.56:up?36.1:22.2);
   hVel.set(fx*vf+fz*vl,fz*vf-fx*vl);
   const nx=P.x+hVel.x*dt,nz=P.z+hVel.y*dt;
   if(colBldgY(nx,nz,P.y,1))hVel.set(0,0);else{P.x=nx;P.z=nz}
   skiTreeHit(dt);
   // through the red ring behind the arch: back to the top with 0 points
-  if(skiDone&&((skiPrevX-skiRing.position.x)*skiRing.userData.dx+(skiPrevZ-skiRing.position.z)*skiRing.userData.dz)<0&&((P.x-skiRing.position.x)*skiRing.userData.dx+(P.z-skiRing.position.z)*skiRing.userData.dz)>=0&&Math.abs(-(P.x-skiRing.position.x)*skiRing.userData.dz+(P.z-skiRing.position.z)*skiRing.userData.dx)<7&&Math.abs(P.y-skiRing.position.y)<7){score=0;comboCount=0;skiInit();return}
+  if(skiDone&&((skiPrevX-skiRing.position.x)*skiRing.userData.dx+(skiPrevZ-skiRing.position.z)*skiRing.userData.dz)<0&&((P.x-skiRing.position.x)*skiRing.userData.dx+(P.z-skiRing.position.z)*skiRing.userData.dz)>=0&&Math.hypot(-(P.x-skiRing.position.x)*skiRing.userData.dz+(P.z-skiRing.position.z)*skiRing.userData.dx,P.y-skiRing.position.y)<6.5){score=0;comboCount=0;skiInit();return}
   // standing still for 3 s without braking: back on the run at the last gate passed, looking down the run
   skiIdleT=hVel.length()<.5&&!down?skiIdleT+dt:0;
   if(down||Math.hypot(P.x-skiRefX,P.z-skiRefZ)>=20){skiRefX=P.x;skiRefZ=P.z;skiStallT=0}else skiStallT+=dt;
