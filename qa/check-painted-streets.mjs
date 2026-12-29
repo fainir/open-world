@@ -21,7 +21,7 @@ try {
     await tab.route('https://game.test/', route => route.fulfill({ contentType: 'text/html', body: `${html.slice(0, end)}
 window.game={startGame,R,scene,cam,bldgs,cTex,CH,CS};${html.slice(end)}` }));
     await tab.goto('https://game.test/'); await tab.waitForFunction(() => !!window.game?.startGame, null, { polling: 100 });
-    const seen = await tab.evaluate(() => { const { bldgs, cTex, CH, CS, R, scene, cam } = game, picture = cTex.image.getContext('2d').getImageData(0, 0, 512, 512).data, part = v => v - Math.floor(v);
+    const seen = await tab.evaluate(async () => { const { bldgs, cTex, CH, CS, R, scene, cam } = game, picture = cTex.image.getContext('2d').getImageData(0, 0, 512, 512).data, part = v => v - Math.floor(v);
       // The color of the ground at a place, as the graphics card picks it: 54 is asphalt.
       const street = (x, z) => { const u = part((x + CH) / CS * cTex.repeat.x + cTex.offset.x), v = part((CH - z) / CS * cTex.repeat.y + cTex.offset.y); return picture[(Math.floor((1 - v) * 511.99) * 512 + Math.floor(u * 512)) * 4] === 54; };
       const houses = bldgs.filter(b => Math.max(Math.abs(b.minX), Math.abs(b.maxX), Math.abs(b.minZ), Math.abs(b.maxZ)) < CH), on = [0, 0], gaps = [[], []];
@@ -30,7 +30,7 @@ window.game={startGame,R,scene,cam,bldgs,cTex,CH,CS};${html.slice(end)}` }));
       const free = (along, at) => !houses.some(b => along ? at > b.minX - 1 && at < b.maxX + 1 : at > b.minZ - 1 && at < b.maxZ + 1);
       for (const along of [0, 1]) { let from = null; for (let at = -CH + 1; at < CH; at += .5) { if (free(along, at)) from ??= at; else if (from !== null) { gaps[along].push((from + at) / 2); from = null; } } }
       const meets = gaps.map((list, along) => list.filter(at => { let n = 0, all = 0; for (let t = -700; t < 700; t += 7) { all++; if (along ? street(at + 1.5, t) : street(t, at + 1.5)) n++; } return n > all * .9; }).length);
-      window.requestAnimationFrame = () => 0; for (const e of document.querySelectorAll('body > *')) if (e !== R.domElement) e.style.visibility = 'hidden'; // the picture stands still, straight from above
+      window.requestAnimationFrame = () => 0; await new Promise(done => setTimeout(done, 400)); for (const e of document.querySelectorAll('body > *')) if (e !== R.domElement) e.style.visibility = 'hidden'; // the picture stands still, straight from above
       cam.position.set(-450, 150, 138); cam.up.set(0, 0, -1); cam.lookAt(-450, 0, 138); cam.updateMatrixWorld(); R.render(scene, cam);
       return { houses: houses.length, onStreet: on[0], gaps: gaps.map(g => g.length), meets }; });
     if (folder) await tab.screenshot({ path: `${folder}/${name}.png` });
