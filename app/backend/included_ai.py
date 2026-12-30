@@ -6,6 +6,7 @@ idempotency. Its transport is deliberately unavailable until its contract lands.
 import hashlib
 import hmac
 import json
+import math
 import os
 import ipaddress
 import time
@@ -24,6 +25,12 @@ MAX_CONTEXT_BYTES = 768 * 1024
 MAX_OUTPUT = 8000
 MODEL = 'claude-haiku-5-5'
 GATEWAY = 'https://betterloopai.com/api/claude/v1/complete'
+DAY = timedelta(hours=24)
+# The gateway can say no to everybody before it asks the AI: the shared budget is used up, or its date has passed. That is
+# remembered until a wish gets through again, so the pages say it before anybody types. A restart forgets it.
+PAUSE_ENDS = 6 * 3600
+PAUSED = 'The free AI is paused right now, so nothing was changed. Playing stays free, and your own Anthropic key works at any time.'
+paused_at = None
 
 
 class IncludedError(Exception):
@@ -36,6 +43,10 @@ def ready():
     # Default off. Coordinator enables only after the central gate's provenance,
     # spend caps, signed caller and actual creation quality are accepted.
     return os.environ.get('OPENWORLD_INCLUDED_AI_ENABLED') == '1' and len(os.environ.get('JWT_SECRET', '')) >= 32
+
+
+def paused():
+    return paused_at is not None and time.monotonic() - paused_at < PAUSE_ENDS
 
 
 def digest(kind, value):
@@ -63,14 +74,26 @@ def identities(request, user, guest):
     return actor, digest('network', address)
 
 
-def allowance(db, actor, network):
-    day = datetime.utcnow() - timedelta(hours=24)
-    recent = db.query(IncludedCreation).filter(IncludedCreation.created_at >= day)
+def counted(db, actor, network):
+    recent = db.query(IncludedCreation.created_at).filter(IncludedCreation.created_at >= datetime.utcnow() - DAY)
     # A proven no-dispatch result releases the actor's funded allowance. The
     # independent network abuse ceiling still counts submitted attempts, bounding
     # repeated paused-budget requests and their private session/file storage.
-    return max(0, min(ACTOR_LIMIT - recent.filter(IncludedCreation.actor == actor, IncludedCreation.status != 'rejected').count(),
-                      IP_LIMIT - recent.filter(IncludedCreation.network == network).count()))
+    return ((ACTOR_LIMIT, recent.filter(IncludedCreation.actor == actor, IncludedCreation.status != 'rejected')),
+            (IP_LIMIT, recent.filter(IncludedCreation.network == network)))
+
+
+def allowance(db, actor, network):
+    return max(0, min(limit - tries.count() for limit, tries in counted(db, actor, network)))
+
+
+def next_try(db, actor, network):
+    """In words when somebody without a free try gets the next one back ('in 23 hours', never too early). None for everybody else."""
+    full = [tries.order_by(IncludedCreation.created_at.desc()).offset(limit - 1).first() for limit, tries in counted(db, actor, network)]
+    if not any(full):
+        return None
+    minutes = max(1, math.ceil((max(row[0] for row in full if row) + DAY - datetime.utcnow()).total_seconds() / 60))
+    return 'in 1 minute' if minutes == 1 else f'in {minutes} minutes' if minutes < 100 else f'in {math.ceil(minutes / 60)} hours'
 
 
 def reserve(db, request_id, actor, network, payload):
@@ -87,7 +110,7 @@ def reserve(db, request_id, actor, network, payload):
             db.commit()
             return existing, False
         if allowance(db, actor, network) < 1:
-            raise IncludedError('daily_limit', 'Included creation allowance is used up for this rolling 24-hour window. Play stays free; you can use your own Anthropic key.', dispatched=False, status=429)
+            raise IncludedError('daily_limit', f'The free edits are used up for now. The next one comes back {next_try(db, actor, network)}. Playing stays free, and your own Anthropic key works at any time.', dispatched=False, status=429)
         record = IncludedCreation(id=request_id, actor=actor, network=network, payload_hash=fingerprint, status='reserved')
         db.add(record);db.commit()
         return record, True
@@ -103,6 +126,7 @@ def finish(db, record, status, session_id=None, version_id=None):
 
 
 def generate(system, messages, *, request_id, actor, network):
+    global paused_at
     if not isinstance(system, str) or not 1 <= len(messages) <= 12 or any(
         m.get('role') not in ('user', 'assistant') or not isinstance(m.get('content'), str) for m in messages
     ) or messages[-1]['role'] != 'user':
@@ -135,6 +159,8 @@ def generate(system, messages, *, request_id, actor, network):
         result = json.loads(raw)
     except Exception:
         raise IncludedError('outcome_unknown', 'The creation result is uncertain. Check saved versions; this reference will not be sent again.')
+    if result.get('dispatched') is True:
+        paused_at = None
     if status != 200 or result.get('ok') is not True:
         code = result.get('error', {}).get('code', 'outcome_unknown')
         if (status == 502 and result.get('ok') is False and code == 'invalid_result'
@@ -147,9 +173,9 @@ def generate(system, messages, *, request_id, actor, network):
         safe = {
             'invalid_request': 'This request cannot use the included beta. Try a smaller text edit or use your own key.',
             'invalid_signature': 'Included creation is temporarily unavailable. Play stays free.',
-            'profile_disabled': 'Included creation is temporarily unavailable. Play stays free; your own key is optional.',
+            'profile_disabled': PAUSED,
             'quota_exhausted': 'Included creation allowance or shared capacity is currently used up. Play stays free; your own key is optional.',
-            'budget_paused': 'The shared beta budget is currently paused. Play stays free; your own key is optional.',
+            'budget_paused': PAUSED,
             'unavailable': 'Included creation is temporarily unavailable. Your own key remains optional.',
             'in_progress': 'This creation is still in progress. Check saved versions; do not start duplicate attempts.',
             'request_conflict': 'This creation reference cannot be reused for a different request.',
@@ -164,6 +190,8 @@ def generate(system, messages, *, request_id, actor, network):
         if result.get('request_id', request_id) != request_id:certain_pre_dispatch = False
         if dispatched is False and not certain_pre_dispatch:dispatched = None
         if dispatched is not True and dispatched is not False:dispatched = None
+        if dispatched is False and safe.get(code) == PAUSED:
+            paused_at = time.monotonic()
         raise IncludedError(code if code in safe else 'outcome_unknown', safe.get(code, safe['outcome_unknown']),
             dispatched=dispatched, status=429 if status == 429 else 409 if status == 409 else 503)
     try:

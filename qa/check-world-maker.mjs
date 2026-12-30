@@ -10,16 +10,16 @@ const PAGE='/ai-open-world-game-maker',SNOW='Make it snow everywhere and turn th
 async function fresh(options,saved){
  const c=await browser.newContext(options),errors=[],posts=[],external=[],addresses=[];
  await c.addInitScript(saved=>{if(window!==top)return;localStorage.setItem('openworld.analytics.v1','off');for(const [k,v] of Object.entries(saved||{}))localStorage.setItem(k,v);},saved);
- let left=null;
+ let free=null;
  await c.route('**/*',async route=>{const r=route.request(),u=new URL(r.url());if(u.origin!==base){external.push(u.hostname);return route.abort();}
   addresses.push(r.url());
-  if(u.pathname==='/api/creation-allowance'&&left!==null)return route.fulfill({json:{enabled:true,remaining:left}});
+  if(u.pathname==='/api/creation-allowance'&&free)return route.fulfill({json:free});
   if(r.method()==='POST'&&u.pathname.startsWith('/api/'))posts.push({path:u.pathname,body:r.postData()?JSON.parse(r.postData()):null});
   return route.continue();});
  const p=await c.newPage();p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));
- return {c,p,errors,posts,external,addresses,chats:()=>posts.filter(x=>x.path.startsWith('/api/chat')),left(n){left=n}};
+ return {c,p,errors,posts,external,addresses,chats:()=>posts.filter(x=>x.path.startsWith('/api/chat')),free(answer){free=answer},left(n){free={enabled:true,remaining:n}}};
 }
-const go=p=>p.getByRole('button',{name:'Make my world'}),box=p=>p.locator('#wish');
+const go=p=>p.getByRole('button',{name:'Make my world'}),box=p=>p.locator('#wish'),rest=p=>p.locator('#wish-rest');
 async function layout(p,label){
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,label+' horizontal overflow');
  for(const b of await p.locator('main button:visible, main a.button:visible, main nav a:visible').all()){const r=await b.boundingBox();assert.ok(r.height>=44&&r.width>=44,label+' 44px target '+(await b.textContent()));}
@@ -33,6 +33,7 @@ for(const [width,options] of [[320,small],[375,phone],[1280,desktop]]){
  await p.evaluate(()=>scrollTo(0,0));
  if(width!==320)await p.screenshot({path:`qa/ai-open-world-game-maker/page-${width}.jpg`,type:'jpeg',quality:60,fullPage:true});
  assert.equal(await p.locator('#wish-again').isVisible(),false,'a new visitor has no world yet');
+ assert.equal(await rest(p).isVisible(),false,'nothing stands in the way of a wish');
  // An empty box says what to do and stays on the page.
  await go(p).click();assert.equal(await p.locator('#wish-note').textContent(),'Type a change first, or tap one of the ideas.');assert.equal(new URL(p.url()).pathname,PAGE);
  // An idea fills the box and can still be changed before it is sent.
@@ -58,13 +59,33 @@ for(const [width,options] of [[320,small],[375,phone],[1280,desktop]]){
  else{await p.keyboard.press('Enter');await p.keyboard.type('and fast');assert.equal(new URL(p.url()).pathname,PAGE,'Enter is a new line on a phone');await go(p).click();}
  await p.waitForURL(/\/v\/[a-f0-9-]+$/);
  assert.equal(t.chats().length,2);assert.equal(t.chats()[1].body.message,'Make the cars blue\nand fast');assert.equal(t.chats()[1].body.current_version_id,null,'starts from the base world');
- // The two free tries are used up: the text waits in the editor and nothing is sent.
- await p.goto(base+PAGE);await p.getByRole('button',{name:'A starry night'}).click();await go(p).click();
+ // The two free tries are used up: the page says so before anybody types, the text waits in the editor and nothing is sent.
+ await p.goto(base+PAGE);await rest(p).waitFor();assert.equal(await rest(p).textContent(),'No free try is left right now. The next one comes back in 24 hours. Meanwhile you can play the worlds that are ready.');
+ await layout(p,width+' none left');await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`qa/ai-open-world-game-maker/page-none-left-${width}.jpg`,type:'jpeg',quality:60});
+ await p.getByRole('button',{name:'A starry night'}).click();await go(p).click();
  await p.waitForURL('**/?preview=base');await p.locator('#ow-panel.ow-open').waitFor();
  assert.equal(await p.locator('#ow-input').inputValue(),'Make it night with lots of stars and a big moon.');
- assert.equal(await p.locator('#ow-toast').textContent(),'No free AI edit right now. Your text is in the editor.');
+ assert.equal(await p.locator('#ow-toast').textContent(),'No free AI edit right now. The next one comes back in 24 hours. Your text is in the editor.');
+ assert.match(await p.locator('#ow-included-status').textContent(),/^0 included attempts left\. The next one comes back in 24 hours\./);
  await p.waitForTimeout(700);await p.screenshot({path:`qa/ai-open-world-game-maker/none-left-${width}.jpg`,type:'jpeg',quality:60});
  assert.equal(t.chats().length,2);assert.deepEqual([t.errors,t.external],[[],[]]);await t.c.close();
+}
+for(const [width,options] of [[320,small],[375,phone],[1280,desktop]]){
+ // The free AI says no to everybody: the page says so before anybody types, and a wish can still be tried.
+ const t=await fresh(options),p=t.p,no='The free AI is paused right now, so nothing was changed. Playing stays free, and your own Anthropic key works at any time.';t.free({enabled:true,paused:true,remaining:2,next:null});
+ await t.c.route('**/api/chat',route=>{t.posts.push({path:'/api/chat'});return route.fulfill({status:503,json:{detail:no,code:'budget_paused',dispatched:false,included_remaining:2}});});
+ await p.goto(base+PAGE);await rest(p).waitFor();assert.equal(await rest(p).textContent(),'The free AI is paused right now, so a new world may not get made. Meanwhile you can play the worlds that are ready.');
+ await layout(p,width+' paused');if(width!==320)await p.screenshot({path:`qa/ai-open-world-game-maker/page-paused-${width}.jpg`,type:'jpeg',quality:60});
+ await rest(p).getByRole('link').click();await p.waitForURL('**/worlds');
+ // The game offers no edit by itself meanwhile, and the editor says why.
+ await p.goto(base+'/');await p.locator('#ow-fab').click();await p.locator('#ow-included-status',{hasText:'The free AI is paused right now, so an edit may not go through.'}).waitFor();
+ assert.equal(await p.locator('#ow-ideas').isVisible(),false,'no offer that cannot be kept');
+ await p.goto(base+PAGE);await box(p).fill('Make it rain');await go(p).click();await p.locator('#ow-ideas-title',{hasText:'That edit did not finish'}).waitFor();
+ assert.equal(t.chats().length,1);assert.equal(await p.locator('#ow-ideas-sub').textContent(),no);await p.locator('#ow-ideas-note',{hasText:'Your text stays in the editor.'}).waitFor();
+ await p.waitForTimeout(500);assert.equal(await p.locator('#ow-ideas-list').isVisible(),false,'no new offer below a no');assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ if(width!==320)await p.screenshot({path:`qa/ai-open-world-game-maker/paused-${width}.jpg`,type:'jpeg',quality:60});
+ await p.getByRole('button',{name:'Keep playing',exact:true}).click();await p.locator('#ow-ideas-pill').waitFor();assert.equal(await p.locator('#ow-input').inputValue(),'Make it rain');
+ assert.deepEqual([t.errors,t.external],[[],[]]);await t.c.close();
 }
 {// While Claude works, the visitor sees the progress over the running world.
  const t=await fresh(phone),p=t.p;t.left(2);let release;const held=new Promise(resolve=>{release=resolve});
@@ -85,5 +106,5 @@ for(const [width,options] of [[320,small],[375,phone],[1280,desktop]]){
 {// Without a script the page reads the same and its button opens the game, still without the text in the address.
  const c=await browser.newContext({...desktop,javaScriptEnabled:false}),p=await c.newPage();await p.goto(base+PAGE);await box(p).fill('secret wish');await go(p).click();await p.waitForURL(u=>u.pathname==='/');assert.equal(p.url().includes('secret'),false);await c.close();
 }
-console.log('World maker page: PASS at 320, 375 and 1280');
+console.log('World maker page: PASS at 320, 375 and 1280, also with no free try left and while the free AI is paused');
 }finally{await browser.close();}

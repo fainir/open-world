@@ -96,7 +96,7 @@ for(const [width,options] of [[375,phone],[1440,desktop]]){
   await p.locator('#ow-ideas-list button',{hasText:'Add a dragon'}).click();
   await p.locator('#ow-ideas-title',{hasText:'That edit did not finish'}).waitFor();
   assert.equal(await p.locator('#ow-ideas-sub').textContent(),'Shared beta budget is paused. Play stays free.');
-  assert.equal(await p.locator('#ow-ideas-note').textContent(),'The request stopped before generation.');
+  assert.equal(await p.locator('#ow-ideas-note').textContent(),'Your text stays in the editor.');
   assert.equal(await p.locator('#ow-ideas-left').isVisible(),false);
   assert.equal(await p.locator('#ow-ideas-list button').count(),4);await noOverflow(p,'375 failed');await p.screenshot({path:'qa/first-edit/failed-375.png'});
   const postsBeforePlay=t.posts.length;
@@ -116,7 +116,7 @@ for(const [width,options] of [[375,phone],[1440,desktop]]){
   await p.locator('#ow-ideas-title',{hasText:'Your version is ready'}).waitFor();await p.locator('#ow-ideas-left',{hasText:'1 free AI edit left'}).waitFor();
   const before=p.url();await p.locator('#ow-ideas-more').click();await p.locator('#ow-ideas-list button',{hasText:'Make it snow'}).click();await p.waitForURL(u=>u.href!==before);
   await p.locator('#ow-ideas-left',{hasText:'No free AI edits left right now'}).waitFor();
-  assert.equal(await p.locator('#ow-ideas-more').isVisible(),false);assert.match(await p.locator('#ow-ideas-note').textContent(),/come back 24 hours after use/);
+  assert.equal(await p.locator('#ow-ideas-more').isVisible(),false);assert.match(await p.locator('#ow-ideas-note').textContent(),/^The next one comes back in 24 hours\. You can keep playing/);
   await noOverflow(p,'375 none left');await p.screenshot({path:'qa/first-edit/none-left-375.png'});
   assert.deepEqual(t.errors,[]);assert.deepEqual(t.external,[]);await t.c.close();}
  // Disclose the key requirement before a visitor sends the first image edit.
