@@ -5,6 +5,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import test_security  # installs the existing disposable SQLite environment first
+
 from app.backend.answer_blocks import read_blocks, without_stray_ends
 from app.backend.game_security import game_response
 from app.backend.worlds import build_world, worlds
