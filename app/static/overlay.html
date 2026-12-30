@@ -288,8 +288,7 @@
 }
 #ow-ideas button:focus-visible{outline:3px solid #a9c6ff;outline-offset:2px}
 @media(max-height:500px){.ow-store-grid{max-height:none}}
-@media(max-height:500px){.ow-ideas-sub{display:none}.ow-ideas-card{top:56px}.ow-ideas-made{-webkit-line-clamp:4}}
-@media(max-height:500px){.ow-ideas-card:has(:is(#ow-ideas-keep-playing,#ow-ideas-again):not([hidden])) .ow-ideas-sub{display:block}}
+@media(max-height:500px){.ow-ideas-card:not(.ow-failed) .ow-ideas-sub{display:none}.ow-ideas-card{top:56px}.ow-ideas-made{-webkit-line-clamp:4}}
 @media(prefers-reduced-motion:reduce){.ow-ideas-bar span{transition:none}}
 /* A changed game may write anywhere on its picture, so our buttons stand in a bar above it, as on a shared page. The city itself leaves room for them. */
 #ow-game-container.ow-changed{box-sizing:border-box;padding-top:52px;background:#0b0e14;cursor:auto}
@@ -744,7 +743,7 @@ function discardPreviewChats(){
 }
 function renderFunding(){
   apiKeyInput.closest('.ow-apikey').hidden=funding.value!=='byok';
-  includedStatus.textContent=funding.value==='byok'?'Your Anthropic account pays for these requests. Included allowance is untouched.':includedReason||(!includedEnabled?'Included Claude creation is currently unavailable. Play stays free; using your own key is optional.':includedPaused?'The free AI is paused right now, so an edit may not go through. Play stays free; your own key is optional.':includedRemaining>0?includedRemaining+' included attempts left in the rolling 24-hour allowance. Text only; shared budget and size limits apply. No signup needed for a guest demo.':'0 included attempts left. '+nextFreeEdit()+' Play stays free; your own key is optional.');
+  includedStatus.textContent=funding.value==='byok'?'Your Anthropic account pays for these requests. Included allowance is untouched.':includedReason||(!includedEnabled?'Included Claude creation is currently unavailable. Play stays free; using your own key is optional.':includedRemaining>0&&includedPaused?'The free AI is paused right now, so an edit may not go through. Play stays free; your own key is optional.':includedRemaining>0?includedRemaining+' included attempts left in the rolling 24-hour allowance. Text only; shared budget and size limits apply. No signup needed for a guest demo.':'0 included attempts left. '+nextFreeEdit()+' Play stays free; your own key is optional.');
   const reference=previousEdit()?.id;
   $('ow-again').hidden=!sameWish()||funding.value!=='included'||includedRemaining<1||isProcessing;
   checkPrevious.hidden=funding.value!=='included'||!reference||isProcessing;
@@ -796,7 +795,7 @@ checkPrevious.onclick=async()=>{
 };
 async function refreshAllowance(){
   try{const response=await fetch('/api/creation-allowance',{headers:Auth.headers(),cache:'no-store'});if(!response.ok)throw Error();const data=await response.json();includedEnabled=data.enabled===true;includedPaused=data.paused===true;includedRemaining=Number(data.remaining)||0;includedNext=data.next||'';}
-  catch{includedEnabled=false;}
+  catch{} // a look that fails says nothing new: a phone that wakes up is often faster than its network
   renderFunding();syncIdeas();
 }
 funding.onchange=()=>{localStorage.setItem(SK.FUNDING,funding.value);includedReason='';renderFunding();renderIdeas();};
@@ -823,7 +822,7 @@ const IDEAS=[
 ];
 const IDEAS_PREF='ow_ideas_card',SHARE_PROMPT='ow_share_prompt',WHAT_IS_NEW=previewPrefix+'what_is_new';
 const ideasBox=$('ow-ideas'),ideasCard=$('ow-ideas-card'),ideasPill=$('ow-ideas-pill');
-let ideasMode=null,ideasCollapsed=false,ideasDetail='',ideasBudgetPaused=false,ideasTimer=null,ideasStarted=0,editSource='';
+let ideasMode=null,ideasCollapsed=false,failureSeen=Infinity,ideasDetail='',ideasBudgetPaused=false,ideasTimer=null,ideasStarted=0,editSource='';
 function readStore(store,key){try{return store.getItem(key)}catch{return null}}
 function writeStore(store,key,value){try{value===null?store.removeItem(key):store.setItem(key,value)}catch{}}
 function nextFreeEdit(){return 'The next one comes back '+(includedNext||'24 hours after use')+'.'}
@@ -873,6 +872,7 @@ function renderIdeas(){
   if(!ideasMode||(ideasMode==='ideas'&&!left)){ideasBox.hidden=true;return}
   ideasBox.hidden=false;ideasCard.hidden=ideasCollapsed;ideasPill.hidden=!ideasCollapsed;
   const busy=ideasMode==='working'||ideasMode==='done',ready=ideasMode==='ready',failed=ideasMode==='failed';
+  ideasCard.classList.toggle('ow-failed',failed); // the reason is read on every screen
   const paused=failed&&ideasBudgetPaused;
   const canTry=left&&includedRemaining>0&&!busy&&!ready;
   $('ow-ideas-title').textContent=busy?'Claude is editing your game':ready?'Your version is ready':failed?'That edit did not finish':'Change this game with words';
@@ -899,13 +899,14 @@ function renderIdeas(){
   else if(ideasMode==='ideas'&&canTry)pillSays('Try an edit \u00b7 '+freeEditsText(),'Try an edit');
   else if(ready)pillSays('Share your version','Share version');
   else if(failed&&canTry&&sameWish())pillSays('Try your wish again','Try again');
-  else if(left&&includedRemaining>0&&!paused)pillSays('\u2728 '+freeEditsText(),'\u2728 Try an edit');
+  else if(failed&&!failureSeen)pillSays('Your edit did not finish','Not finished');
+  else if(left&&includedRemaining>0)pillSays('\u2728 '+freeEditsText(),'\u2728 Try an edit');
   else pillSays('\u2728 Edit this game','\u2728 Edit this game');
 }
 function syncIdeas(){
   if(!ideasMode){
     if(readStore(sessionStorage,SHARE_PROMPT)===currentVersionId&&currentVersionId)ideasMode='ready';
-    else if((!sessionId||previewOnly||!localStorage.getItem(SK.VERSION))&&funding.value==='included'&&includedEnabled&&!includedPaused&&includedRemaining>0){ideasMode='ideas';ideasCollapsed=playOnHome||readStore(localStorage,IDEAS_PREF)==='collapsed';}
+    else if((!sessionId||previewOnly||!localStorage.getItem(SK.VERSION))&&funding.value==='included'&&includedEnabled&&includedRemaining>0){ideasMode='ideas';ideasCollapsed=ideasCollapsed||playOnHome||readStore(localStorage,IDEAS_PREF)==='collapsed';}
   }
   renderIdeas();
 }
@@ -916,6 +917,7 @@ function ideasWorking(){
 }
 function ideasEnded(failure,budgetPaused=false){
   clearInterval(ideasTimer);ideasTimer=null;
+  failureSeen=document.hidden||ideasMode&&ideasCollapsed?0:Date.now(); // 0: nobody has seen it yet
   if(!ideasMode)return;
   ideasMode=failure===null?'done':'failed';ideasDetail=failure||'';ideasBudgetPaused=budgetPaused;renderIdeas();
 }
@@ -933,7 +935,7 @@ $('ow-ideas-hide').onclick=collapseIdeas;
 $('ow-ideas-keep-playing').onclick=()=>{if(panelOpen)closePanel();collapseIdeas()};
 ideasPill.onclick=()=>{
   if(ideasMode==='ideas'&&includedRemaining>0)mp('edit_ideas_opened');
-  ideasCollapsed=false;renderIdeas();ideasCard.focus({preventScroll:true});
+  ideasCollapsed=false;failureSeen=failureSeen||Date.now();renderIdeas();ideasCard.focus({preventScroll:true});
 };
 $('ow-ideas-more').onclick=()=>{writeStore(sessionStorage,SHARE_PROMPT,null);ideasMode='ideas';renderIdeas();$('ow-ideas-list').querySelector('button')?.focus()};
 $('ow-ideas-share').onclick=async()=>{const button=$('ow-ideas-share');if(await handleShare(currentVersionId,button))writeStore(sessionStorage,SHARE_PROMPT,null)};
@@ -947,14 +949,24 @@ function startWaitingWish(){
   writeStore(sessionStorage,'ow_wish',null);
   input.value=wish;input.dispatchEvent(new Event('input'));
   const included=funding.value==='included',tooLong=wishTooLong();
-  // The card shows the progress and why a wish failed, also while no edit is offered because the free AI is paused.
-  if(included&&includedEnabled&&includedRemaining>0&&!tooLong){ideasMode=ideasMode||'ideas';sendMessage();return}
+  if(included&&includedEnabled&&includedRemaining>0&&!tooLong){sendMessage();return}
   openPanel();
   if(!tooLong)showToast(included?'No free AI edit right now. '+(includedNext?nextFreeEdit()+' ':'')+'Your text is in the editor.':'Your text is in the editor, ready to send.');
 }
 refreshAllowance().then(()=>{
   startWaitingWish();
-  if(remixing&&ideasBox.hidden)showToast('Remix: describe a change and it becomes your own copy.');
+  if(remixing&&ideasBox.hidden)showToast('Remix: describe a change and it becomes your own copy.'+(includedPaused&&funding.value==='included'?' The free AI is paused right now.':''));
+});
+// A tab that stayed open for hours says how things are now. Over a game that somebody plays an offer comes back as the small
+// button. Why a wish failed can be read for ten minutes after the visitor saw it.
+document.addEventListener('visibilitychange',async()=>{
+  if(document.hidden||isProcessing)return;
+  if(ideasBox.hidden&&document.activeElement===$('ow-game'))ideasCollapsed=true;
+  if(!failureSeen&&!(ideasMode&&ideasCollapsed))failureSeen=Date.now();
+  await refreshAllowance();
+  if(isProcessing||previousEdit()||recoveredEdit||!failureSeen||Date.now()-failureSeen<600000)return;
+  failureSeen=Infinity;includedReason='';renderFunding();
+  if(ideasMode==='failed'&&!wishAgain){ideasMode=null;syncIdeas();}
 });
 
 // ── Chat send ──
@@ -1057,7 +1069,7 @@ async function sendMessage(){
       if(included&&editViewer()===viewer){
         const unused=data.dispatched===true&&(data.code==='not_applied'||data.code==='invalid_result');
         includedReason=data.detail||'Included creation could not complete.';
-        budgetPaused=data.code==='budget_paused'&&data.dispatched===false;
+        budgetPaused=['budget_paused','profile_disabled'].includes(data.code)&&data.dispatched===false;
         if((unused||data.dispatched===false)&&previousEdit()?.id===body.request_id)sessionStorage.removeItem(previousEditKey);
         if(unused){
           wishAgain=message;

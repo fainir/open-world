@@ -434,6 +434,10 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
             beta.reserve(self.db, str(uuid.uuid4()), me, home, {})
         self.assertEqual((refused.exception.code, refused.exception.status, refused.exception.dispatched), ('daily_limit', 429, False))
         self.assertIn('The next one comes back in 4 hours.', str(refused.exception))
+        # Exactly when it comes back there is nothing left to wait for, and the message still is a sentence.
+        with patch.object(beta, 'next_try', return_value=None), self.assertRaises(beta.IncludedError) as refused:
+            beta.reserve(self.db, str(uuid.uuid4()), me, home, {})
+        self.assertIn('The next one comes back in 1 minute.', str(refused.exception))
         # Somebody else on the same connection has both own tries, but the connection has used its four.
         self.used(23.99, actor='c'*64)
         self.assertEqual((beta.allowance(self.db, 'd'*64, home), beta.next_try(self.db, 'd'*64, home)), (0, 'in 1 minute'))
@@ -454,16 +458,20 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
             def __enter__(self): return self
             def __exit__(self, *args): return False
             def read(self, size): return self.body
-        def ask(status, **body):
+        def ask(status, late=None, **body):
             request_id = str(uuid.uuid4())
             body = {'request_id': request_id, **body}
-            with patch.object(beta, 'build_opener', return_value=Gateway(status, body)):
+            def gateway(*handlers):
+                if late: clock[0] += 1; late(); clock[0] += 1  # meanwhile, before this answer comes
+                return Gateway(status, body)
+            with patch.object(beta, 'build_opener', side_effect=gateway):
                 try: return beta.generate('system', [{'role': 'user', 'content': 'request'}], request_id=request_id, actor='a'*64, network='b'*64)
                 except beta.IncludedError as error: return error
         no = lambda code, dispatched=False: {'ok': False, 'dispatched': dispatched, 'error': {'code': code}}
         yes = {'ok': True, 'dispatched': True, 'model': beta.MODEL, 'stop_reason': 'end_turn', 'content': [{'type': 'text', 'text': 'x'}]}
         async def page(): return (await self.client.get('/api/creation-allowance', headers=self.headers)).json()
-        with patch.dict(os.environ, {'OPENWORLD_INCLUDED_AI_ENABLED': '1', 'JWT_SECRET': 'a'*64}), patch.object(beta, 'paused_at', None):
+        clock = [1000.0]
+        with patch.dict(os.environ, {'OPENWORLD_INCLUDED_AI_ENABLED': '1', 'JWT_SECRET': 'a'*64}), patch.object(beta, 'refusals', None), patch.object(beta, 'time', SimpleNamespace(time=time.time, monotonic=lambda: clock[0])):
             self.assertEqual({k: (await page())[k] for k in ('enabled', 'paused', 'remaining', 'next')}, {'enabled': True, 'paused': False, 'remaining': 2, 'next': None})
             for status, answer in ((429, no('quota_exhausted')), (503, no('unavailable')), (401, no('invalid_signature')), (504, no('outcome_unknown', None)), (503, no('budget_paused', None))):
                 ask(status, **answer)
@@ -472,16 +480,40 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
                 error = ask(503, **no(code))
                 self.assertEqual((str(error), error.dispatched), (beta.PAUSED, False))
                 self.assertEqual({k: (await page())[k] for k in ('enabled', 'paused', 'remaining')}, {'enabled': True, 'paused': True, 'remaining': 2})
+                clock[0] += 1
                 ask(429, **no('quota_exhausted'))
                 self.assertTrue((await page())['paused'])  # says nothing about the others
                 self.assertEqual(ask(200, **yes).stop_reason, 'end_turn')
                 self.assertFalse((await page())['paused'], 'a wish got through')
-            ask(503, **no('budget_paused'))
+            ask(503, **no('budget_paused')); clock[0] += 1
             ask(502, **no('invalid_result', True))  # a bad answer is an answer
             self.assertFalse((await page())['paused'])
-            ask(503, **no('budget_paused'))
-            with patch.object(beta.time, 'monotonic', return_value=beta.time.monotonic() + beta.PAUSE_ENDS + 1):
-                self.assertFalse((await page())['paused'], 'offered again after a while, so somebody finds out')
+            # Running requests can hold the last money for a minute: one refusal is soon forgotten, another one right after it as well.
+            ask(503, **no('budget_paused')); clock[0] += 60
+            ask(503, **no('budget_paused')); clock[0] += 599
+            self.assertTrue((await page())['paused'])
+            clock[0] += 2
+            self.assertFalse((await page())['paused'], 'offered again, so somebody finds out')
+            # The next one is refused too, so this is no squeeze: now it counts for hours.
+            ask(503, **no('budget_paused')); clock[0] += 6 * 3600 - 1
+            self.assertTrue((await page())['paused'])
+            clock[0] += 2
+            self.assertFalse((await page())['paused'], 'offered again after hours')
+            ask(503, **no('budget_paused')); clock[0] += 1
+            ask(200, **yes)
+            ask(503, **no('budget_paused')); clock[0] += 601
+            self.assertFalse((await page())['paused'], 'an answer in between: it begins with one refusal again')
+            # The answer to a wish from before the refusal says nothing about now.
+            ask(200, late=lambda: ask(503, **no('budget_paused')), **yes)
+            self.assertTrue((await page())['paused'], 'refused while the other one was running')
+            # So two short squeezes with answers around them do not count for hours.
+            clock[0] += 700
+            ask(200, late=lambda: ask(503, **no('budget_paused')), **yes)
+            clock[0] += 590
+            self.assertTrue((await page())['paused'])
+            clock[0] += 20
+            self.assertFalse((await page())['paused'], 'only the last refusal has no answer behind it')
+            ask(503, **no('budget_paused')); clock[0] += 1; ask(200, **yes)
             for hours in (1, 2):
                 self.used(hours, actor=beta.actor_id(None, hashlib.sha256(self.guest.encode()).hexdigest()))
             self.assertEqual({k: (await page())[k] for k in ('remaining', 'next')}, {'remaining': 0, 'next': 'in 22 hours'})
