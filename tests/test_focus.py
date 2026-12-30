@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_security
-from app.backend.agent import GOOD_PLACES, NO_FIT, PATCH_BLOCK, SYSTEM_PROMPT, _locate_anchor, good_places, run_agent
+from app.backend.agent import GOOD_PLACES, NO_FIT, SYSTEM_PROMPT, _locate_anchor, good_places, run_agent
 from app.backend.database import SessionLocal, init_db
 from app.backend.focus import ALWAYS, LEAST, LIMIT, MARK, RULE, focus, spoken_words, unfold
 from app.backend.models import ChatMessage, ChatSession, GameVersion
@@ -158,13 +158,6 @@ class Focus(unittest.TestCase):
             self.assertLess(time.process_time() - start, 5, line[:20])
             self.assertEqual(unfold(view, hidden), world)
 
-    def test_an_answer_full_of_the_signs_of_an_edit_costs_no_time(self):
-        # One such answer of 5 KB held up every other visitor for six seconds.
-        for text in ('<<<SEARCH\n' * 300 + '===\n' * 600, '<<<SEARCH\nx\n' * 300 + '===\nx\n' * 600):
-            start = time.process_time()
-            self.assertEqual(PATCH_BLOCK.findall(text), [])
-            self.assertLess(time.process_time() - start, 2)
-
     def test_a_wish_about_the_screen_brings_the_whole_stylesheet(self):
         styles = self.game[self.game.index('<style>'):self.game.index('</style>')]
         for wish in ('change the color of the HUD', 'make the score text pink', 'move the health bar to the top', 'make the minimap round',
@@ -256,9 +249,10 @@ class FocusedEdit(unittest.TestCase):
                 self.assertEqual(saved, clean)
 
     def test_a_wish_for_another_start_needs_no_code(self):
-        result, saved, _ = self.edit('Let me start at the beach', '<start>beach</start>\n<description>You start at the beach.</description>')
-        self.assertEqual(saved, self.game.replace(START, start_lines('beach') + MARK_OF_THE_START))
-        self.assertEqual(result['description'], 'You start at the beach.')
+        for line in ('', '---\n'):
+            result, saved, _ = self.edit('Let me start at the beach', f'<start>beach</start>\n{line}<description>You start at the beach.</description>')
+            self.assertEqual(saved, self.game.replace(START, start_lines('beach') + MARK_OF_THE_START), line)
+            self.assertEqual(result['description'], 'You start at the beach.')
         # An answer in words that only begins with the line out of habit saves nothing, and neither does the start one has.
         for answer in ('<start>beach</start>\nI cannot do that.', '<start>same</start>\n<description>Nothing to do.</description>', '<start>air</start>\n<description>Nothing to do.</description>'):
             result, saved, _ = self.edit('Do something else', answer)

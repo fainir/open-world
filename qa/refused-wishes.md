@@ -23,6 +23,29 @@ Now and then Claude's answer cannot be saved: it stops at the limit of 8,000 tok
 
 `POST /api/chat/again` is the same handler as `/api/chat` with the same limits, so the request log shows how many people try again.
 
+## Slips around the code: since December 30, 2026 the wish comes true all the same
+
+On December 29 18 visitors sent their first wish. 10 got a game that a browser can read, 3 a game that stays black, 5 nothing; five of the 18 left without any working game. Of the 7 answers refused that day, 5 were refused because of the lines around the code. Whether the code itself fitted, nobody can know, because refused answers are not kept. The included AI answers without thinking first, and it slips there. What the 168 answers show that were saved until then (counted on the server, read-only, one sign for each kind of line, no word of a wish):
+
+| Slip | Seen | Before | Now |
+|---|---|---|---|
+| a second `===` in front of the end of a block | 5 | refused | read |
+| nothing behind the last block, because the description came first (every second answer now) | cannot be seen in saved answers, 2 refusals of that day fit | refused | read when the code is complete and every quoted line comes back in it |
+| the last line is missing in the middle | 3 | read | read, but no longer when a sentence stands there |
+| the last line is misspelt: `</>>>SEARCH` three times, `</<SEARCH`, `SEARCH` | 5 | **saved as game code, the game stays black** | read |
+| in front of the last line stands the end of something that nobody opened: `</description>`, 51 times `</parameter>` | 2 | **saved as game code, the game stays black** | dropped; with other text on the line the answer is refused |
+| later blocks without their first line | 2 | **10 of 11 blocks lost without a word, and 1 of 5** | read; the one with 11 blocks is refused, because its code also closes a script that it never opened |
+
+`app/backend/answer_blocks.py` gives every line one sign and reads the signs. A slip that leaves one reading is read, everything else is refused as a whole. The log then shows the signs, so the next slip can be learned: `[Edit] refused: its blocks cannot be read: S.=.=.s`.
+
+- Old and new reader over the 168 saved answers: 153 the same, 5 only the new one can read, 10 were saved wrongly before: 9 of them are read right now, 1 is refused.
+- Every change since December 24 was made once more with the new reader, 47 of them, and a browser's parser read the results: 7 saved games that stay black are fine now, no other one got worse.
+- Six games that four visitors made on December 29 hold such a line. They lose it while they are sent (`without_stray_ends` in `game_response`), the stored file never changes. Of all 172 changes that visitors saved since November this heals 5 and touches none of the 159 that were fine. The other 8 that no browser can read are older and miss more than a line.
+- 21,788 made-up answers with one or two random slips: the new reader takes 8,170 as they were meant (the old one 5,740) and saves 1,719 wrongly (the old one 3,574). 1,541 of those hold an unmarked sentence between two lines of code, 168 end early behind a line that looks complete.
+- 116 rules of the reader were taken away, one at a time: a test noticed each of them.
+- A line that can be no line of a game is never saved: signs alone, `<|endoftext|>`, a heading, the line of a patch, a tag of the answer or of a tool call, a closing tag that nobody opened, a comment that never ends. The whole answer is refused then. An unmarked sentence between two lines of code stays unseen: only a parser of the whole game can find it.
+- A model that thinks first makes none of these slips (5 of 5 answers to our own wishes were clean), so it cannot be used to look for them.
+
 ## Checks
 
 - `tests/test_included_ai.py`, `tests/test_focus.py`, `tests/test_first_edit.py`: the answer to the studio, the second try with its hint, the third one refused by the daily limit, a chat that was closed meanwhile, the log without words, the two lines in the city. Parts of the change were taken away one at a time; each time a test failed.

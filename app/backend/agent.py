@@ -10,6 +10,7 @@ from typing import Optional
 import anthropic
 from sqlalchemy.orm import Session
 
+from app.backend.answer_blocks import MARKS, read_blocks
 from app.backend.models import GameVersion, ChatMessage, ChatSession
 from app.backend.database import DATA_DIR
 from app.backend.focus import HIDDEN, LEAST, LIMIT, RULE, focus, spoken_words, unfold
@@ -392,19 +393,6 @@ def _minify_game_code(code: str) -> str:
     return "\n".join(out)
 
 
-# Models close a block with either word, and leave it empty when they delete.
-# Now and then they forget to close one. The next block or the closing tags then
-# end it; before, the next block's own lines were saved as game code.
-PATCH_START = re.compile(r"<<<SEARCH[ \t]*\n")
-PATCH_BLOCK = re.compile(
-    r"<<<SEARCH[ \t]*\n(?>(.*?)\n===[ \t]*\n)(.*?)"
-    r"(?:\n?>>>(?:SEARCH|REPLACE)\b|(?=\n?(?:<<<SEARCH[ \t]*\n|<(?:description|suggestions)>)))",
-    re.DOTALL,
-)
-# Lines that belong to the answer's format and never to a game.
-PATCH_MARK = re.compile(r"^[ \t]*(?:(?:<<<|>>>)[ \t]*[A-Z]{3,}.*|={3,}[ \t]*|`{3,}\w*[ \t]*)$", re.MULTILINE)
-
-
 # Why an answer was not used, for the person who typed the wish. The words also stay in the chat, where
 # the next try finds them and gets the matching line of NEXT_TRY. Never the reason itself: that is for the log.
 CUT_OFF = "Claude could not finish this change, so nothing was saved and your game is as it was. The next try makes a smaller version of it."
@@ -648,23 +636,20 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
     # The reply is the text blocks; Opus 5.5 puts a thinking block first.
     answer = "".join(block.text for block in response.content if block.type == "text")
     response_text = without_start(answer)
+    patches, shape = read_blocks(response_text)
+    if patches is None:
+        return refused(NO_FIT, f"its blocks cannot be read: {shape}")
     # "Let me start at the beach" needs no code: the name of the place is the whole change. The meadow is what most
     # answers name first, so there a missing block is a mistake, and so is a block that cannot be read.
     moved = (now is not None and named_place(answer) not in (None, now, "meadow")
-             and "<description>" in response_text and not PATCH_MARK.search(response_text))
+             and "<description>" in response_text and not MARKS.search(shape))
 
     # Apply SEARCH/REPLACE patches to the text Claude saw, then put the parts it did not see back
     new_code = game_code_for_prompt if hidden else game_code
-    patches = PATCH_BLOCK.findall(response_text)
-    if len(patches) != len(PATCH_START.findall(response_text)):
-        return refused(NO_FIT, f"{len(PATCH_START.findall(response_text))} blocks were opened and {len(patches)} can be read")
-
     if patches:
         if len(patches) > 100:
             return refused(NO_FIT, f"{len(patches)} blocks are too many")
         for number, (search_text, replace_text) in enumerate(patches, 1):
-            if PATCH_MARK.search(replace_text):
-                return refused(NO_FIT, f"block {number} of {len(patches)} holds a line of the answer's format")
             place = _locate_anchor(new_code, search_text, titles=bool(included_provider))
             if not place or hidden and any(m.start() < edge < m.end() for m in HIDDEN.finditer(new_code) for edge in place):
                 return refused(NO_FIT, f"block {number} of {len(patches)} quotes " + ("a part that was not shown" if place else

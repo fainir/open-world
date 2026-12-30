@@ -1,0 +1,199 @@
+"""An answer of the model is read completely or not at all, also when it slips in the lines around its code."""
+import re
+import time
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from app.backend.answer_blocks import read_blocks, without_stray_ends
+from app.backend.game_security import game_response
+from app.backend.worlds import build_world, worlds
+
+TAGS = '<description>A dragon flies over the city.</description>\n<suggestions>[]</suggestions>\n'
+ONE = '<<<SEARCH\nlet a=1;\n===\nconst dragon=1;\nlet a=1;\n>>>SEARCH\n'
+TWO = '<<<SEARCH\n// SKY\n===\nfly(dt);\n// SKY\n>>>SEARCH\n'
+PREFIX = 'ant' + 'ml:'  # some models write their tool calls with it
+FIRST, SECOND = ('let a=1;', 'const dragon=1;\nlet a=1;'), ('// SKY', 'fly(dt);\n// SKY')
+
+
+class AnswerBlocks(unittest.TestCase):
+    def test_every_slip_with_one_reading_gives_the_blocks_that_were_meant(self):
+        both = ONE + TWO
+        for name, answer in {
+            'as asked': both + TAGS,
+            'the description first': TAGS + both,
+            'a description of several lines': '<description>\nA dragon flies.\nIt is big.\n</description>\n<suggestions>[]</suggestions>\n' + both,
+            'a sentence between two blocks': 'Here it is.\n' + ONE + '\nNow the flight:\n' + TWO + TAGS,
+            'a quoted line in a sentence of its own': ONE + 'The line\nlet a=1;\nis still there.\n' + TWO + TAGS,
+            'the other word at the end': both.replace('>>>SEARCH', '>>>REPLACE') + TAGS,
+            'words behind the last line': both.replace('>>>SEARCH', '>>>>>>> REPLACE the sky') + TAGS,
+            'the signs of a merge': both.replace('<<<SEARCH', '<<<<<<< SEARCH').replace('===', '=======').replace('>>>SEARCH', '>>>>>>> REPLACE') + TAGS,
+            'all in a frame': '```\n' + both + '```\n' + TAGS,
+            'a sign too many': both.replace('<<<SEARCH', '<<<<SEARCH').replace('>>>SEARCH', '>>>>SEARCH') + TAGS,
+            'a rule behind every block': both.replace('>>>SEARCH\n', '>>>SEARCH\n===\n') + TAGS,
+            'lines of a text around the blocks': '---\n' + ONE + '...\n---\n' + TWO + '---\n' + TAGS,
+            'a title with a rule under it': 'The dragon\n===\n' + ONE + 'The flight\n===\n' + TWO + TAGS,
+            # The slips that saved answers really had.
+            'a second === before the end': both.replace('>>>SEARCH', '===\n>>>SEARCH') + TAGS,
+            'a second === as the end': both.replace('>>>SEARCH', '===') + TAGS,
+            'no last line before the next block': ONE.replace('>>>SEARCH\n', '\n\n') + TWO + TAGS,
+            'no last line before the description': ONE + TWO.replace('>>>SEARCH\n', '\n') + TAGS,
+            'half a tag in front of the last line': both.replace('>>>SEARCH', '</\n>>>SEARCH') + TAGS,
+            'signs in front of the last line': both.replace('>>>SEARCH', '</>>>SEARCH') + TAGS,
+            'and one more': both.replace('>>>SEARCH', '</>>>>SEARCH') + TAGS,
+            'a misspelt last line': both.replace('>>>SEARCH', '</<SEARCH') + TAGS,
+            'only the word as last line': both.replace('>>>SEARCH', 'SEARCH') + TAGS,
+            'a closing tag as last line': both.replace('>>>SEARCH', '</SEARCH>') + TAGS,
+            'the word and then the last line': both.replace('>>>SEARCH', 'SEARCH\n>>>SEARCH') + TAGS,
+            'the end of a description in front of the last line': both.replace('>>>SEARCH', '</description>\n>>>SEARCH') + TAGS,
+            'the ends of a tool call in front of the last line': both.replace('>>>SEARCH', '</parameter>\n' * 51 + '>>>SEARCH') + TAGS,
+            'the ends of a tool call as last line': both.replace('>>>SEARCH', '  </parameter>\n</invoke>\n</function_calls>') + TAGS,
+            'the end of a tool call as the very last line': (TAGS + both.replace('>>>SEARCH', '</invoke>')).strip(),
+            'the ends of a tool call with a prefix': both.replace('>>>SEARCH', '</' + PREFIX + 'parameter>\n</' + PREFIX + 'invoke>\n>>>SEARCH') + TAGS,
+            'the signs behind the word': both.replace('>>>SEARCH', 'SEARCH>>>') + TAGS,
+            'the word, a second === and the next block': both.replace('>>>SEARCH', 'SEARCH\n===') + TAGS,
+            'the word, a second === and the last line': both.replace('>>>SEARCH', 'SEARCH\n===\n>>>SEARCH') + TAGS,
+            'the last line behind the code': both.replace('\n>>>SEARCH', ' >>>SEARCH') + TAGS,
+            'the next first line behind the code': both.replace('\n>>>SEARCH\n<<<SEARCH', '<<<SEARCH') + TAGS,
+            'the description behind the code': (both + TAGS).replace('\n>>>SEARCH\n<desc', '<desc'),
+            'no first line behind another block': ONE + '\n' + TWO.replace('<<<SEARCH\n', '') + TAGS,
+            # Nothing stands behind the last block when the description came first.
+            'the answer ends without a last line': TAGS + both[:-len('>>>SEARCH\n')],
+            'the answer ends with a second ===': TAGS + both.replace('>>>SEARCH', '==='),
+            'the answer ends with the word': TAGS + both.replace('>>>SEARCH', 'REPLACE'),
+        }.items():
+            with self.subTest(name):
+                blocks, shape = read_blocks(answer)
+                self.assertEqual(blocks, [FIRST, SECOND], shape)
+
+    def test_what_has_no_single_reading_is_not_read_at_all(self):
+        for name, answer in {
+            'a rule in the middle of the code': ONE.replace('const dragon=1;\n', 'const dragon=1;\n===\n') + TAGS,
+            'no rule': ONE.replace('===\n', '') + TAGS,
+            'two first lines': '<<<SEARCH\n' + ONE + TAGS,
+            'no quote': '<<<SEARCH\n===\nconst dragon=1;\n>>>SEARCH\n' + TAGS,
+            'code behind the end': ONE + 'const more=1;\n>>>SEARCH\n' + TAGS,
+            'code and a rule behind the end': ONE + 'const more=1;\n===\n>>>SEARCH\n' + TAGS,
+            'code behind the end, and only the word': ONE + 'const more=1;\nSEARCH\n' + TAGS,
+            'an unknown last line': ONE.replace('>>>SEARCH', '<<<END') + TAGS,
+            'signs without a word': ONE.replace('>>>SEARCH', '>>>\n>>>SEARCH') + TAGS,
+            'a frame that ends in the code': '```\n' + ONE.replace('>>>SEARCH', '```') + TAGS,
+            'the only block has another first line': ONE.replace('<<<SEARCH', '<<<SEARCH the sky') + TAGS,
+            'a second block with another first line and no last one': ONE + TWO.replace('<<<SEARCH', '<<<SEARCH the sky').replace('>>>SEARCH\n', '') + TAGS,
+            'the word right under the rule': ONE.replace('===\n', '===\nREPLACE\n') + TAGS,
+            'the last line one line too early': ONE.replace('let a=1;\n>>>SEARCH\n', '>>>SEARCH\nlet a=1;\n') + TAGS,
+            # Without a last line the code has to be complete, or a sentence or an open bracket would stop the game.
+            'a sentence behind the code': ONE.replace('>>>SEARCH', '\nThe dragon flies over the city:') + TWO + TAGS,
+            'a sentence in brackets behind the code': ONE.replace('>>>SEARCH', 'Now the sky (press E to ride it)') + TWO + TAGS,
+            'a remark in brackets behind the code': ONE.replace('>>>SEARCH', '(it glows)') + TWO + TAGS,
+            'a sentence with a call behind the code': ONE.replace('>>>SEARCH', 'Now fly(dt) moves it') + TWO + TAGS,
+            'a sentence in front of the signs of a merge': ONE.replace('>>>SEARCH', 'Now the sky') + TWO.replace('<<<SEARCH', '<<<<<<< SEARCH') + TAGS,
+            'a sentence and the end of a description in the code': ONE.replace('>>>SEARCH', 'A dragon flies.</description>\n>>>SEARCH') + TWO + TAGS,
+            'a sentence that ends in a call': ONE.replace('>>>SEARCH', 'Now the loop calls fly(dt)') + TWO + TAGS,
+            'a bracket left open': ONE.replace('>>>SEARCH\n', 'function fly(){\n  up();\n') + TWO + TAGS,
+            # Where nothing follows either, the answer may have broken off. Without the quoted line the game would have lost it.
+            'no last line and no description': ONE.replace('>>>SEARCH\n', ''),
+            'nothing behind the rule at the very end': TAGS + '<<<SEARCH\nlet a=1;\n===\n',
+            'the quoted line does not come back at the very end': TAGS + '<<<SEARCH\nlet a=1;\n===\nscene.add(dragon);\n',
+            'one of two quoted lines does not come back at the very end': TAGS + '<<<SEARCH\nlet a=1;\nfly(dt);\n===\nlet a=2;\nscene.add(dragon);\n',
+            'it ends in the middle of a quoted line': TAGS + '<<<SEARCH\nlet a=1;\nfly(dt);\n===\nlet a=1;\nfly(dt);\nlet a=\n',
+            'only a similar name comes back at the very end': TAGS + '<<<SEARCH\nlet a=1;\n===\nlet about=1;\n',
+        }.items():
+            with self.subTest(name):
+                self.assertIsNone(read_blocks(answer)[0])
+
+    def test_a_line_that_can_be_no_code_is_never_saved(self):
+        lines = ['</>>>', '</>', '>>', '===>', '>>>;', '<<', '<< the sky', '==', '=', '**', '/', '\\', '<!--', '<<<search>>>', '[/SEARCH]', '---', '...', '->', '"', '#', '<|endoftext|>', '</END>', '</search>', '/* x */ </search>',
+                 '=== The sky ===', '```js here', '@@ -1,2 +3,4 @@', '</answer>', '</thinking>', '</code>', '</Description>', '</script>', '<function_calls>',
+                 '<parameter name="content">', f'<{PREFIX}invoke name="edit">', f'x=1;</{PREFIX}parameter>', 'x=1;</parameter>']
+        for line in lines:
+            for answer in (ONE.replace('>>>SEARCH', line + '\n>>>SEARCH'), ONE.replace('>>>SEARCH', line) + TWO, ONE.replace('const dragon', line + '\nconst dragon')):
+                self.assertIsNone(read_blocks(answer + TAGS)[0], line)
+        for signs in ('/', '=', '**', '\\', '"', '# ', '- '):
+            self.assertIsNone(read_blocks(ONE.replace('>>>SEARCH', signs + '>>>SEARCH') + TAGS)[0], signs)
+        # The log says what is wrong when the signs of the lines do not.
+        self.assertEqual([read_blocks(ONE.replace('>>>SEARCH', line + '\n>>>SEARCH'))[1] for line in ('</answer>', '<parameter name="a">')],
+                         ['S.=.s, a tag ends that nobody opened', 'S.=.s, a tag of the answer in the code'])
+
+    def test_new_code_may_open_and_close_tags(self):
+        for quote, code in (('</body>', '<div id="hud">\n<b>SEARCH</b>\n</div>\n</body>'), ('<p>A</p>', '<P>A</p>'), ('</div>\n</div>', '</div>\n<br>\n</div>'),
+                            ('let a=1;', "let a=1;\nhud.innerHTML='<b>'+a+'</b>';\nfor(let i=0;i<b.length;i++)b[i]>>=1;"), ('<div>', '<div class="a">'), ('<div>', '<div></div>'),
+                            ('</body>', '<!--\nThe sky\n-->\n</body>'), ('<!-- the\nsky -->', '<!-- a -->'), ('<!-- the', '<!-- a'), ('sky -->', 'dragon -->'), ('while(a-->0)', 'while(b-->0)'), ('while(a-->0)', 'while(a>0)')):
+            self.assertEqual(read_blocks(f'<<<SEARCH\n{quote}\n===\n{code}\n>>>SEARCH\n{TAGS}')[0], [(quote, code)])
+
+    def test_the_last_block_without_a_last_line_may_replace_what_it_quotes(self):
+        for quote, code in (('let a=1;', 'let  a = 2;'), ("showTip('Flying!')", "showTip('A dragon!')"), ('scene.fog=new THREE.Fog(1);', 'scene.fog=null;'),
+                            ('<h1>OPEN WORLD</h1>', '<h1>DRAGON WORLD</h1>'), ('// SKY', 'fly(dt);\n// SKY'), ('function up(x){', 'function up(x){\n  if(x)return;')):
+            self.assertEqual(read_blocks(f'{TAGS}<<<SEARCH\n{quote}\n===\n{code}\n')[0], [(quote, code)])
+
+    def test_a_second_rule_ends_the_code_whatever_it_looks_like(self):
+        self.assertEqual(read_blocks(f'<<<SEARCH\nlet a=1;\n===\nlet a=2; // the dragon\n===\n{TAGS}')[0], [('let a=1;', 'let a=2; // the dragon')])
+
+    def test_a_block_without_new_code_deletes(self):
+        for end in ('>>>SEARCH\n', '>>>REPLACE\n', '===\n>>>SEARCH\n', ''):
+            self.assertEqual(read_blocks('<<<SEARCH\n<p>GONE</p>\n===\n' + end + ONE + TAGS)[0], [('<p>GONE</p>', ''), FIRST], end)
+        # A line that opens a bracket does not go without a word, nor does a line whose block has no first line.
+        self.assertIsNone(read_blocks('<<<SEARCH\nfunction up(x){\n===\n' + ONE + TAGS)[0])
+        self.assertIsNone(read_blocks(ONE + 'let b=2;\n===\n>>>SEARCH\n' + TAGS)[0])
+
+    def test_code_that_only_resembles_a_mark_stays_code(self):
+        for line in ('// SEARCH', '  >>> 0;', 'SEARCH: 1,', "const search='<<<';", '// ====', 'a===b', '<search>', '/>', '>', '//', '*/', '// END', '<!-- END -->', '=> 1', '"end",', '["end"],'):
+            code = f'const hash=(a*31)\n{line}\nlet a=1;'
+            self.assertEqual(read_blocks(f'<<<SEARCH\nlet a=1;\n===\n{code}\n>>>SEARCH\n{TAGS}')[0], [('let a=1;', code)], line)
+        # A button that says SEARCH, with and without the last line. And a tag in front of the last line on the same line.
+        code = '<button>\nSEARCH\n</button>\n</body>'
+        for end in ('\n>>>SEARCH\n', '\n', '>>>SEARCH\n', ' >>>SEARCH\n'):
+            self.assertEqual(read_blocks(f'<<<SEARCH\n</body>\n===\n{code}{end}{TAGS}')[0], [('</body>', code)], end)
+
+    def test_an_answer_in_words_has_no_blocks(self):
+        for answer in ('I cannot do that.', TAGS, 'Your plan\n=========\nA dragon.', ''):
+            self.assertEqual(read_blocks(answer)[0], [], answer)
+
+    def test_the_shape_has_a_sign_for_every_kind_of_line_and_no_word(self):
+        answer = 'SECRET\n' + ONE.replace('>>>SEARCH', '===\nSECRET\n<<<SECRET\n<<<END SECRET\n<<<REPLACE SECRET\nSEARCH\n>>>SEARCH SECRET') + '```secret\n' + TAGS
+        self.assertEqual(read_blocks(answer), (None, '.S.=.=.?ERmsFTT'))
+        self.assertLess(len(read_blocks('>>>SEARCH\n' * 5000)[1]), 400)
+
+    def test_empty_lines_around_a_quote_do_not_belong_to_it(self):
+        # "// SKY" and an empty line, replaced by a text that ends with "// SKY", made a comment of the next line of the game.
+        for quote in ('\n  // SKY', '  // SKY\n', '\n \n  // SKY\n\t\n'):
+            self.assertEqual(read_blocks(f'<<<SEARCH\n{quote}\n===\n  fly(dt);\n  // SKY\n>>>SEARCH\n')[0], [('  // SKY', '  fly(dt);\n  // SKY')])
+        self.assertEqual(read_blocks('<<<SEARCH\na();\n\nb();\n===\n\nc();\n\n>>>SEARCH\n')[0], [('a();\n\nb();', '\nc();\n')])
+
+    def test_every_edit_of_the_ready_made_worlds_is_read(self):
+        worlds = sorted((Path(__file__).parents[1] / 'app' / 'worlds').glob('*.txt'))
+        self.assertGreater(len(worlds), 11)
+        for path in worlds:
+            edits = path.read_text(encoding='utf-8').partition('\n\n')[2]
+            plain = re.findall('<<<SEARCH\n+(.*?)\n+===\n(.*?)\n>>>SEARCH', edits, re.DOTALL)
+            self.assertTrue(read_blocks(edits)[0] == plain, path.name)
+
+    def test_a_game_that_was_saved_with_a_stray_end_is_sent_without_it(self):
+        city = (Path(__file__).parents[1] / 'index.html').read_text(encoding='utf-8')
+        good, line = game_response(Path(__file__).parents[1] / 'index.html').body, 'let introTime=0;\n'
+        self.assertEqual(city.count(line), 1)
+        with TemporaryDirectory() as directory:
+            file = Path(directory) / 'world.html'
+            for ends in ('</\n', '</description>\n', '  </parameter>\n' * 51):
+                file.write_text(city.replace(line, line + ends), encoding='utf-8')
+                self.assertTrue(game_response(file).body == good, ends[:20])
+                self.assertEqual(file.read_text(encoding='utf-8'), city.replace(line, line + ends))
+        for world in worlds():
+            html = build_world(world, city)
+            self.assertTrue(without_stray_ends(html) == html, world['slug'])
+
+    def test_no_answer_holds_up_the_server(self):
+        # One answer of 5 KB full of these signs once held up every other visitor for six seconds.
+        for text in ('<<<SEARCH\n' * 300 + '===\n' * 600, '<<<SEARCH\nx\n' * 300 + '===\nx\n' * 600, '<<<SEARCH\n' + 'x\n' * 20000, '<<<SEARCH\n' + '\n' * 20000,
+                     ONE + 'x\n\n' * 10000, 'x\n>>>SEARCH\n' * 10000, 'x' + ' ' * 100000, '<' * 100000, 'x SEARCH ' * 10000, '<<<SEARCH\nx\n===\nx' + '\n' * 60000 + 'x',
+                     '<<<SEARCH\nx\n===\n' + 'SEARCH\n' * 15000 + 'x', ONE + 'x\n===\n' * 15000,
+                     TAGS + '<<<SEARCH\nx\n===\n' + 'a(b)' * 30000 + 'x', TAGS + '<<<SEARCH\n' + 'x\n' * 30000 + '===\n' + 'y\n' * 30000, TAGS + ONE + 'a(' * 60000,
+                     TAGS + '<<<SEARCH\n' + 'ab\n' * 20000 + '===\n' + 'aa\n' * 20000 + 'ab\n',
+                     '<<<SEARCH\nx\n===\n' + '<b></i>' * 15000 + '\n>>>SEARCH\n', '=' * 100000 + 'x', '<' * 50000 + '=' * 50000 + 'x', ONE + 'x\n' * 60000):
+            start = time.process_time()
+            read_blocks(text)
+            self.assertLess(time.process_time() - start, 1, text[:30])
+
+
+if __name__ == '__main__':
+    unittest.main()
