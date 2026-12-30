@@ -634,9 +634,9 @@ async def api_chat(req: ChatRequest, request: Request, db: Session = Depends(get
 def creation_allowance(request: Request, db: Session = Depends(get_db), user: Optional[User] = Depends(get_current_user_optional)):
     try:
         actor, network = included_ai.identities(request, user, guest_hash(request) or 'unsecured')
-        enabled, remaining = included_ai.ready(), included_ai.allowance(db, actor, network)
-    except included_ai.IncludedError:enabled, remaining = False, 0
-    return JSONResponse({'enabled': enabled, 'remaining': remaining,
+        enabled, remaining, wait = included_ai.ready(), included_ai.allowance(db, actor, network), included_ai.next_try(db, actor, network)
+    except included_ai.IncludedError:enabled, remaining, wait = False, 0, None
+    return JSONResponse({'enabled': enabled, 'paused': included_ai.paused(), 'remaining': remaining, 'next': wait,
         'daily_limit': included_ai.ACTOR_LIMIT, 'shared_availability': True, 'text_only': True},
         headers={'Cache-Control': 'no-store'})
 
