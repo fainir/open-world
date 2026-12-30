@@ -35,7 +35,8 @@ h3+p{margin-top:0}
 .go:hover{background:#fff;border-color:#fff}
 .maker p{margin:12px 0 0;font-size:14px}
 .maker #wish-note{color:#e8edf6;font-size:15px}
-.maker #wish-note:empty{display:none}
+.maker #wish-note:empty,.maker #wish-rest:empty{display:none}
+.maker #wish-rest{margin:0 0 16px;padding:10px 14px;background:#1f2f4d;border-left:4px solid #a9c4ff;border-radius:0 8px 8px 0;color:#e8edf6;font-size:15px}
 p a{display:inline;min-height:0;min-width:0}
 .worlds{display:grid;grid-template-columns:1fr 1fr;gap:24px 20px;margin:16px 0}
 .worlds figure{margin:0}
@@ -77,6 +78,7 @@ nav{gap:0 24px}
 <p class="lede">Type what you want to see. AI changes a finished 3D open world for you, and your own version opens in this browser. No code, no account, no download.</p>
 
 <form class="maker" id="make" action="/" method="get">
+<p id="wish-rest" role="status"></p>
 <label for="wish">What do you want in your world?</label>
 <textarea id="wish" rows="3" aria-describedby="wish-note wish-facts" placeholder="For example: make it night with lots of stars and a big moon"></textarea>
 <div class="ideas" role="group" aria-label="Ideas to start with">
