@@ -29,6 +29,7 @@ class WorldFiles(unittest.TestCase):
         self.assertGreaterEqual(len(ready.worlds()), 8)
         for world in ready.worlds():
             with self.subTest(world=world['slug']):
+                self.assertEqual(len(world['edits']), (ready.FOLDER / f"{world['slug']}.txt").read_text(encoding='utf-8').count('<<<SEARCH\n'))
                 html = ready.build_world(world, CITY)
                 self.assertIn(f"<title>{world['title']}</title>", html)
                 self.assertIn(f"<h1>{world['title'].upper()}</h1>", html)

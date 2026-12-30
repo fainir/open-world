@@ -16,13 +16,14 @@ from functools import lru_cache
 from html import escape
 from pathlib import Path
 
-from .agent import DEFAULT_GAME_PATH, PATCH_BLOCK
+from .agent import DEFAULT_GAME_PATH
 from .models import ChatSession, GameVersion
 
 FOLDER = Path(__file__).resolve().parents[1] / 'worlds'
 STATIC = Path(__file__).resolve().parents[1] / 'static'
 PAGE = STATIC / 'worlds.html'
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)*')
+EDIT = re.compile('<<<SEARCH\n(.*?)\n===\n(.*?)\n>>>SEARCH', re.DOTALL)  # as qa/make-world.py writes it
 
 
 def read_world(path):
@@ -30,7 +31,7 @@ def read_world(path):
     head, _, edits = path.read_text(encoding='utf-8').partition('\n\n')
     lines = [line.partition(': ')[::2] for line in head.splitlines()]
     world = {'slug': path.stem, 'typed': [value for key, value in lines if key == 'typed'],
-             'edits': PATCH_BLOCK.findall(edits), **{key: value for key, value in lines if key != 'typed'}}
+             'edits': EDIT.findall(edits), **{key: value for key, value in lines if key != 'typed'}}
     if not SLUG.fullmatch(path.stem) or not world['typed'] or not world['edits'] or not all(world.get(key) for key in ('title', 'about', 'picture', 'place')):
         raise ValueError(f'{path.name} is not a complete world')
     return world

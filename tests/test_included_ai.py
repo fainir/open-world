@@ -96,12 +96,34 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.status_code, 200, result.text)
         self.assertEqual(saved, '<body><p>NEW</p></body>')
 
+    async def test_a_slip_around_the_code_does_not_cost_the_wish(self):
+        source = '<script>\nlet introTime=0;\nfunction update(dt){\n  // SKY\n}\n</script>'
+        built = '<script>\nfunction fly(dt){}\nlet introTime=0;\nfunction update(dt){\n  fly(dt);\n  // SKY\n}\n</script>'
+        tags = '<description>A dragon flies.</description>\n<suggestions>["Make it red"]</suggestions>\n'
+        first = '<<<SEARCH\nlet introTime=0;\n===\nfunction fly(dt){}\nlet introTime=0;\n'
+        second = '  // SKY\n===\n  fly(dt);\n  // SKY\n'
+        for name, text in {
+            # On December 29, 2026 three of seven refused wishes had a rule too many and two no last line behind their last block.
+            'a second rule': tags + first + '===\n>>>SEARCH\n<<<SEARCH\n' + second + '===\n>>>SEARCH',
+            'the answer ends with the code': tags + first + '>>>SEARCH\n<<<SEARCH\n' + second,
+            # Before, the call of a function was lost here without a word, or the function that is called.
+            'the second block has no first line': first + '>>>SEARCH\n\n' + second + '>>>SEARCH\n' + tags,
+        }.items():
+            with self.subTest(name):
+                self.payload['request_id'] = str(uuid.uuid4()); self.db.query(IncludedCreation).delete(); self.db.commit()
+                result, saved, _ = await self.edit(source, text)
+                self.assertEqual(result.status_code, 200, result.text)
+                self.assertEqual(saved, built)
+                self.assertEqual((result.json()['description'], result.json()['suggestions']), ('A dragon flies.', ['Make it red']))
+
     async def test_an_answer_that_cannot_be_read_completely_is_never_saved(self):
         for text in [
             '<<<SEARCH\nOLD\n===\nNEW\n>>>SEARCH\n<<<SEARCH\n</body>\n===\n<p>Never closed</p></body>\nI added a line.',
             '<<<SEARCH\nOLD\n===\nNEW\n<<<END\n>>>SEARCH',
             '<<<SEARCH\nOLD\n===\nNEW\n===\nNEWER\n>>>SEARCH',
             '```\n<<<SEARCH\nOLD\n===\nNEW\n```\n<description>New words.</description>',
+            '<<<SEARCH\nOLD\n===\nNEW\n>>>SEARCH\nMORE\n>>>SEARCH\n<description>New words.</description>',
+            '<description>New words.</description>\n<<<SEARCH\nOLD\n===\nNEW\nThat is all.',
         ]:
             self.payload['request_id'] = str(uuid.uuid4());self.db.query(IncludedCreation).delete();self.db.commit()
             result, saved, _ = await self.edit('<body>OLD</body>', text)
@@ -289,9 +311,9 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
     async def test_the_log_of_a_refused_answer_has_sizes_and_no_words(self):
         told = {
             '<<<SEARCH\n// ══════════════ PARTICLES ══════════════ WORDS_OF_A_VISITOR\n===\nNEW\n>>>SEARCH': 'no single place: 1 lines, ',
-            '<<<SEARCH\nOLD\n===\nWORDS_OF_A_VISITOR\n===\n>>>SEARCH': "holds a line of the answer's format",
+            '<<<SEARCH\nOLD\n===\nWORDS_OF_A_VISITOR\n===\n<<<WORDS_OF_A_VISITOR\n>>>SEARCH': 'its blocks cannot be read: S.=.=?s',
             '<<<SEARCH\nOLD\n===\nOLD\n>>>SEARCH\n<description>WORDS_OF_A_VISITOR</description>': '1 blocks change nothing',
-            '<<<SEARCH\nWORDS_OF_A_VISITOR': '1 blocks were opened and 0 can be read',
+            '<<<SEARCH\nWORDS_OF_A_VISITOR': 'its blocks cannot be read: S.',
         }
         for text, why in told.items():
             self.db.query(IncludedCreation).delete(); self.db.commit()
