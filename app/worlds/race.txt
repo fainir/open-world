@@ -1,5 +1,6 @@
 title: Race day
 about: Get into the race car and drive three laps against three rivals. Two big ramps stand on the track, and a clock shows your best lap.
+search: free 3D car racing game online
 picture: Four cars, red, green, blue and yellow, race up a big yellow ramp on a black track
 place: 9
 typed: add a race track on the grass with three rival cars, checkpoints and a lap timer

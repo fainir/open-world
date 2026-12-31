@@ -58,10 +58,10 @@ class WorldFiles(unittest.TestCase):
 
     def test_the_words_of_a_world_are_fit_for_the_page(self):
         found = ready.worlds()
-        for key in ('slug', 'title', 'place', 'about', 'picture'):
+        for key in ('slug', 'title', 'place', 'about', 'search', 'picture'):
             self.assertEqual(len({world[key] for world in found}), len(found), key)
         for world in found:
-            words = ' '.join([world['title'], world['about'], world['picture'], *world['typed']])
+            words = ' '.join([world['title'], world['about'], world['search'], world['picture'], *world['typed']])
             with self.subTest(world=world['slug']):
                 self.assertLessEqual(len(world['title']), 40)
                 self.assertGreater(len(world['picture']), 30)
@@ -206,6 +206,27 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((int.from_bytes(sent.content[start + 2:start + 4], 'big'), int.from_bytes(sent.content[start:start + 2], 'big')), (1200, 630))
         for other in ('a-world-of-a-visitor', '../worlds/dragon', 'Dragon', ''):
             self.assertIsNone(ready.share_picture(other))
+
+    async def test_a_world_can_be_found_by_what_people_search_for(self):
+        # Until January 2027 the only words on these pages were names such as "Race day", and no search ever showed one.
+        main._add_worlds()
+        listed = (await self.client.get('/sitemap.xml')).text
+        for world in ready.worlds():
+            with self.subTest(world=world['slug']):
+                path, heading = f"/shared/{world['slug']}", f"{world['title']}: {world['search']}"
+                self.assertRegex(world['search'], r'^free 3D [a-z ]+ game online$')
+                self.assertLessEqual(len(heading), 60)
+                page = (await self.client.get(path)).text
+                self.assertEqual(re.findall(r'<title>(.*?)</title>', page), [heading])
+                self.assertEqual(re.findall(r'<h1[^>]*>(.*?)</h1>', page), [heading])
+                self.assertIn(f"<loc>{PAGE.removesuffix('/worlds')}{path}</loc>", listed)
+                story = re.search(r'<noscript>.*?</noscript>', page, re.DOTALL)[0]
+                for words in (heading, world['about'], *world['typed']):
+                    self.assertIn(escape(words), story)
+                for link in re.findall(r'href="([^"]+)"', story):
+                    self.assertEqual((await self.client.get(link)).status_code, 200, link)
+        for other in ('a-world-of-a-visitor', '../worlds/dragon', 'Dragon', '', None):
+            self.assertIsNone(ready.page_words(other))
 
     async def test_the_pages_for_drivers_and_pilots_lead_to_worlds_that_open(self):
         main._add_worlds()

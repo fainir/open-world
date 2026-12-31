@@ -1,5 +1,6 @@
 title: Football field
 about: Blue plays against red, and you play for blue. Walk into the ball to kick it, and shoot at the far goal. The board counts the goals of both teams.
+search: free 3D soccer game online
 picture: A player in white between players in blue and red on a green football field, the ball rolls ahead of them
 place: 14
 typed: add a football field with players

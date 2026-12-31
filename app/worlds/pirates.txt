@@ -1,5 +1,6 @@
 title: Pirate ship
 about: A giant pirate ship stands on the beach and fires its cannons at you. Find the three treasure chests in the sand, or shoot until the ship sinks.
+search: free 3D pirate game online
 picture: A giant brown pirate ship with black sails and a white skull towers over a small player on a white beach
 place: 10
 typed: put a giant pirate ship at the beach that shoots cannonballs at me

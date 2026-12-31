@@ -1,5 +1,6 @@
 title: Giant robot
 about: A robot taller than the houses fires at you. Shoot it until its health bar is empty and it falls. Five seconds later it stands up again.
+search: free 3D robot boss fight game online
 picture: A giant dark blue robot with orange eyes stands on a meadow in front of a small player
 place: 11
 typed: add a giant robot that attacks me

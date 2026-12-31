@@ -17,6 +17,7 @@ from html import escape
 from pathlib import Path
 
 from .agent import DEFAULT_GAME_PATH
+from .game_security import without_script
 from .models import ChatSession, GameVersion
 
 FOLDER = Path(__file__).resolve().parents[1] / 'worlds'
@@ -27,12 +28,12 @@ EDIT = re.compile('<<<SEARCH\n(.*?)\n===\n(.*?)\n>>>SEARCH', re.DOTALL)  # as qa
 
 
 def read_world(path):
-    """The header lines (title, about, picture, typed), then the edits in the editor's own format."""
+    """The header lines (title, about, search, picture, typed), then the edits in the editor's own format."""
     head, _, edits = path.read_text(encoding='utf-8').partition('\n\n')
     lines = [line.partition(': ')[::2] for line in head.splitlines()]
     world = {'slug': path.stem, 'typed': [value for key, value in lines if key == 'typed'],
              'edits': EDIT.findall(edits), **{key: value for key, value in lines if key != 'typed'}}
-    if not SLUG.fullmatch(path.stem) or not world['typed'] or not world['edits'] or not all(world.get(key) for key in ('title', 'about', 'picture', 'place')):
+    if not SLUG.fullmatch(path.stem) or not world['typed'] or not world['edits'] or not all(world.get(key) for key in ('title', 'about', 'search', 'picture', 'place')):
         raise ValueError(f'{path.name} is not a complete world')
     return world
 
@@ -88,6 +89,21 @@ def share_picture(share_slug):
     path = FOLDER / f'{share_slug}.txt'
     if SLUG.fullmatch(share_slug) and path.is_file():
         return f'/static/worlds/{share_slug}-card.jpg', read_world(path)['picture']
+
+
+def page_words(share_slug):
+    """Heading of one of these worlds' own page, its name and the words people look for such a game with, and its story
+    for a browser without scripts. None for everybody else's games: what they typed is theirs."""
+    world = next((world for world in worlds() if world['slug'] == share_slug), None)
+    if world:
+        heading = escape(f"{world['title']}: {world['search']}")
+        typed = ''.join(f'<li>{escape(line)}</li>' for line in world['typed'])
+        return heading, without_script(
+            f'<h2>{heading}</h2><p>{escape(world["about"])}</p>'
+            '<p>This page needs JavaScript. Switch it on to play, without an account and with nothing to install. Then you can also '
+            'type your own change: Claude, an AI, edits the game, and a limited number of edits is free.</p>'
+            f'<h2>We typed this to make it</h2><ol>{typed}</ol>'
+            '<p><a href="/worlds">More worlds to play</a><br><a href="/ai-open-world-game-maker">Make your own world</a></p>')
 
 
 def list_picture(share_slug):
