@@ -11,10 +11,11 @@
   function say(text) {
     if (text === said) return;
     said = text; rest.textContent = '';
+    form.classList.toggle('resting', !!text); // then the ready worlds are the main button
     if (!text) return;
     var worlds = document.createElement('a');
-    worlds.href = '/worlds'; worlds.textContent = 'play the worlds that are ready';
-    rest.append(text + ' Meanwhile you can ', worlds, '.');
+    worlds.href = '/worlds'; worlds.textContent = 'Play a world that is ready';
+    rest.append(text + ' ', worlds);
   }
   function look() {
     if (document.hidden) return;

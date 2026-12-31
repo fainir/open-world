@@ -625,9 +625,12 @@ class SigningAndQuota(unittest.TestCase):
         init_db()
         with SessionLocal() as db:
             db.query(IncludedCreation).delete();db.commit()
-            for i in range(4):
+            for i in range(beta.REFUSED_LIMIT):
                 db.add(IncludedCreation(id=str(uuid.uuid4()),actor='refused-actor',network='refused-network',payload_hash=str(i),status='rejected'));db.commit()
-                self.assertEqual(beta.allowance(db,'refused-actor','refused-network'),min(2,3-i))
+                self.assertEqual(beta.allowance(db,'refused-actor','refused-network'),min(2,beta.REFUSED_LIMIT-1-i))
+            self.assertEqual(beta.allowance(db,'somebody-else','refused-network'),0)
+            with self.assertRaises(beta.IncludedError):beta.reserve(db,str(uuid.uuid4()),'somebody-else','refused-network',{})
+            self.assertEqual(beta.allowance(db,'refused-actor','other-network'),2)
 
     def test_atomic_daily_reservations(self):
         from concurrent.futures import ThreadPoolExecutor
