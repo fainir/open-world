@@ -460,8 +460,10 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
         with patch.object(beta, 'next_try', return_value=None), self.assertRaises(beta.IncludedError) as refused:
             beta.reserve(self.db, str(uuid.uuid4()), me, home, {})
         self.assertIn('The next one comes back in 1 minute.', str(refused.exception))
-        # Somebody else on the same connection has both own tries, but the connection has used its four.
+        # Somebody else on the same connection has both own tries, but the connection has used its four. The refused one is none of them.
         self.used(23.99, actor='c'*64)
+        self.assertEqual((beta.allowance(self.db, 'd'*64, home), beta.next_try(self.db, 'd'*64, home)), (1, None))
+        self.used(2, actor='c'*64)
         self.assertEqual((beta.allowance(self.db, 'd'*64, home), beta.next_try(self.db, 'd'*64, home)), (0, 'in 1 minute'))
         # When both ceilings are reached, the later one counts.
         self.assertEqual(beta.next_try(self.db, me, home), 'in 4 hours')
@@ -625,9 +627,12 @@ class SigningAndQuota(unittest.TestCase):
         init_db()
         with SessionLocal() as db:
             db.query(IncludedCreation).delete();db.commit()
-            for i in range(4):
+            for i in range(beta.REFUSED_LIMIT):
                 db.add(IncludedCreation(id=str(uuid.uuid4()),actor='refused-actor',network='refused-network',payload_hash=str(i),status='rejected'));db.commit()
-                self.assertEqual(beta.allowance(db,'refused-actor','refused-network'),min(2,3-i))
+                self.assertEqual(beta.allowance(db,'refused-actor','refused-network'),min(2,beta.REFUSED_LIMIT-1-i))
+            self.assertEqual(beta.allowance(db,'somebody-else','refused-network'),0)
+            with self.assertRaises(beta.IncludedError):beta.reserve(db,str(uuid.uuid4()),'somebody-else','refused-network',{})
+            self.assertEqual(beta.allowance(db,'refused-actor','other-network'),2)
 
     def test_atomic_daily_reservations(self):
         from concurrent.futures import ThreadPoolExecutor

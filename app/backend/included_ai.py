@@ -21,6 +21,7 @@ from app.backend.agent import CUT_OFF
 
 ACTOR_LIMIT = 2
 IP_LIMIT = 4
+REFUSED_LIMIT = 12  # wishes of one connection that never reached the AI: each stores a copy of the game
 MAX_CONTEXT_BYTES = 768 * 1024
 MAX_OUTPUT = 8000
 MODEL = 'claude-haiku-5-5'
@@ -78,11 +79,12 @@ def identities(request, user, guest):
 
 def counted(db, actor, network):
     recent = db.query(IncludedCreation.created_at).filter(IncludedCreation.created_at >= datetime.utcnow() - DAY)
-    # A proven no-dispatch result releases the actor's funded allowance. The
-    # independent network abuse ceiling still counts submitted attempts, bounding
-    # repeated paused-budget requests and their private session/file storage.
+    # A proven no-dispatch result costs neither the visitor nor the connection a
+    # free try. It has its own, higher ceiling, which bounds repeated
+    # paused-budget requests and their private session/file storage.
     return ((ACTOR_LIMIT, recent.filter(IncludedCreation.actor == actor, IncludedCreation.status != 'rejected')),
-            (IP_LIMIT, recent.filter(IncludedCreation.network == network)))
+            (IP_LIMIT, recent.filter(IncludedCreation.network == network, IncludedCreation.status != 'rejected')),
+            (REFUSED_LIMIT, recent.filter(IncludedCreation.network == network, IncludedCreation.status == 'rejected')))
 
 
 def allowance(db, actor, network):

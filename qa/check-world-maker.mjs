@@ -63,7 +63,7 @@ if(part('flow'))for(const [width,options] of [[320,small],[375,phone],[1280,desk
  await p.waitForURL(/\/v\/[a-f0-9-]+$/);const made=p.url();
  assert.equal(t.chats().length,2);assert.equal(t.chats()[1].body.message,'Make the cars blue\nand fast');assert.equal(t.chats()[1].body.current_version_id,null,'starts from the base world');
  // The two free tries are used up: the page says so before anybody types, the text waits in the editor and nothing is sent.
- await p.goto(base+PAGE);await rest(p).waitFor();assert.equal(await rest(p).textContent(),'The free tries are used up for now, yours or those of your internet connection. The next one comes back in 24 hours. Meanwhile you can play the worlds that are ready.');
+ await p.goto(base+PAGE);await rest(p).waitFor();assert.equal(await rest(p).textContent(),'The free tries are used up for now, yours or those of your internet connection. The next one comes back in 24 hours. Play a world that is ready');
  await layout(p,width+' none left');await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:`qa/ai-open-world-game-maker/page-none-left-${width}.jpg`,type:'jpeg',quality:60});
  await p.getByRole('button',{name:'A starry night'}).click();await go(p).click();
  await p.waitForURL('**/?preview=base');await p.locator('#ow-panel.ow-open').waitFor();
@@ -80,7 +80,7 @@ if(part('paused'))for(const [width,options] of [[320,small],[375,phone],[1280,de
  // The free AI says no to everybody: the page says so before anybody types, and a wish can still be tried.
  const t=await fresh(options),p=t.p;t.free({enabled:true,paused:true,remaining:2,next:null});
  await t.c.route('**/api/chat',route=>{t.posts.push({path:'/api/chat'});return route.fulfill({status:503,json:{detail:no,code:'budget_paused',dispatched:false,included_remaining:2}});});
- await p.goto(base+PAGE);await rest(p).waitFor();assert.equal(await rest(p).textContent(),'The free AI is paused right now, so a new world may not get made. Meanwhile you can play the worlds that are ready.');
+ await p.goto(base+PAGE);await rest(p).waitFor();assert.equal(await rest(p).textContent(),'The free AI is paused right now, so a new world may not get made. Play a world that is ready');
  await layout(p,width+' paused');if(width!==320)await p.screenshot({path:`qa/ai-open-world-game-maker/page-paused-${width}.jpg`,type:'jpeg',quality:60});
  await rest(p).getByRole('link').click();await p.waitForURL('**/worlds');
  // The game offers no edit by itself meanwhile, and the editor says why.
