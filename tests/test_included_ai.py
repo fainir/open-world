@@ -460,8 +460,10 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
         with patch.object(beta, 'next_try', return_value=None), self.assertRaises(beta.IncludedError) as refused:
             beta.reserve(self.db, str(uuid.uuid4()), me, home, {})
         self.assertIn('The next one comes back in 1 minute.', str(refused.exception))
-        # Somebody else on the same connection has both own tries, but the connection has used its four.
+        # Somebody else on the same connection has both own tries, but the connection has used its four. The refused one is none of them.
         self.used(23.99, actor='c'*64)
+        self.assertEqual((beta.allowance(self.db, 'd'*64, home), beta.next_try(self.db, 'd'*64, home)), (1, None))
+        self.used(2, actor='c'*64)
         self.assertEqual((beta.allowance(self.db, 'd'*64, home), beta.next_try(self.db, 'd'*64, home)), (0, 'in 1 minute'))
         # When both ceilings are reached, the later one counts.
         self.assertEqual(beta.next_try(self.db, me, home), 'in 4 hours')
