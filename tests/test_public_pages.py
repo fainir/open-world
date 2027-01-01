@@ -12,7 +12,7 @@ import httpx
 from app.backend.database import init_db
 from app.backend import included_ai
 from app.backend.main import app
-from app.backend.worlds import read_world
+from app.backend.worlds import read_world, worlds
 
 PAGE = 'https://open-world.gg/rosebud-alternative'
 DASHES = ['–', '—', '&ndash;', '&mdash;', '&#8211;', '&#8212;', '&#x2013;', '&#x2014;']
@@ -503,12 +503,12 @@ class HomePage(unittest.IsolatedAsyncioTestCase):
     async def test_without_a_script_the_page_still_says_what_the_game_is(self):
         text = (await self.client.get('/')).text
         words = _Names(text).noscript
-        for fact in ('free 3D open world game', 'without an account', '25 vehicles', '29 mini games and rides', 'private version', 'Playing is free'):
+        for fact in ('free 3D open world game', 'without an account', '25 vehicles', '29 mini games and rides', f'{len(worlds())} ready worlds', 'private version', 'Playing is free'):
             self.assertIn(fact, words)
         for dash in DASHES: self.assertNotIn(dash, words)
         block = text[text.index('<noscript>'):text.index('</noscript>')]
         for tag, a in _Document(block).tags:
-            if tag == 'a' and a['href'].startswith('/'):
+            if tag == 'a' and a['href'].startswith('/') and not a['href'].startswith('/shared/'):  # those need the worlds: tests/test_worlds.py
                 self.assertEqual((await self.client.get(a['href'], follow_redirects=False)).status_code, 200, a['href'])
 
     async def test_pages_ask_for_https_and_load_no_plugins(self):

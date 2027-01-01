@@ -173,10 +173,11 @@ WITHOUT_SCRIPT = without_script('''<h2>OpenWorld is a free 3D open world game th
 <h2>What you can do</h2>
 <ul><li>Fly, drive, ski, surf or walk through a city, a beach and mountains.</li>
 <li>Take one of 25 vehicles, from a horse to a submarine, and try 29 mini games and rides.</li>
+<li>Or start in one of <a href="/worlds">15 ready worlds</a> with something to win or to escape: <a href="/shared/race">a car race over three laps</a>, <a href="/shared/taxi">taxi rides against the clock</a>, <a href="/shared/zombie-castle">zombies in front of a castle</a>, <a href="/shared/jet">an air battle</a>, <a href="/shared/giant-robot">a giant robot that fires at you</a> or <a href="/shared/dinosaurs">a T-rex that hunts you</a>.</li>
 <li>Type a change, such as "add a day and night cycle" or "put ramps on the beach". Claude, an AI, edits the game, and you get your own private version to keep or share with a link.</li>
 <li>Play on a computer with keyboard and mouse, or on a phone with an on-screen stick and buttons.</li></ul>
 <h2>What it costs</h2>
-<p>Playing is free. A limited number of AI edits is included while the beta runs. For more you can use your own Anthropic key, and Anthropic bills you. OpenWorld sells no paid plan. <a href="/terms">Terms and costs</a></p>
+<p>Playing is free, without ads. A limited number of AI edits is included while the beta runs. For more you can use your own Anthropic key, and Anthropic bills you. OpenWorld sells no paid plan. <a href="/terms">Terms and costs</a></p>
 <p><a href="/worlds">Open worlds to play now</a><br><a href="/open-world-driving-game">Open world driving game</a><br><a href="/flying-games">Flying games</a><br><a href="/ski-game">3D ski game</a><br><a href="/ai-open-world-game-maker">AI open world game maker</a><br><a href="/open-world-browser-games">12 free open world browser games, tested</a><br><a href="/rosebud-alternative">OpenWorld compared with Rosebud AI</a><br><a href="https://github.com/fainir/open-world">Source code on GitHub</a><br><a href="/privacy">Privacy</a><br><a href="/contact">Contact</a></p>''')
 
 

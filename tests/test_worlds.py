@@ -237,6 +237,15 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
             for link in sorted(links):
                 self.assertEqual((await self.client.get(link, follow_redirects=False)).status_code, 200 if link.startswith('/shared/') else 302, link)
 
+    async def test_readers_without_scripts_hear_of_the_worlds_on_the_home_page(self):
+        """ChatGPT reads these words before it recommends a game, and it prefers games in which there is something to do."""
+        main._add_worlds()
+        block = re.search(r'<noscript>.*?</noscript>', (await self.client.get('/')).text, re.DOTALL)[0]
+        links = [a['href'] for tag, a in _Document(block).tags if tag == 'a' and a['href'].startswith('/shared/')]
+        self.assertGreaterEqual(len(set(links)), 6)
+        for link in links:
+            self.assertEqual((await self.client.get(link, follow_redirects=False)).status_code, 200, link)
+
     async def test_the_page_is_fit_for_search_and_can_be_reached(self):
         response = await self.client.get('/worlds')
         page = _Document(response.text)
