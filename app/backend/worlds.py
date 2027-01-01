@@ -28,12 +28,12 @@ EDIT = re.compile('<<<SEARCH\n(.*?)\n===\n(.*?)\n>>>SEARCH', re.DOTALL)  # as qa
 
 
 def read_world(path):
-    """The header lines (title, about, search, picture, typed), then the edits in the editor's own format."""
+    """The header lines (title, about, short, search, picture, typed), then the edits in the editor's own format."""
     head, _, edits = path.read_text(encoding='utf-8').partition('\n\n')
     lines = [line.partition(': ')[::2] for line in head.splitlines()]
     world = {'slug': path.stem, 'typed': [value for key, value in lines if key == 'typed'],
              'edits': EDIT.findall(edits), **{key: value for key, value in lines if key != 'typed'}}
-    if not SLUG.fullmatch(path.stem) or not world['typed'] or not world['edits'] or not all(world.get(key) for key in ('title', 'about', 'search', 'picture', 'place')):
+    if not SLUG.fullmatch(path.stem) or not world['typed'] or not world['edits'] or not all(world.get(key) for key in ('title', 'about', 'short', 'search', 'picture', 'place')):
         raise ValueError(f'{path.name} is not a complete world')
     return world
 
@@ -111,6 +111,11 @@ def list_picture(share_slug):
     if SLUG.fullmatch(share_slug or ''):
         return next((f'/static/{folder}/{share_slug}.webp' for folder in ('worlds', 'games')
                      if (STATIC / folder / f'{share_slug}.webp').is_file()), None)
+
+
+def list_line(share_slug):
+    """What you do in one of these worlds, in a few words for its card in the list of games. None for everybody else's games."""
+    return next((world['short'] for world in worlds() if world['slug'] == share_slug), None)
 
 
 def _typed(lines):

@@ -51,7 +51,7 @@ from app.backend import contact_delivery
 from app.backend import included_ai
 from app.backend.island_design import router as island_design_router
 from app.backend.wish_start import without_start
-from app.backend.worlds import add_worlds, list_picture, page_words, share_picture, world_id, worlds, worlds_page
+from app.backend.worlds import add_worlds, list_line, list_picture, page_words, share_picture, world_id, worlds, worlds_page
 from app.backend.agent import (
     keep_refusal,
     run_agent,
@@ -1026,6 +1026,7 @@ def api_store_versions(
                 "description": v.description,
                 "share_slug": v.share_slug,
                 "picture": list_picture(v.share_slug),
+                "short": list_line(v.share_slug),
                 "username": v.user.username if v.user else "Anonymous",
                 "star_count": sc or 0,
                 "starred_by_me": v.id in user_stars,

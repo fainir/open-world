@@ -1,8 +1,9 @@
 title: Fighter jets
 about: A fighter jet stands beside you. Take off and shoot down the red planes. They shoot back, you have five hearts, and new planes keep coming.
+short: Shoot down the red planes
 search: free 3D air combat game online
 picture: A small grey jet flies toward four red planes that trail black smoke above a green meadow
-place: 7
+place: 9
 typed: let me fly a fighter jet and shoot down enemy planes
 typed: let the enemy planes trail black smoke and explode when i shoot them down
 

@@ -1,5 +1,6 @@
 title: Ride the dragon
 about: A green dragon waits beside you. Climb on, fly over the city, breathe fire, and count the glowing rings you fly through.
+short: Fly over the city and breathe fire
 search: free 3D dragon flying game online
 picture: A green dragon flies low over the roofs of a city and breathes a wide cone of fire
 place: 1

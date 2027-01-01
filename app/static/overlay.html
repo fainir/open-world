@@ -186,7 +186,8 @@
 #ow-new-version .ow-nv-dismiss:hover{color:#e8ecf0}
 
 .ow-store-header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.ow-store-header h3{margin:0;flex:1}
+.ow-store-header h3{margin:0}
+.ow-store-name{flex:1}.ow-store-name p{margin:4px 0 0;font-size:12px;line-height:1.35;color:#a4afc1}
 .ow-store-sort{display:flex;gap:4px}
 .ow-store-sort button{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
   border-radius:6px;color:#6b7280;cursor:pointer;font-size:12px;font-family:inherit;padding:4px 10px}
@@ -210,9 +211,12 @@
 .ow-store-card-title{font-size:14px;color:#e8ecf0;margin-bottom:4px;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis}
 .ow-store-card-author{font-size:11px;color:#6b7280;margin-bottom:8px}
+.ow-store-card-short{font-size:12px;line-height:1.35;color:#a4afc1;margin-bottom:8px}
+@media(max-width:600px){.ow-store-card-short{min-height:2.7em}} /* the Play buttons of two neighbours stand on one line */
 .ow-store-card-footer{display:flex;align-items:center;gap:8px}
 .ow-store-star{background:none;border:1px solid rgba(255,255,255,.1);border-radius:6px;
   color:#9ca3af;padding:4px 8px;cursor:pointer;font-size:12px;font-family:inherit;transition:all .15s;display:flex;align-items:center;gap:4px}
+.ow-store-star:has(span:empty){justify-content:center}.ow-store-star span:empty{display:none}
 .ow-store-star:hover{border-color:rgba(255,200,0,.4);color:#fbbf24}
 .ow-store-star.ow-starred{border-color:rgba(255,200,0,.3);color:#fbbf24}
 .ow-store-play{background:#e0e4ea;border:none;border-radius:6px;color:#111;
@@ -306,7 +310,7 @@
 
 <div id="ow-overlay-root">
   <button id="ow-fs-btn" title="Fullscreen"><svg class="fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><svg class="fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></svg></button>
-  <button id="ow-vdrop-btn" title="Game Store">&#127922; Open World <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button id="ow-vdrop-btn" title="Play another game">&#127922; 15 more games <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <button id="ow-fab" title="Edit this game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
   <div id="ow-panel">
     <div class="ow-header">
@@ -459,7 +463,7 @@
     <div class="ow-modal" style="max-width:540px">
       <button class="ow-modal-close" aria-label="Close dialog" id="ow-store-close">&times;</button>
       <div class="ow-store-header">
-        <h3>Game Store</h3>
+        <div class="ow-store-name"><h3>Game Store</h3><p>All free. Pick one and it starts.</p></div>
         <div class="ow-store-sort">
           <button class="ow-active" data-sort="picks">Our picks</button>
           <button data-sort="recent">Recent</button>
@@ -1454,22 +1458,27 @@ async function loadStore(clear){
       const card=document.createElement('div');card.className='ow-store-card';
       card.innerHTML=
         '<div class="ow-store-card-title">'+escHtml(v.title||v.description)+'</div>'+
+        (v.short?'<div class="ow-store-card-short">'+escHtml(v.short)+'</div>':
         '<div class="ow-store-card-author">by '+escHtml(v.username)+' &middot; '+
-          (v.published_at?new Date(v.published_at).toLocaleDateString():'')+'</div>'+
+          (v.published_at?new Date(v.published_at).toLocaleDateString():'')+'</div>')+
         '<div class="ow-store-card-footer">'+
-          '<button class="ow-store-star'+(v.starred_by_me?' ow-starred':'')+'" data-vid="'+v.id+'">'+
-            (v.starred_by_me?'&#9733;':'&#9734;')+' <span>'+v.star_count+'</span></button>'+
+          '<button class="ow-store-star" data-vid="'+v.id+'"></button>'+
           '<button class="ow-store-play" data-slug="'+v.share_slug+'">Play</button>'+
         '</div>';
       const starBtn=card.querySelector('.ow-store-star');
+      // No star yet: no number. "0" under every new world reads as if nobody liked it.
+      const showStar=(mine,count)=>{
+        starBtn.classList.toggle('ow-starred',mine);starBtn.setAttribute('aria-pressed',mine);
+        starBtn.setAttribute('aria-label','Star '+(v.title||v.description)+(count?', '+count+(count>1?' stars':' star'):''));
+        starBtn.innerHTML=(mine?'&#9733;':'&#9734;')+' <span>'+(count||'')+'</span>';
+      };
+      showStar(!!v.starred_by_me,v.star_count);
       starBtn.onclick=async()=>{
         if(!Auth.isLoggedIn()){$('ow-auth-modal').classList.add('ow-show');return}
         try{
           const sr=await fetch('/api/store/star/'+v.id,{method:'POST',headers:{'Content-Type':'application/json',...Auth.headers()}});
           const sd=await sr.json();if(!sr.ok)throw new Error(sd.detail||'Star failed');
-          starBtn.querySelector('span').textContent=sd.star_count;
-          if(sd.status==='starred'){starBtn.classList.add('ow-starred');starBtn.innerHTML='&#9733; <span>'+sd.star_count+'</span>';mp('version_starred')}
-          else{starBtn.classList.remove('ow-starred');starBtn.innerHTML='&#9734; <span>'+sd.star_count+'</span>';mp('version_unstarred')}
+          const mine=sd.status==='starred';showStar(mine,sd.star_count);mp(mine?'version_starred':'version_unstarred');
         }catch(e){showToast('Error: '+e.message)}
       };
       const play=()=>{

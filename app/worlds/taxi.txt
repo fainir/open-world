@@ -1,8 +1,9 @@
 title: City taxi
 about: You sit at the wheel of a yellow taxi. Stop in the glowing circle, take the passenger across the city and earn money before the clock runs out. Then you can drive on without it.
+short: Earn money against the clock
 search: free 3D taxi driving game online
 picture: A yellow taxi in a city street with other cars, a green arrow above it and a tall beam of light ahead
-place: 3
+place: 5
 typed: let me drive a yellow taxi through the city. i sit in it when the game starts. passengers wave in a glowing circle, i stop there, they get in, and another glowing circle shows where they want to go. i get money for every ride
 typed: add a big arrow over the taxi that points to the next circle and show how far away it is. give me a clock that starts at 60 seconds, every ride gives me more time. when the time is over show how much i earned and let me start again
 typed: the arrow is hard to read from behind, make it smaller and tilt it up. put a tall beam of light on the circle so i can see it over the houses. and put other cars on the streets that drive around

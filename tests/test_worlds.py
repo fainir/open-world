@@ -58,16 +58,23 @@ class WorldFiles(unittest.TestCase):
 
     def test_the_words_of_a_world_are_fit_for_the_page(self):
         found = ready.worlds()
-        for key in ('slug', 'title', 'place', 'about', 'search', 'picture'):
+        for key in ('slug', 'title', 'place', 'about', 'short', 'search', 'picture'):
             self.assertEqual(len({world[key] for world in found}), len(found), key)
         for world in found:
-            words = ' '.join([world['title'], world['about'], world['search'], world['picture'], *world['typed']])
+            words = ' '.join([world['title'], world['about'], world['short'], world['search'], world['picture'], *world['typed']])
             with self.subTest(world=world['slug']):
                 self.assertLessEqual(len(world['title']), 40)
+                self.assertLessEqual(len(world['short']), 34)  # two lines on its card on a phone
                 self.assertGreater(len(world['picture']), 30)
                 self.assertNotRegex(words, r'[<>&"]')
                 for dash in DASHES:
                     self.assertNotIn(dash, words)
+
+    def test_the_button_above_the_city_counts_the_worlds(self):
+        overlay = (STATIC / 'overlay.html').read_text(encoding='utf-8')
+        button = re.search(r'<button id="ow-vdrop-btn"[^>]*>(.*?)<svg', overlay)[1]
+        self.assertEqual(button, f'&#127922; {len(ready.worlds())} more games ')
+        self.assertIn(f'**{len(ready.worlds())} more games**', (STATIC.parents[1] / 'README.md').read_text(encoding='utf-8'))
 
     def test_a_world_that_no_longer_fits_the_city_is_an_error(self):
         world = ready.worlds()[0]
@@ -182,6 +189,7 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
             if (STATIC / 'games' / f"{row['share_slug']}.webp").is_file():
                 expected = f"/static/games/{row['share_slug']}.webp"
             self.assertEqual(row['picture'], expected, row['title'])
+            self.assertEqual(row['short'], next((world['short'] for world in ready.worlds() if world['slug'] == row['share_slug']), None))
         for other in ('a-game-of-a-visitor', '../worlds/dragon', 'Dragon', '', None):
             self.assertIsNone(ready.list_picture(other))
         small = [await self.client.get(f'/api/store/versions?limit=5&page={page}&sort=picks') for page in range(3)]

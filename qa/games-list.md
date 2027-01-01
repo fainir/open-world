@@ -22,6 +22,26 @@ The purple button at the top opens every published game. It was a list of names,
 
 Not tried: a real phone.
 
+## January 1, 2027: pictures alone did not help, now it says what you do there
+
+| | People on the home page | Opened the list | Started a game from it |
+|---|---|---|---|
+| Names only, December 22 to 28 | 201 | 41 | 22 of 43 (two came by another page) |
+| of these December 25, 15:00 to December 29, 05:57 | 140 | 24 | 9 |
+| With pictures, December 29, 06:00 to January 1, 14:05 | 344 | 64 | 14 |
+
+All times UTC. The numbers are small and the visitors are different ones (ChatGPT sends half of them now), so this does not prove that the pictures do harm, but they brought no gain. What people had started before were mostly names that promise another place ("Enchanted Forest" four times out of nine), while three of our first four pictures showed the city they had just come from. And nothing said what one does in a world.
+
+- The button above the city says "15 more games", before it was "Open World". A test counts the worlds. Above a changed game it still shows that game's name.
+- Under "Game Store" stands "All free. Pick one and it starts."
+- Each of our worlds has one short line in place of its maker and date: "Fly over the city and breathe fire". It is the line `short:` in the world's file, at most 34 characters, so it takes two lines on a phone. Without it the world does not load. A game that a visitor published keeps its maker and its date.
+- A star shows its number from the first star on. "0" under every new world read as if nobody liked it. A screen reader hears whose star it is, how many there are and whether it is set.
+- The first four look like four different places: the city from above with a dragon, a castle at night, snow, the moon. The order of `/worlds` is the same.
+
+![The list on a phone](games-list/list-375.png)
+
+`PLAYWRIGHT_MODULE=<Playwright entry> node qa/check-games-list.mjs <address>` against `python qa/local.py --lightweight-game` measures all of it at 320, 375, 812 x 375, 768 and 1280 pixels, and gives a star and takes it back with a test account.
+
 ## Seen on the way: our buttons over the game
 
 In the editor the button with the game's name lies over the clock of a changed game, and the full screen button over two of its hearts. A first repair moved the game's own texts below the buttons. The same reviewer broke it twice, because an AI writes these texts and any arrangement comes: a hidden "GAME OVER" was pulled into the picture, a clock landed on a health bar, and one line in the wrong place carried all messages away. It was taken out again.
