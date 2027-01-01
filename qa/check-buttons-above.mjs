@@ -53,8 +53,11 @@ try {
     await page.evaluate(() => { document.getElementById('ow-ideas').hidden = true; });
     const around = await page.locator('#ow-game').boundingBox(), middle = [around.x + around.width / 2, around.y + around.height / 2];
     if (touch) await page.touchscreen.tap(...middle); else await page.mouse.click(...middle);
+    // It comes when the game has started and, on an upright phone, has turned its view: on a busy computer later than any fixed time.
+    const game = page.frames().find(f => f !== page.mainFrame());
+    await game.waitForFunction(() => { const b = document.getElementById('taxi-hud')?.getBoundingClientRect(); return b?.width > 0 && b.left >= 0 && b.top >= 0; });
     await page.waitForTimeout(3000);
-    const clock = await page.frames().find(f => f !== page.mainFrame()).evaluate(() => { const b = document.getElementById('taxi-hud').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; });
+    const clock = await game.evaluate(() => { const b = document.getElementById('taxi-hud').getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; });
     const free = await page.evaluate(([l, t, r, b]) => { const y = document.getElementById('ow-game').getBoundingClientRect(); let free = true;
       for (let i = 0; i <= 8; i++) for (let k = 0; k <= 2; k++) free &&= document.elementFromPoint(Math.min(innerWidth - 1, y.left + l + (r - l) * i / 8), y.top + t + (b - t) * k / 2)?.id === 'ow-game'; return free; }, clock);
     assert.ok(clock[3] > clock[1] && free, `${name}: the clock of the taxi is uncovered ${JSON.stringify(clock)}`);
