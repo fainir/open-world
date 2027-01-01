@@ -28,7 +28,8 @@ async function visit(w,h,free,path='/'){
  t.says=text=>until(async()=>await t.note.textContent()===text,async()=>`"${text}", it says "${await t.note.textContent()}"`); // the exact words, nothing more
  t.rests=async()=>assert.equal(await t.send.isDisabled(),true,'the button rests');t.ready=()=>until(()=>t.send.isEnabled(),'the button comes back');
  t.minute=()=>p.clock.fastForward(60000);
- t.press=async n=>{for(let i=0;i<n;i++)await t.words.press('Enter');await t.send.click({force:true});};
+ // A forced press does not wait for the editor to stop sliding in, so the button's place is waited for first.
+ t.press=async n=>{for(let i=0;i<n;i++)await t.words.press('Enter');await t.send.scrollIntoViewIfNeeded();await inSight(t.send,'the button');await t.send.click({force:true});};
  t.done=async()=>{assert.deepEqual(t.errors,[]);assert.deepEqual(t.external,[]);await c.close()};
  await p.goto(base+path);if(path==='/'){await p.locator('#ow-fab').click();await t.told.filter({hasText:'included attempts'}).waitFor();}
  return t;
