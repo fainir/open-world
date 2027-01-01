@@ -12,11 +12,15 @@ The included AI answers without thinking first and slips in the lines around its
 30, 2026) the end of a block had a second === in front of it five times, was missing three times and misspelt five times
 (</>>>SEARCH, </<SEARCH, SEARCH), two answers left out the first line of later blocks, and two put the end of something in
 front of it that nobody had opened (</description>, </parameter>). On January 1, 2027 one put two changes into one block, with
-a === between them: quote, code, quote, code. Where a slip leaves only one reading, that one counts.
+a === between them: quote, code, quote, code. Three more of that day were refused for a tag that ended in the new code and that
+nobody had opened. Since December 28 every second answer begins with the description, so the code comes last, and then the model
+probably ends the page as well, or the <current_game_code> that our instructions put around the game.
+Where a slip leaves only one reading, that one counts.
 Otherwise the whole answer is refused: half a change is worse than none, because a game that calls what nobody built stays
 black.
 """
 import re
+from collections import Counter
 from typing import Optional
 
 # What a line is, as one sign. The signs of all lines are the shape of an answer. R, E, F, ? and x are never read and never
@@ -43,6 +47,14 @@ FORMAT = r"(?:\w+:)?(?:description|suggestions|parameter|invoke|function_calls)"
 ALONE = re.compile(rf"^[ \t]*</(?:{FORMAT}>)?[ \t]*$\n?", re.MULTILINE)
 STRAY = re.compile(rf"</?{FORMAT}\b[^<>\n]*>")
 TAG = re.compile(r"<(/?)([a-z][\w:-]*)", re.IGNORECASE)
+# A line of nothing but ends: </body></html>.
+ENDS = re.compile(r"[ \t]*(?:</[a-z][\w:-]*>[ \t]*)+", re.IGNORECASE)
+# What ends a page or an answer. Everything else, like </div>, may be meant, because a line of the game has opened it.
+CLOSING = frozenset("script style body html head current_game_code game_code code answer response output result thinking search replace"
+                    " start description suggestions".split())
+# What the log may name besides. Any other name could be a word of the wish.
+KNOWN = CLOSING | frozenset("title div span p b i a g u em strong small h1 h2 h3 h4 pre section main header footer nav aside article ul ol"
+                            " li table thead tbody tr td th button label form select option canvas svg text".split())
 # Now and then a mark stands behind the last code of its line, also behind a tag: </body>>>>SEARCH. In </>>>SEARCH there is no code.
 BEHIND_CODE = re.compile(r"(?:(?<=[^\s<>])|(?<=[\w\"'/]>))(?<!</)(?<!</>)[ \t]*"
                          r"(?=<<<SEARCH[ \t]*\n|>>>(?:SEARCH|REPLACE)\b|<(?:description|suggestions)>)")
@@ -72,8 +84,11 @@ def complete(quote: str, code: str) -> bool:
     """Whether code without a last line is all there: no bracket is left open, and no sentence stands behind it."""
     end = code.rstrip().rsplit("\n", 1)[-1].strip()
     whole = end in map(str.strip, quote.split("\n")) or end[-1:] in tuple(";,({}[]>") or end[-1:] == ")" and re.search(r"\w\(", end)
-    return (not end or bool(whole) and not SENTENCE.match(end)) and all(
-        code.count(a) - code.count(b) == quote.count(a) - quote.count(b) for a, b in ("()", "{}", "[]"))
+    return (not end or bool(whole) and not SENTENCE.match(end)) and balanced(quote, code)
+
+
+def balanced(quote: str, code: str) -> bool:
+    return all(code.count(a) - code.count(b) == quote.count(a) - quote.count(b) for a, b in ("()", "{}", "[]"))
 
 
 def comes_back(quote: str, code: str) -> bool:
@@ -90,14 +105,51 @@ def closes(text: str) -> dict:
     return count
 
 
+def unopened(text: str) -> list:
+    """The ends that stand behind no beginning of their own, as (name, place)."""
+    begun, ends = Counter(), []
+    for tag in TAG.finditer(text):
+        name = tag[2].lower()
+        if not tag[1]:
+            begun[name] += 1
+        elif begun[name]:
+            begun[name] -= 1
+        else:
+            ends.append((name, tag.start()))
+    return ends
+
+
+def closing(text: str) -> Counter:
+    return Counter(name for end, name in TAG.findall(text.lower()) if end and name in CLOSING)
+
+
+def without_last_ends(quote: str, code: str, opened: set) -> str:
+    """The new code without the end of the page or of the answer on its last lines: behind the quoted lines the game goes on and
+    ends itself. opened: what a quote or a change leaves open, so its end may be meant."""
+    rest, quoted, most = code.rstrip(), [name for name, _ in unopened(quote)], 8  # more than a page has
+    ends = unopened(rest)
+    while most and ends and ends[-1][1] == rest.rfind("</") and ENDS.fullmatch(rest.rpartition("\n")[2]):
+        name = ends[-1][0]
+        if name not in CLOSING or name in opened or [other for other, _ in ends].count(name) <= quoted.count(name):
+            break
+        rest, most = rest[: ends.pop()[1]].rstrip(), most - 1
+    # Whoever ends the page may have ended its script further up. That one looks opened when a comment says "<script>", so it must
+    # stand in the quote as well.
+    whole = rest and not closing(rest) - closing(quote) and balanced(quote, rest) and not SENTENCE.match(rest.rpartition("\n")[2].strip())
+    return rest if whole and most < 8 else code
+
+
 def odd(quote: str, code: str) -> str:
     """What cannot be right in a block that looks complete. A sentence between the lines of the code stays unseen."""
     if STRAY.search(code):
         return "a tag of the answer in the code"
     # </answer>, or a </script> that would end the script of the game itself.
     before = closes(quote)
-    if any(n > max(0, before.get(name, 0)) for name, n in closes(code).items()):
-        return "a tag ends that nobody opened"
+    over = {name for name, n in closes(code).items() if n > max(0, before.get(name, 0))}
+    if over:
+        return "a tag ends that nobody opened: " + ", ".join(
+            f"{name if name in KNOWN else 'unknown'} in line {code.count(chr(10), 0, place) + 1} of {code.count(chr(10)) + 1}"
+            for name, place in [end for end in unopened(code) if end[0] in over][-3:])
     # It would hide the rest of the game.
     return "a comment that never ends" if code.count("<!--") - code.count("-->") > max(0, quote.count("<!--") - quote.count("-->")) else ""
 
@@ -124,16 +176,22 @@ def read_blocks(text: str) -> tuple[Optional[list], str]:
         shape, short = PACKED.sub(unpacked, shape), f"{short}, {SEVERAL}"
     if re.search("[Ss]", shape) and LEFT_OVER.search(BLOCK.sub("B", shape)):
         return None, short
+    found = [(block, *("\n".join(lines[slice(*block.span(part))]) for part in ("quote", "code"))) for block in BLOCK.finditer(shape)]
+    opened = set()
+    for _, quote, code in found:
+        before, after = closes(quote), closes(code)
+        opened.update(name for name in {*before, *after} if before.get(name, 0) < 0 or after.get(name, 0) < before.get(name, 0))
     blocks, inside = [], set()
-    for block in BLOCK.finditer(shape):
-        quote, code = ("\n".join(lines[slice(*block.span(part))]) for part in ("quote", "code"))
+    for block, quote, given in found:
+        code = without_last_ends(quote, given, opened)
+        if wrong := odd(quote, code):
+            return None, f"{short}, {wrong}"
         if not block["end"]:
             # Nothing stands behind the last block when the description came first. Without a description the answer broke off.
+            # An answer that ended the page behind its code did not break off in it.
             last = not shape[block.end():].strip()
-            if not complete(quote, code) or last and not ("T" in shape and comes_back(quote, code)):
+            if code == given and not complete(quote, code) or last and not ("T" in shape and comes_back(quote, code)):
                 return None, short
-        if odd(quote, code):
-            return None, f"{short}, {odd(quote, code)}"
         if block.start() in packed and not whole(quote, code):
             return None, f"{short}, and one is not complete"
         inside.update(range(*block.span()))
