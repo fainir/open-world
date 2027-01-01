@@ -216,6 +216,22 @@ class FocusedEdit(unittest.TestCase):
         self.assertIn('You receive the parts of the game HTML that matter here', shown['system'])
         self.assertIn('never remove or repeat a //// HIDDEN line', shown['text'])
 
+    def test_two_changes_in_one_block_are_both_saved(self):
+        # Seen on January 1, 2027: a === stood where one block should have ended and the next one begun.
+        first, second = '// ══════════════ ZIPLINE NETWORK ══════════════\n', '// ══════════════ PARTICLES ══════════════\n'
+        result, saved, _ = self.edit('Add a dragon', f'<description>A dragon.</description>\n<<<SEARCH\n{first}===\nconst dragon=1;\n{first}===\n{second}===\nconst fire=1;\n{second}>>>SEARCH')
+        self.assertEqual(saved, with_start(self.game.replace(first, 'const dragon=1;\n' + first).replace(second, 'const fire=1;\n' + second), ''), result)
+
+    def test_a_change_that_claude_revised_inside_of_its_block_is_not_saved_twice(self):
+        # Both would stand in the game, and a name that is declared twice leaves it black.
+        sky = '// ══════════════ PHYSICS TUNING ══════════════\n'
+        before = self.db.query(GameVersion).count()
+        for again in (sky, '  ' + sky, '// ══════════════ THE PHYSICS TUNING ══════════════\n', sky.strip() + '\n' + self.game.partition(sky)[2].partition('\n')[0] + '\n'):
+            result, saved, _ = self.edit('Add a dragon', f'<<<SEARCH\n{sky}===\nconst dragon=1;\n{sky}===\n{again}===\nconst dragon=2;\n{again}>>>SEARCH\n<description>A dragon.</description>')
+            self.assertIsNone(saved, again)
+            self.assertTrue(result['error'], again)
+        self.assertEqual(self.db.query(GameVersion).count(), before)
+
     def test_the_place_that_an_answer_names_is_the_start_of_the_saved_game(self):
         mark = '// ══════════════ ZIPLINE NETWORK ══════════════\n'
         answer = lambda place, name: f'<start>{place}</start>\n<<<SEARCH\n{mark}===\nconst {name}=1;\n{mark}>>>SEARCH\n<description>A {name}.</description>'

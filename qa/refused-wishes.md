@@ -35,6 +35,7 @@ On December 29 18 visitors sent their first wish. 10 got a game that a browser c
 | the last line is misspelt: `</>>>SEARCH` three times, `</<SEARCH`, `SEARCH` | 5 | **saved as game code, the game stays black** | read |
 | in front of the last line stands the end of something that nobody opened: `</description>`, 51 times `</parameter>` | 2 | **saved as game code, the game stays black** | dropped; with other text on the line the answer is refused |
 | later blocks without their first line | 2 | **10 of 11 blocks lost without a word, and 1 of 5** | read; the one with 11 blocks is refused, because its code also closes a script that it never opened |
+| two changes in one block, with a `===` where one should have ended and the next one begun: quote, code, quote, code (January 1, 2027) | 1 | refused | read, when the quotes name different places of the game as it was and each change is complete by itself |
 
 `app/backend/answer_blocks.py` gives every line one sign and reads the signs. A slip that leaves one reading is read, everything else is refused as a whole. The log then shows the signs, so the next slip can be learned: `[Edit] refused: its blocks cannot be read: S.=.=.s`.
 
@@ -44,6 +45,7 @@ On December 29 18 visitors sent their first wish. 10 got a game that a browser c
 - 21,788 made-up answers with one or two random slips: the new reader takes 8,170 as they were meant (the old one 5,740) and saves 1,719 wrongly (the old one 3,574). 1,541 of those hold an unmarked sentence between two lines of code, 168 end early behind a line that looks complete.
 - 116 rules of the reader were taken away, one at a time: a test noticed each of them.
 - A line that can be no line of a game is never saved: signs alone, `<|endoftext|>`, a heading, the line of a patch, a tag of the answer or of a tool call, a closing tag that nobody opened, a comment that never ends. The whole answer is refused then. An unmarked sentence between two lines of code stays unseen: only a parser of the whole game can find it.
+- Two changes in one block, January 1, 2027: the old and the new reader agree on all 191 answers that were saved until then (499 blocks) and on all 349,524 shapes of up to nine lines, except for the one that was refused that day, `S.=.=.=.s`. Two or four rules in a block stay unread: they make no pairs, so nobody knows what they part. An independent reviewer broke the first version twice: Claude can revise a change inside of its block (the same quote again, and both versions in the game declare a name twice), and a title between two lines of signs can stand in a comment of the new code. Both are refused as before.
 - A model that thinks first makes none of these slips (5 of 5 answers to our own wishes were clean), so it cannot be used to look for them.
 
 ## Checks

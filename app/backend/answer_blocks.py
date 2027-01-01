@@ -11,7 +11,8 @@ The model is asked for blocks in this form, then for <description> and <suggesti
 The included AI answers without thinking first and slips in the lines around its code. In 168 saved answers (up to December
 30, 2026) the end of a block had a second === in front of it five times, was missing three times and misspelt five times
 (</>>>SEARCH, </<SEARCH, SEARCH), two answers left out the first line of later blocks, and two put the end of something in
-front of it that nobody had opened (</description>, </parameter>). Where a slip leaves only one reading, that one counts.
+front of it that nobody had opened (</description>, </parameter>). On January 1, 2027 one put two changes into one block, with
+a === between them: quote, code, quote, code. Where a slip leaves only one reading, that one counts.
 Otherwise the whole answer is refused: half a change is worse than none, because a game that calls what nobody built stays
 black.
 """
@@ -49,6 +50,10 @@ BEHIND_CODE = re.compile(r"(?:(?<=[^\s<>])|(?<=[\w\"'/]>))(?<!</)(?<!</>)[ \t]*"
 # around a quote do not belong to it: they would pull up the line of the game that stands next to it, sometimes into a comment.
 BLOCK = re.compile(r"(?:S|(?<=s)(?= *\.[ .]*= *\.)) *(?P<quote>\.(?:[ .]*\.)?) *=(?! *m)(?P<code>[ .m]*?)"
                    r"(?P<end>(?:[=m] *){0,2}s|(?:[=m] *){1,2}(?=[ST]|\Z)|(?<! )(?= *(?:[ST]|\Z)))")
+# Several changes in one block: its rules make pairs, and every second one ends a change. Two or four rules make no pairs, so
+# nobody knows what they part. Who puts the changes into the game has to look whether they quote different places (SEVERAL).
+PACKED = re.compile(r"S *\.[ .]*=(?: *\.[ .]*= *\.[ .]*=)+ *\.[ .]*s")
+SEVERAL = "several changes in one block"
 # What belongs to no block although it looks like a part of one. A === in front of a block or of the description does not.
 LEFT_OVER = re.compile(r"S|= *\.|\. *(?:= *)?[sm]")
 MARKS = re.compile(r"[^ .Tx]")
@@ -97,11 +102,26 @@ def odd(quote: str, code: str) -> str:
     return "a comment that never ends" if code.count("<!--") - code.count("-->") > max(0, quote.count("<!--") - quote.count("-->")) else ""
 
 
+def unpacked(block: re.Match) -> str:
+    parts = block[0].split("=")
+    return "s".join("=".join(parts[n:n + 2]) for n in range(0, len(parts), 2))
+
+
+def whole(quote: str, code: str) -> bool:
+    """Whether a change stands on its own: a rule inside of a comment or a text, as around a title, would cut the code in two."""
+    return complete(quote, code) and all(
+        code.count(a) - code.count(b) == quote.count(a) - quote.count(b) for a, b in (("/*", "*/"), ("<!--", "-->"))
+    ) and code.count("`") % 2 == quote.count("`") % 2
+
+
 def read_blocks(text: str) -> tuple[Optional[list], str]:
     """The blocks of an answer as (quote, new code), or None when they cannot be read completely; and the shape of its lines."""
     lines = BEHIND_CODE.sub("\n", without_stray_ends(text)).split("\n")
     shape = "".join(next((sign for sign, line in KINDS if line.fullmatch(stripped)), ".") for stripped in map(str.strip, lines))
     short = re.sub(r"\.+", ".", shape.replace(" ", ""))[:300]
+    packed = {number for block in PACKED.finditer(shape) for number in range(*block.span())}
+    if packed:
+        shape, short = PACKED.sub(unpacked, shape), f"{short}, {SEVERAL}"
     if re.search("[Ss]", shape) and LEFT_OVER.search(BLOCK.sub("B", shape)):
         return None, short
     blocks, inside = [], set()
@@ -114,6 +134,8 @@ def read_blocks(text: str) -> tuple[Optional[list], str]:
                 return None, short
         if odd(quote, code):
             return None, f"{short}, {odd(quote, code)}"
+        if block.start() in packed and not whole(quote, code):
+            return None, f"{short}, and one is not complete"
         inside.update(range(*block.span()))
         blocks.append((quote, code))
     # The last line of a block came one line too early when a quoted line stands behind it and not in the new code.

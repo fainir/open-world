@@ -59,6 +59,8 @@ class AnswerBlocks(unittest.TestCase):
             'the next first line behind the code': both.replace('\n>>>SEARCH\n<<<SEARCH', '<<<SEARCH') + TAGS,
             'the description behind the code': (both + TAGS).replace('\n>>>SEARCH\n<desc', '<desc'),
             'no first line behind another block': ONE + '\n' + TWO.replace('<<<SEARCH\n', '') + TAGS,
+            'two changes in one block': both.replace('>>>SEARCH\n<<<SEARCH\n', '===\n') + TAGS,
+            'the description first, then two changes in one block': TAGS + both.replace('>>>SEARCH\n<<<SEARCH\n', '===\n\n'),
             # Nothing stands behind the last block when the description came first.
             'the answer ends without a last line': TAGS + both[:-len('>>>SEARCH\n')],
             'the answer ends with a second ===': TAGS + both.replace('>>>SEARCH', '==='),
@@ -72,6 +74,15 @@ class AnswerBlocks(unittest.TestCase):
         for name, answer in {
             'a rule in the middle of the code': ONE.replace('const dragon=1;\n', 'const dragon=1;\n===\n') + TAGS,
             'no rule': ONE.replace('===\n', '') + TAGS,
+            'four rules, which make no pairs': (ONE + TWO).replace('>>>SEARCH\n<<<SEARCH\n', '===\nlet b=2;\n===\n') + TAGS,
+            'two changes in one block, the second without new code': (ONE + TWO).replace('>>>SEARCH\n<<<SEARCH\n', '===\n').replace('fly(dt);\n// SKY\n>>>', '>>>') + TAGS,
+            'two changes in one block that never ends': (ONE + TWO).replace('>>>SEARCH\n<<<SEARCH\n', '===\n').replace('>>>SEARCH\n', '') + TAGS,
+            # Rules that belong to the code itself: a title between two lines of signs, in a comment and in a text.
+            'a title in a comment': ONE.replace('const dragon=1;\n', '/*\n=====\nTHE SKY\n=====\n*/\nconst dragon=1;\n') + TAGS,
+            'a title in a comment that begins with a line of code': ONE.replace('const dragon=1;\n', '/* const a=1;\n=====\nTHE SKY\n=====\n*/\nconst dragon=1;\n') + TAGS,
+            'a title in a text': ONE.replace('const dragon=1;\n', 'const sign=`The sign;\n=====\nTHE SKY\n=====\n`;\n') + TAGS,
+            'a title in a tag': ONE.replace('const dragon=1;\n', '<pre>\n=====\nTHE SKY\n=====\n</pre>\n') + TAGS,
+            'a function that goes on behind a rule': ONE.replace('const dragon=1;\n', 'function fly(){\n=====\n// SKY\n=====\n}\n') + TAGS,
             'two first lines': '<<<SEARCH\n' + ONE + TAGS,
             'no quote': '<<<SEARCH\n===\nconst dragon=1;\n>>>SEARCH\n' + TAGS,
             'code behind the end': ONE + 'const more=1;\n>>>SEARCH\n' + TAGS,
@@ -127,6 +138,12 @@ class AnswerBlocks(unittest.TestCase):
         for quote, code in (('let a=1;', 'let  a = 2;'), ("showTip('Flying!')", "showTip('A dragon!')"), ('scene.fog=new THREE.Fog(1);', 'scene.fog=null;'),
                             ('<h1>OPEN WORLD</h1>', '<h1>DRAGON WORLD</h1>'), ('// SKY', 'fly(dt);\n// SKY'), ('function up(x){', 'function up(x){\n  if(x)return;')):
             self.assertEqual(read_blocks(f'{TAGS}<<<SEARCH\n{quote}\n===\n{code}\n')[0], [(quote, code)])
+
+    def test_three_changes_in_one_block(self):
+        packed = '<<<SEARCH\n' + '\n===\n'.join(('a();', 'b();', 'c();', 'd();', 'e();', 'f();\ng();')) + '\n>>>SEARCH\n'
+        self.assertEqual(read_blocks(packed + TAGS), ([('a();', 'b();'), ('c();', 'd();'), ('e();', 'f();\ng();')], 'S.=.=.=.=.=.sTT, several changes in one block'))
+        # The log does not call a block with an even number of rules so.
+        self.assertEqual(read_blocks(packed.replace('===\nf();', 'f();') + TAGS), (None, 'S.=.=.=.=.sTT'))
 
     def test_a_second_rule_ends_the_code_whatever_it_looks_like(self):
         self.assertEqual(read_blocks(f'<<<SEARCH\nlet a=1;\n===\nlet a=2; // the dragon\n===\n{TAGS}')[0], [('let a=1;', 'let a=2; // the dragon')])
@@ -188,7 +205,8 @@ class AnswerBlocks(unittest.TestCase):
         # One answer of 5 KB full of these signs once held up every other visitor for six seconds.
         for text in ('<<<SEARCH\n' * 300 + '===\n' * 600, '<<<SEARCH\nx\n' * 300 + '===\nx\n' * 600, '<<<SEARCH\n' + 'x\n' * 20000, '<<<SEARCH\n' + '\n' * 20000,
                      ONE + 'x\n\n' * 10000, 'x\n>>>SEARCH\n' * 10000, 'x' + ' ' * 100000, '<' * 100000, 'x SEARCH ' * 10000, '<<<SEARCH\nx\n===\nx' + '\n' * 60000 + 'x',
-                     '<<<SEARCH\nx\n===\n' + 'SEARCH\n' * 15000 + 'x', ONE + 'x\n===\n' * 15000,
+                     '<<<SEARCH\nx\n===\n' + 'SEARCH\n' * 15000 + 'x', ONE + 'x\n===\n' * 15000, '<<<SEARCH\n' + 'x\n===\n' * 15000, '<<<SEARCH\nx\n===\nx\n===\n' * 6000, '<<<SEARCH\n' + 'x\n\n===\n' * 15001 + 'x\n>>>SEARCH\n',
+                     '<<<SEARCH\nx;\n===\nx;\n===\nx;\n===\nx;\n>>>SEARCH\n' * 2500,
                      TAGS + '<<<SEARCH\nx\n===\n' + 'a(b)' * 30000 + 'x', TAGS + '<<<SEARCH\n' + 'x\n' * 30000 + '===\n' + 'y\n' * 30000, TAGS + ONE + 'a(' * 60000,
                      TAGS + '<<<SEARCH\n' + 'ab\n' * 20000 + '===\n' + 'aa\n' * 20000 + 'ab\n',
                      '<<<SEARCH\nx\n===\n' + '<b></i>' * 15000 + '\n>>>SEARCH\n', '=' * 100000 + 'x', '<' * 50000 + '=' * 50000 + 'x', ONE + 'x\n' * 60000):

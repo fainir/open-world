@@ -314,6 +314,9 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
             '<<<SEARCH\nOLD\n===\nWORDS_OF_A_VISITOR\n===\n<<<WORDS_OF_A_VISITOR\n>>>SEARCH': 'its blocks cannot be read: S.=.=?s',
             '<<<SEARCH\nOLD\n===\nOLD\n>>>SEARCH\n<description>WORDS_OF_A_VISITOR</description>': '1 blocks change nothing',
             '<<<SEARCH\nWORDS_OF_A_VISITOR': 'its blocks cannot be read: S.',
+            # Two changes in one block count only when they quote two places of the game.
+            '<<<SEARCH\nOLD\n===\nOLD\nNEW;\n===\nWORDS_OF_A_VISITOR\n===\nWORDS_OF_A_VISITOR\n>>>SEARCH': 'block 2 of 2 quotes no single place: 1 lines, ',
+            '<<<SEARCH\nOLD\n===\nOLD\nNEW;\n===\nOLD\n===\nWORDS_OF_A_VISITOR;\n>>>SEARCH': 'several changes in one block quote the same place',
         }
         for text, why in told.items():
             self.db.query(IncludedCreation).delete(); self.db.commit()

@@ -10,7 +10,7 @@ from typing import Optional
 import anthropic
 from sqlalchemy.orm import Session
 
-from app.backend.answer_blocks import MARKS, read_blocks
+from app.backend.answer_blocks import MARKS, SEVERAL, read_blocks
 from app.backend.models import GameVersion, ChatMessage, ChatSession
 from app.backend.database import DATA_DIR
 from app.backend.focus import HIDDEN, LEAST, LIMIT, RULE, focus, spoken_words, unfold
@@ -649,6 +649,12 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
     if patches:
         if len(patches) > 100:
             return refused(NO_FIT, f"{len(patches)} blocks are too many")
+        if SEVERAL in shape:
+            # Two changes were meant only when they quote two places of the game as it was. Otherwise Claude revised the first one,
+            # and with both in it the game would declare a name twice and stay black.
+            places = sorted(filter(None, (_locate_anchor(new_code, quote, titles=bool(included_provider)) for quote, _ in patches)))
+            if any(one[1] > next_one[0] for one, next_one in zip(places, places[1:])):
+                return refused(NO_FIT, f"{SEVERAL} quote the same place")
         for number, (search_text, replace_text) in enumerate(patches, 1):
             place = _locate_anchor(new_code, search_text, titles=bool(included_provider))
             if not place or hidden and any(m.start() < edge < m.end() for m in HIDDEN.finditer(new_code) for edge in place):
