@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 
 import test_security  # installs the existing disposable SQLite environment first
 
-from app.backend.answer_blocks import read_blocks, without_stray_ends
+from app.backend.answer_blocks import declared_twice, read_blocks, without_saved_draft, without_stray_ends
 from app.backend.game_security import game_response
 from app.backend.worlds import build_world, worlds
 
@@ -253,6 +253,55 @@ class AnswerBlocks(unittest.TestCase):
             html = build_world(world, city)
             self.assertTrue(without_stray_ends(html) == html, world['slug'])
 
+    def test_a_change_that_was_written_twice_counts_once_in_its_last_version(self):
+        # November 18, 2026 and January 2, 2027: both worlds stayed black, and the second one had been shared.
+        draft = '<<<SEARCH\nlet a=1;\n===\n// DRAGON\nconst dragon=1;\n// It flies\nfunction fly(dt){\n  dragon+=dt;\n}\nlet a=1;\n>>>SEARCH\n'
+        final = draft.replace('// It flies\n', '')
+        last = ('let a=1;', '// DRAGON\nconst dragon=1;\nfunction fly(dt){\n  dragon+=dt;\n}\nlet a=1;')
+        self.assertEqual(read_blocks(draft + final + TWO + TAGS)[0], [last, SECOND])
+        self.assertEqual(read_blocks(draft + TWO + draft + final + TAGS)[0], [SECOND, last])
+        self.assertEqual(read_blocks(draft + final.replace('\nlet a=1;\n===', '\n  let a=1;\n===') + TAGS)[0], [('  let a=1;', last[1])])
+        self.assertEqual(read_blocks(draft + final.replace('const dragon', 'const wing=2;\nconst dragon') + TAGS)[0][0][1].count('dragon=1'), 1)
+        # Another name, another place, or nothing declared: these are two changes.
+        for other in (final.replace('function fly', 'function swim'), final.replace('let a=1;', 'let b=1;')):
+            self.assertEqual(len(read_blocks(draft + other + TAGS)[0]), 2, other)
+        plain = '<<<SEARCH\n// SKY\n===\nscore++;\n// SKY\n>>>SEARCH\n'
+        self.assertEqual(len(read_blocks(plain + plain + TAGS)[0]), 2)
+
+    def test_a_name_counts_twice_only_in_one_scope_of_one_script(self):
+        def names(text):
+            return [name for name, *_ in declared_twice(text)]
+        self.assertEqual(names('const a=1;\nfunction b(){\n}\nconst a=2;\nfunction b(){\n}'), ['a', 'b'])
+        self.assertEqual(names('function f(){\nconst a=1;\n}\nfunction g(){\nconst a=1;\n}\nconst a=1;'), [])
+        self.assertEqual(names('<script>\nconst a=1;\n</script>\n<script type="module">\nconst a=1;\n</script>'), [])
+        self.assertEqual(names('const a=1;\n  const a=2;\nvar c;\nvar c;'), [])
+        self.assertEqual(names('function f(){\nlet a=1;\nlet a=2;\n}'), ['a'])
+
+    def test_a_game_that_was_saved_with_its_draft_is_sent_without_it(self):
+        city, line = (Path(__file__).parents[1] / 'index.html').read_text(encoding='utf-8'), 'let introTime=0;\n'
+        self.assertEqual(declared_twice(city), [])
+        for world in worlds():
+            self.assertEqual(declared_twice(build_world(world, city)), [], world['slug'])
+        draft = 'const dragon=new THREE.Group();\n// It flies\nfunction fly(dt){\n  dragon.position.y+=dt;\n}\n'
+        final = draft.replace('// It flies\n', '')
+        with TemporaryDirectory() as directory:
+            file = Path(directory) / 'world.html'
+            file.write_text(city.replace(line, final + line), encoding='utf-8')
+            good = game_response(file).body
+            black = city.replace(line, draft + final + line)
+            file.write_text(black, encoding='utf-8')
+            self.assertTrue(game_response(file).body == good)
+            self.assertEqual(file.read_text(encoding='utf-8'), black)
+        # Something that the last version does not have: nobody knows what was meant, so nothing is taken away.
+        odd = city.replace(line, draft + 'const wing=1;\n' + final + line)
+        self.assertTrue(without_saved_draft(odd) == odd)
+
+    def test_no_game_holds_up_the_server(self):
+        for text in ('const a=1;\n' * 100000, ''.join(f'const a{n}=1;\n' for n in range(50000)) * 2, '{' * 500000, '{}' * 300000, '{\nconst a=1;\n' * 50000):
+            start = time.process_time()
+            without_saved_draft(text)
+            self.assertLess(time.process_time() - start, 1, text[:30])
+
     def test_no_answer_holds_up_the_server(self):
         # One answer of 5 KB full of these signs once held up every other visitor for six seconds.
         for text in ('<<<SEARCH\n' * 300 + '===\n' * 600, '<<<SEARCH\nx\n' * 300 + '===\nx\n' * 600, '<<<SEARCH\n' + 'x\n' * 20000, '<<<SEARCH\n' + '\n' * 20000,
@@ -263,7 +312,7 @@ class AnswerBlocks(unittest.TestCase):
                      TAGS + '<<<SEARCH\n' + 'ab\n' * 20000 + '===\n' + 'aa\n' * 20000 + 'ab\n',
                      '<<<SEARCH\nx\n===\n' + '<b></i>' * 15000 + '\n>>>SEARCH\n', '<<<SEARCH\nx;\n===\nx;\n' + '</b>\n' * 20000 + '>>>SEARCH\n', '<<<SEARCH\nx;\n===\nx;\n</b>\n>>>SEARCH\n' * 3000,
                      '<<<SEARCH\nx;\n===\n' + '<i>\n' * 20000 + '</html>\n' * 8 + '>>>SEARCH\n', '<<<SEARCH\nx;\n===\nx;' + '</html>' * 14000 + '\n>>>SEARCH\n',
-                     ''.join(f'<<<SEARCH\n<t{n}>\n===\n<t{n}>\n</html>\n>>>SEARCH\n' for n in range(2200)), '=' * 100000 + 'x', '<' * 50000 + '=' * 50000 + 'x', ONE + 'x\n' * 60000):
+                     ''.join(f'<<<SEARCH\n<t{n}>\n===\n<t{n}>\n</html>\n>>>SEARCH\n' for n in range(2200)), '<<<SEARCH\nx;\n===\nconst a=1;\nx;\n>>>SEARCH\n' * 2500, '=' * 100000 + 'x', '<' * 50000 + '=' * 50000 + 'x', ONE + 'x\n' * 60000):
             start = time.process_time()
             read_blocks(text)
             self.assertLess(time.process_time() - start, 1, text[:30])

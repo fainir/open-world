@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import quote
 from fastapi.responses import HTMLResponse
 
-from app.backend.answer_blocks import without_stray_ends
+from app.backend.answer_blocks import without_saved_draft, without_stray_ends
 from app.backend.base_game_startup import with_base_startup
 from app.backend.quick_start import is_known_city, with_quick_start
 from app.backend.high_sun import sun_above_the_player
@@ -138,7 +138,7 @@ FLIGHT_TIP = "if(locked)showTip(isMobile?'Flying from the mountains!"
 
 
 def game_response(path, head='', *, base_demo=False, autoplay=False, guide=False):
-    html = without_stray_ends(Path(path).read_text(encoding='utf-8'))
+    html = without_saved_draft(without_stray_ends(Path(path).read_text(encoding='utf-8')))
     city = guide and is_known_city(html)
     if base_demo:
         html = with_base_startup(html, autoplay=autoplay, guide=guide)

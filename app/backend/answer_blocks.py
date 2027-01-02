@@ -15,6 +15,8 @@ front of it that nobody had opened (</description>, </parameter>). On January 1,
 a === between them: quote, code, quote, code. Three more of that day were refused for a tag that ended in the new code and that
 nobody had opened. Since December 28 every second answer begins with the description, so the code comes last, and then the model
 probably ends the page as well, or the <current_game_code> that our instructions put around the game.
+Two answers (November 18, 2026 and January 2, 2027) wrote the new code in one block and once more, a little shorter, in the next,
+at the same place: with both in it the game declares every name twice, and no browser runs it.
 Where a slip leaves only one reading, that one counts.
 Otherwise the whole answer is refused: half a change is worse than none, because a game that calls what nobody built stays
 black.
@@ -71,6 +73,9 @@ LEFT_OVER = re.compile(r"S|= *\.|\. *(?:= *)?[sm]")
 MARKS = re.compile(r"[^ .Tx]")
 # How a quoted line begins: "let introTime=", "scene.fog=", "// SKY". What replaces it begins the same way.
 BEGINNING = re.compile(r"\W*(?:(?:const|let|var|function|class|async)\s+)*[\w$.]*\s*\W?")
+# What may stand only once in a script. A module also refuses a second function of the same name.
+DECLARATION = re.compile(r"^(?:async )?(?:const|let|class|function\*?)\s+([A-Za-z_$][\w$]*)", re.MULTILINE)
+SCOPE = re.compile(DECLARATION.pattern + r"|[{}]|</script", re.MULTILINE)
 SENTENCE = re.compile(r"[A-Z][\w']*,? [a-z']+,? [a-z']+ ")  # "Now the loop calls fly(dt)"
 
 
@@ -78,6 +83,48 @@ def without_stray_ends(text: str) -> str:
     """Also for games saved before December 30, 2026: with such a line in it no browser can read their script. They lose it
     while they are sent, the stored file never changes."""
     return ALONE.sub("", text)
+
+
+def declared_twice(text: str) -> list:
+    """Names that are declared twice in one scope, as (name, place, place again): no browser runs such a script.
+    Only declarations at the start of a line count. Two functions may each have such a line of their own."""
+    scopes, twice = [{}], []
+    for sign in SCOPE.finditer(text):
+        if sign[1]:
+            if sign[1] in scopes[-1]:
+                twice.append((sign[1], scopes[-1][sign[1]], sign.start()))
+            scopes[-1][sign[1]] = sign.start()
+        elif sign[0] == "{":
+            scopes.append({})
+        elif sign[0] != "}":
+            scopes = [{}]
+        elif len(scopes) > 1:
+            scopes.pop()
+    return twice
+
+
+def without_drafts(blocks: list) -> list:
+    """Only the last version of a change that the answer wrote twice: the same quote, and every new name declared again."""
+    last, kept = {}, []
+    for quote, code in reversed(blocks):
+        place, new = " ".join(quote.split()), set(DECLARATION.findall(code)) - set(DECLARATION.findall(quote))
+        if not new or not new <= last.get(place, set()):
+            kept.append((quote, code))
+            last.setdefault(place, new)
+    return kept[::-1]
+
+
+def without_saved_draft(text: str) -> str:
+    """The same for games saved before January 2, 2027: the draft goes when all that it declares comes again right behind it.
+    They lose it while they are sent, the stored file never changes."""
+    twice = declared_twice(text)
+    if not twice:
+        return text
+    start, end = min((first, again) for _, first, again in twice)
+    draft = text[start:end]
+    again = {name for name, first, _ in twice if start <= first < end}
+    rest = text[:start] + text[end:]
+    return rest if set(DECLARATION.findall(draft)) <= again and balanced("", draft) and not declared_twice(rest) else text
 
 
 def complete(quote: str, code: str) -> bool:
@@ -200,4 +247,5 @@ def read_blocks(text: str) -> tuple[Optional[list], str]:
     outside = {line.strip() for number, line in enumerate(lines) if number not in inside}
     if any(line in outside and line not in code for quote, code in blocks for line in filter(None, map(str.strip, quote.split("\n")))):
         return None, f"{short}, a quoted line stands behind its block"
-    return blocks, short
+    # Two versions inside of one block are refused by whoever puts the changes into the game (SEVERAL).
+    return blocks if packed else without_drafts(blocks), short
