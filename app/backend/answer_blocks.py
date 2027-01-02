@@ -247,4 +247,5 @@ def read_blocks(text: str) -> tuple[Optional[list], str]:
     outside = {line.strip() for number, line in enumerate(lines) if number not in inside}
     if any(line in outside and line not in code for quote, code in blocks for line in filter(None, map(str.strip, quote.split("\n")))):
         return None, f"{short}, a quoted line stands behind its block"
-    return without_drafts(blocks), short
+    # Two versions inside of one block are refused by whoever puts the changes into the game (SEVERAL).
+    return blocks if packed else without_drafts(blocks), short

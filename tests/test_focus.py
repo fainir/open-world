@@ -297,7 +297,7 @@ class FocusedEdit(unittest.TestCase):
         self.assertEqual(saved, with_start(self.game.replace(world, 'const castle=1;\n' + world).replace(frame, '  castleFrame(dt);\n' + frame), ''), result)
         # A world in which one of them stands twice names only the other one.
         path = Path(os.environ['VERSIONS_DIR'], 'twice.html')
-        path.write_text(self.game.replace(world, f'{world}\n{world}'))
+        path.write_text(self.game.replace(world, f'{world}\n// {world}'))  # as code it would be a saved draft, and that goes
         _, _, shown = self.edit('Add a castle', '<description>-</description>', path)
         said = shown['text'].partition('\n</current_game_code>')[2]
         self.assertEqual((said.count(world), said.count(f'`{frame}`')), (0, 1))
