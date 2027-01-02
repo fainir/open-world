@@ -10,7 +10,7 @@ from typing import Optional
 import anthropic
 from sqlalchemy.orm import Session
 
-from app.backend.answer_blocks import MARKS, SEVERAL, read_blocks
+from app.backend.answer_blocks import MARKS, SEVERAL, declared_twice, read_blocks, without_saved_draft
 from app.backend.models import GameVersion, ChatMessage, ChatSession
 from app.backend.database import DATA_DIR
 from app.backend.focus import HIDDEN, LEAST, LIMIT, RULE, focus, spoken_words, unfold
@@ -503,7 +503,7 @@ def run_agent(
         source_path = BASE_GAME_PATH
 
     with open(source_path, "r", encoding="utf-8") as f:
-        game_code = f.read()
+        game_code = without_saved_draft(f.read())  # what the player sees of it
 
     # Included patches must target exactly what the model sees. The legacy
     # compact BYOK view changes whitespace/comments and replaces CSS, so a
@@ -665,6 +665,10 @@ Remember: {first_line}Use SEARCH/REPLACE blocks to make changes. Then add <descr
             new_code = unfold(new_code, hidden)
             if new_code is None:
                 return refused(NO_FIT, "a part that was not shown was removed or repeated")
+        before = {name for name, *_ in declared_twice(game_code)}
+        twice = {name for name, *_ in declared_twice(new_code)} - before
+        if twice:
+            return refused(NO_FIT, f"the game would declare {len(twice)} names twice")
         if new_code == game_code and not moved:
             return refused(NO_FIT, f"{len(patches)} blocks change nothing")
     elif moved:

@@ -317,6 +317,8 @@ class IncludedBeta(unittest.IsolatedAsyncioTestCase):
             # Two changes in one block count only when they quote two places of the game.
             '<<<SEARCH\nOLD\n===\nOLD\nNEW;\n===\nWORDS_OF_A_VISITOR\n===\nWORDS_OF_A_VISITOR\n>>>SEARCH': 'block 2 of 2 quotes no single place: 1 lines, ',
             '<<<SEARCH\nOLD\n===\nOLD\nNEW;\n===\nOLD\n===\nWORDS_OF_A_VISITOR;\n>>>SEARCH': 'several changes in one block quote the same place',
+            # No browser runs a game that declares a name twice, so it is never saved.
+            '<<<SEARCH\nOLD\n===\nOLD\nconst WORDS_OF_A_VISITOR=1;\nconst WORDS_OF_A_VISITOR=2;\n>>>SEARCH': 'the game would declare 1 names twice',
         }
         for text, why in told.items():
             self.db.query(IncludedCreation).delete(); self.db.commit()
