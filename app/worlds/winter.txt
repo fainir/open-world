@@ -1,5 +1,7 @@
 title: Snow day
 about: Snow lies on the ground and falls from the sky. Three snowmen throw snowballs at you, and you throw back.
+short: Snowball fight with three snowmen
+search: free 3D snowball fight game online
 picture: Snowmen with black hats around a player in a white, snowy landscape
 place: 15
 typed: make it winter with snow on the ground and snowflakes in the air

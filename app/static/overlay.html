@@ -103,6 +103,9 @@
 #ow-img-key-note:empty{margin:0}
 #ow-length-note{margin:0 0 8px;color:#fca5a5;font-size:12px;line-height:1.45}
 #ow-length-note:empty{margin:0}
+/* Why the button rests, right where people press it. */
+#ow-none-left{margin:0 0 8px;padding:8px 10px;border:1px solid rgba(251,191,36,.5);border-radius:8px;background:rgba(251,191,36,.1);color:#fde68a;font-size:13px;line-height:1.45}
+#ow-none-left:empty{margin:0;padding:0;border:0}
 .ow-input-row{display:flex;gap:8px;align-items:flex-end}
 #ow-img-btn{width:36px;height:36px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
   color:#9ca3af;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .15s;padding:0}
@@ -183,7 +186,8 @@
 #ow-new-version .ow-nv-dismiss:hover{color:#e8ecf0}
 
 .ow-store-header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.ow-store-header h3{margin:0;flex:1}
+.ow-store-header h3{margin:0}
+.ow-store-name{flex:1}.ow-store-name p{margin:4px 0 0;font-size:12px;line-height:1.35;color:#a4afc1}
 .ow-store-sort{display:flex;gap:4px}
 .ow-store-sort button{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
   border-radius:6px;color:#6b7280;cursor:pointer;font-size:12px;font-family:inherit;padding:4px 10px}
@@ -207,9 +211,12 @@
 .ow-store-card-title{font-size:14px;color:#e8ecf0;margin-bottom:4px;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis}
 .ow-store-card-author{font-size:11px;color:#6b7280;margin-bottom:8px}
+.ow-store-card-short{font-size:12px;line-height:1.35;color:#a4afc1;margin-bottom:8px}
+@media(max-width:600px){.ow-store-card-short{min-height:2.7em}} /* the Play buttons of two neighbours stand on one line */
 .ow-store-card-footer{display:flex;align-items:center;gap:8px}
 .ow-store-star{background:none;border:1px solid rgba(255,255,255,.1);border-radius:6px;
   color:#9ca3af;padding:4px 8px;cursor:pointer;font-size:12px;font-family:inherit;transition:all .15s;display:flex;align-items:center;gap:4px}
+.ow-store-star:has(span:empty){justify-content:center}.ow-store-star span:empty{display:none}
 .ow-store-star:hover{border-color:rgba(255,200,0,.4);color:#fbbf24}
 .ow-store-star.ow-starred{border-color:rgba(255,200,0,.3);color:#fbbf24}
 .ow-store-play{background:#e0e4ea;border:none;border-radius:6px;color:#111;
@@ -303,7 +310,7 @@
 
 <div id="ow-overlay-root">
   <button id="ow-fs-btn" title="Fullscreen"><svg class="fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><svg class="fs-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6"/><path d="M20 10h-6V4"/><path d="M14 10l7-7"/><path d="M3 21l7-7"/></svg></button>
-  <button id="ow-vdrop-btn" title="Game Store">&#127922; Open World <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button id="ow-vdrop-btn" title="Play another game">&#127922; 15 more games <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
   <button id="ow-fab" title="Edit this game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
   <div id="ow-panel">
     <div class="ow-header">
@@ -345,11 +352,12 @@
       <div id="ow-img-preview"><img id="ow-img-thumb" src="" alt=""><button class="ow-img-remove" id="ow-img-remove" aria-label="Remove attached image">&times;</button></div>
       <p id="ow-img-key-note" role="status"></p>
       <p id="ow-length-note" role="status"></p>
+      <p id="ow-none-left" role="status"></p>
       <div class="ow-input-row">
         <button id="ow-img-btn" aria-label="Attach an image" title="Attach image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
         <input type="file" id="ow-img-file" aria-label="Image to attach" accept="image/*" style="display:none">
         <textarea id="ow-input" aria-label="Describe a game change" rows="1" placeholder="Change something..."></textarea>
-        <button id="ow-send" aria-label="Send game change" title="Send">&#9654;</button>
+        <button id="ow-send" aria-label="Send game change" aria-describedby="ow-none-left" title="Send">&#9654;</button>
       </div>
       <div class="ow-input-footer">
         <span>Enter to send</span>
@@ -455,7 +463,7 @@
     <div class="ow-modal" style="max-width:540px">
       <button class="ow-modal-close" aria-label="Close dialog" id="ow-store-close">&times;</button>
       <div class="ow-store-header">
-        <h3>Game Store</h3>
+        <div class="ow-store-name"><h3>Game Store</h3><p>All free. Pick one and it starts.</p></div>
         <div class="ow-store-sort">
           <button class="ow-active" data-sort="picks">Our picks</button>
           <button data-sort="recent">Recent</button>
@@ -601,6 +609,7 @@ function openPanel(){
   localStorage.setItem(SK.PANEL,'true');
   window.dispatchEvent(new Event('resize'));
   input.focus();showAgain();
+  lookAgain();
 }
 // A low window shows only a part of the editor: after a refused wish the part with the reason and the button.
 function showAgain(){const b=$('ow-again'),r=b.getBoundingClientRect();if(panelOpen&&!b.hidden&&(r.top<56||r.bottom>innerHeight))b.scrollIntoView({block:'center'})}
@@ -712,7 +721,7 @@ addEventListener('storage',event=>{
   if(event.key===SK.TOKEN||event.key===SK.GUEST||event.key===null){
     forgetPrivateNotes();
     if(event.key!==SK.GUEST||event.oldValue!==null)discardPreviewChats();
-    resetEditRecovery();
+    resetEditRecovery();refreshAllowance(); // another person, other free edits
   }
 });
 // What this tab keeps (chats of previews and of single pages, the text about the last change) belongs to one person. Whoever
@@ -741,7 +750,15 @@ function discardPreviewChats(){
   setStatus('');
   creationWait?.abort();
 }
+// With no free edit left a press can only come back as an error, and people pressed up to sixteen times in a row. So the
+// button rests, and the reason stands right above it. An own key is never held up. When the answer to the last edit got lost
+// on the way, "Check previous edit" fetches its result without a new try.
+function noneLeft(){return funding.value==='included'&&includedEnabled&&includedRemaining<1}
 function renderFunding(){
+  const rest=noneLeft()&&!isProcessing,why=rest?'No free AI edit left right now. '+nextFreeEdit()+(previousEdit()?.id?' Your last edit may be saved: press Check previous edit above.':'')+
+    (input.value.trim()?' Your text stays here while this page is open.':''):'';
+  if($('ow-none-left').textContent!==why)$('ow-none-left').textContent=why; // a screen reader hears it once, not at every look
+  sendBtn.disabled=isProcessing||rest;
   apiKeyInput.closest('.ow-apikey').hidden=funding.value!=='byok';
   includedStatus.textContent=funding.value==='byok'?'Your Anthropic account pays for these requests. Included allowance is untouched.':includedReason||(!includedEnabled?'Included Claude creation is currently unavailable. Play stays free; using your own key is optional.':includedRemaining>0&&includedPaused?'The free AI is paused right now, so an edit may not go through. Play stays free; your own key is optional.':includedRemaining>0?includedRemaining+' included attempts left in the rolling 24-hour allowance. Text only; shared budget and size limits apply. No signup needed for a guest demo.':'0 included attempts left. '+nextFreeEdit()+' Play stays free; your own key is optional.');
   const reference=previousEdit()?.id;
@@ -798,7 +815,15 @@ async function refreshAllowance(){
   catch{} // a look that fails says nothing new: a phone that wakes up is often faster than its network
   renderFunding();syncIdeas();
 }
-funding.onchange=()=>{localStorage.setItem(SK.FUNDING,funding.value);includedReason='';renderFunding();renderIdeas();};
+// Who waits for the next free edit gets the button back without a reload, and the offer over the game as the small button.
+async function lookAgain(){
+  if(!noneLeft()||isProcessing)return;
+  if(ideasBox.hidden)ideasCollapsed=true;
+  await refreshAllowance();
+  if(!noneLeft()&&!isProcessing)reasonOver(); // "used up" is not true any more
+}
+setInterval(()=>{if(panelOpen&&!document.hidden)lookAgain()},60000);
+funding.onchange=()=>{localStorage.setItem(SK.FUNDING,funding.value);includedReason='';renderFunding();renderIdeas();lookAgain();};
 $('ow-use-own-key').onclick=()=>{funding.value='byok';funding.onchange();$('ow-btn-apikey').click();};
 renderFunding();
 async function includedRequestId({message,session_id,current_version_id},viewer){
@@ -850,7 +875,7 @@ function runIdea(idea){
 function startEdit(source,words){
   input.value=words;editSource=source;sendMessage();
   // sendMessage returns before any request when an edit cannot start; say why here too.
-  if(!isProcessing&&ideasMode)ideasEnded(includedReason||'This edit could not start.');
+  if(!isProcessing&&ideasMode&&!noneLeft())ideasEnded(includedReason||'This edit could not start.');
 }
 function writeOwn(){if(!panelOpen)openPanel();else input.focus()}
 function ideasStage(seconds){
@@ -965,16 +990,19 @@ document.addEventListener('visibilitychange',async()=>{
   if(!failureSeen&&!(ideasMode&&ideasCollapsed))failureSeen=Date.now();
   await refreshAllowance();
   if(isProcessing||previousEdit()||recoveredEdit||!failureSeen||Date.now()-failureSeen<600000)return;
+  reasonOver();
+});
+function reasonOver(){
   failureSeen=Infinity;includedReason='';renderFunding();
   if(ideasMode==='failed'&&!wishAgain){ideasMode=null;syncIdeas();}
-});
+}
 
 // ── Chat send ──
 input.addEventListener('keydown',(e)=>{
   if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}
 });
 
-input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,100)+'px';wishTooLong();if(wishAgain){renderFunding();renderIdeas()}});
+input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,100)+'px';wishTooLong();if(wishAgain){renderFunding();renderIdeas()}else if(noneLeft())renderFunding()});
 
 // One edit reads up to this many characters; ChatRequest in app/backend/main.py has the same number.
 // People paste whole game designs: say what fits while the text is still in the box, before any request.
@@ -1019,6 +1047,7 @@ async function sendMessage(){
   const apiKey=apiKeyInput.value.trim()||localStorage.getItem(SK.API_KEY)||'';
   const included=funding.value==='included';
   if(included&&!includedEnabled){includedReason='Included Claude creation is currently unavailable. Play stays free; your own key is optional.';renderFunding();return;}
+  if(noneLeft()){renderFunding();setStatus('No free edit left','ow-error');setTimeout(()=>{if(!isProcessing)setStatus('')},3000);return}
   if(included&&pendingImageB64){includedReason='Included creation is text only. Remove the image or choose your own key for this edit.';renderFunding();return;}
   if(!included&&!apiKey){
     pendingSendAfterKey=true;
@@ -1209,7 +1238,7 @@ function showSuggestions(list){
   suggList.innerHTML='';
   list.forEach(s=>{
     const btn=document.createElement('button');btn.className='ow-sugg';btn.textContent=s;
-    btn.onclick=()=>{input.value=s;sendMessage();suggArea.style.display='none'};
+    btn.onclick=()=>{input.value=s;sendMessage();if(!noneLeft())suggArea.style.display='none'};
     suggList.appendChild(btn);
   });
   suggArea.style.display='block';msgs.scrollTop=msgs.scrollHeight;
@@ -1429,22 +1458,27 @@ async function loadStore(clear){
       const card=document.createElement('div');card.className='ow-store-card';
       card.innerHTML=
         '<div class="ow-store-card-title">'+escHtml(v.title||v.description)+'</div>'+
+        (v.short?'<div class="ow-store-card-short">'+escHtml(v.short)+'</div>':
         '<div class="ow-store-card-author">by '+escHtml(v.username)+' &middot; '+
-          (v.published_at?new Date(v.published_at).toLocaleDateString():'')+'</div>'+
+          (v.published_at?new Date(v.published_at).toLocaleDateString():'')+'</div>')+
         '<div class="ow-store-card-footer">'+
-          '<button class="ow-store-star'+(v.starred_by_me?' ow-starred':'')+'" data-vid="'+v.id+'">'+
-            (v.starred_by_me?'&#9733;':'&#9734;')+' <span>'+v.star_count+'</span></button>'+
+          '<button class="ow-store-star" data-vid="'+v.id+'"></button>'+
           '<button class="ow-store-play" data-slug="'+v.share_slug+'">Play</button>'+
         '</div>';
       const starBtn=card.querySelector('.ow-store-star');
+      // No star yet: no number. "0" under every new world reads as if nobody liked it.
+      const showStar=(mine,count)=>{
+        starBtn.classList.toggle('ow-starred',mine);starBtn.setAttribute('aria-pressed',mine);
+        starBtn.setAttribute('aria-label','Star '+(v.title||v.description)+(count?', '+count+(count>1?' stars':' star'):''));
+        starBtn.innerHTML=(mine?'&#9733;':'&#9734;')+' <span>'+(count||'')+'</span>';
+      };
+      showStar(!!v.starred_by_me,v.star_count);
       starBtn.onclick=async()=>{
         if(!Auth.isLoggedIn()){$('ow-auth-modal').classList.add('ow-show');return}
         try{
           const sr=await fetch('/api/store/star/'+v.id,{method:'POST',headers:{'Content-Type':'application/json',...Auth.headers()}});
           const sd=await sr.json();if(!sr.ok)throw new Error(sd.detail||'Star failed');
-          starBtn.querySelector('span').textContent=sd.star_count;
-          if(sd.status==='starred'){starBtn.classList.add('ow-starred');starBtn.innerHTML='&#9733; <span>'+sd.star_count+'</span>';mp('version_starred')}
-          else{starBtn.classList.remove('ow-starred');starBtn.innerHTML='&#9734; <span>'+sd.star_count+'</span>';mp('version_unstarred')}
+          const mine=sd.status==='starred';showStar(mine,sd.star_count);mp(mine?'version_starred':'version_unstarred');
         }catch(e){showToast('Error: '+e.message)}
       };
       const play=()=>{

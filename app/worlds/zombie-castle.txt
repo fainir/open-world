@@ -1,7 +1,9 @@
 title: Zombie castle
 about: It is dark, and zombies come at you across the meadow in front of a castle. Shoot them before they take your five hearts. New ones keep coming.
+short: Hold out against the zombies
+search: free 3D zombie shooter game online
 picture: Zombies walk toward a player on a dark meadow in front of a castle with four towers
-place: 5
+place: 2
 typed: make it night and let zombies chase me. they die when i shoot them and new ones keep coming
 typed: add a castle
 

@@ -151,7 +151,9 @@ for(const [width,options] of [[375,phone],[1440,desktop]]){
  }
  // A pasted game design: too long says so at once and sends nothing; cut to fit, it goes out whole.
  for(const [width,options] of [[375,phone],[1440,desktop]]){
-  const t=await fresh(options),p=t.p;await p.goto(base+'/');await p.locator('#ow-fab').click();await p.locator('#ow-panel.ow-open').waitFor();
+  // The fixture's four tries for one address are used up above, and with none left the button rests. This visitor has one.
+  const t=await fresh(options),p=t.p;await t.c.route('**/api/creation-allowance',route=>route.fulfill({json:{enabled:true,paused:false,remaining:1,next:null}}));
+  await p.goto(base+'/');await p.locator('#ow-fab').click();await p.locator('#ow-panel.ow-open').waitFor();
   const box=p.locator('#ow-input'),note=p.locator('#ow-length-note'),send=p.getByRole('button',{name:'Send game change',exact:true});
   await box.fill('A rule of my game. '.repeat(2400));
   assert.equal(await note.textContent(),'This text has 45,599 characters and one edit can read 40,000. Keep the part you want to see first, then send the rest as your next edit.');
@@ -162,7 +164,7 @@ for(const [width,options] of [[375,phone],[1440,desktop]]){
   assert.equal(t.posts.some(x=>x.path.startsWith('/api/chat')),false);assert.equal((await box.inputValue()).length,45600);
   assert.equal(await p.locator('#ow-messages .ow-msg').count(),0);
   const design='A rule of my game. '.repeat(2100).trim();await box.fill(design);assert.equal(await note.textContent(),'');
-  // Look at the request and stop it there: the fixture's four tries for one address are used up above.
+  // Look at the request and stop it there.
   const pending=t.holdNext();await send.click();const route=await pending;
   const sent=t.posts.filter(x=>x.path==='/api/chat');assert.equal(sent.length,1);assert.equal(sent[0].body.message,design);await route.abort();
   assert.deepEqual(t.errors,[]);assert.deepEqual(t.external,[]);await t.c.close();

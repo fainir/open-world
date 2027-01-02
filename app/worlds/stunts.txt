@@ -1,7 +1,9 @@
 title: Stunt park
 about: A motorbike waits on the meadow. Take a ramp at full speed (Shift, on a phone BOOST) and jump through the burning hoop behind it. Every hoop gives you points.
+short: Jump through burning hoops
+search: free 3D bike stunt game online
 picture: A player on a red motorbike flies through the air toward burning hoops above a green meadow
-place: 13
+place: 12
 typed: build a stunt park for motorbikes: big ramps with a burning hoop behind each one that i can jump through
 typed: count every hoop i jump through and give me points
 

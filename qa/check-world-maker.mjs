@@ -34,7 +34,8 @@ if(part('flow'))for(const [width,options] of [[320,small],[375,phone],[1280,desk
  if(width===375){const r=await go(p).boundingBox();assert.ok(r.y+r.height<=720,'the main button is on the first phone screen: '+(r.y+r.height));}
  for(const picture of await p.locator('.worlds img').all()){await picture.scrollIntoViewIfNeeded();await p.waitForFunction(i=>!!(i.complete&&i.naturalWidth===880),await picture.elementHandle());}
  await p.evaluate(()=>scrollTo(0,0));
- if(width!==320)await p.screenshot({path:`qa/ai-open-world-game-maker/page-${width}.jpg`,type:'jpeg',quality:60,fullPage:true});
+ // A picture of the whole page switches the touch screen off in newer test browsers, so the page is opened again after it.
+ if(width!==320){await p.screenshot({path:`qa/ai-open-world-game-maker/page-${width}.jpg`,type:'jpeg',quality:60,fullPage:true});await p.reload();}
  assert.equal(await p.locator('#wish-again').isVisible(),false,'a new visitor has no world yet');
  assert.equal(await rest(p).isVisible(),false,'nothing stands in the way of a wish');
  // An empty box says what to do and stays on the page.

@@ -58,16 +58,23 @@ class WorldFiles(unittest.TestCase):
 
     def test_the_words_of_a_world_are_fit_for_the_page(self):
         found = ready.worlds()
-        for key in ('slug', 'title', 'place', 'about', 'picture'):
+        for key in ('slug', 'title', 'place', 'about', 'short', 'search', 'picture'):
             self.assertEqual(len({world[key] for world in found}), len(found), key)
         for world in found:
-            words = ' '.join([world['title'], world['about'], world['picture'], *world['typed']])
+            words = ' '.join([world['title'], world['about'], world['short'], world['search'], world['picture'], *world['typed']])
             with self.subTest(world=world['slug']):
                 self.assertLessEqual(len(world['title']), 40)
+                self.assertLessEqual(len(world['short']), 34)  # two lines on its card on a phone
                 self.assertGreater(len(world['picture']), 30)
                 self.assertNotRegex(words, r'[<>&"]')
                 for dash in DASHES:
                     self.assertNotIn(dash, words)
+
+    def test_the_button_above_the_city_counts_the_worlds(self):
+        overlay = (STATIC / 'overlay.html').read_text(encoding='utf-8')
+        button = re.search(r'<button id="ow-vdrop-btn"[^>]*>(.*?)<svg', overlay)[1]
+        self.assertEqual(button, f'&#127922; {len(ready.worlds())} more games ')
+        self.assertIn(f'**{len(ready.worlds())} more games**', (STATIC.parents[1] / 'README.md').read_text(encoding='utf-8'))
 
     def test_a_world_that_no_longer_fits_the_city_is_an_error(self):
         world = ready.worlds()[0]
@@ -182,6 +189,7 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
             if (STATIC / 'games' / f"{row['share_slug']}.webp").is_file():
                 expected = f"/static/games/{row['share_slug']}.webp"
             self.assertEqual(row['picture'], expected, row['title'])
+            self.assertEqual(row['short'], next((world['short'] for world in ready.worlds() if world['slug'] == row['share_slug']), None))
         for other in ('a-game-of-a-visitor', '../worlds/dragon', 'Dragon', '', None):
             self.assertIsNone(ready.list_picture(other))
         small = [await self.client.get(f'/api/store/versions?limit=5&page={page}&sort=picks') for page in range(3)]
@@ -207,6 +215,27 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
         for other in ('a-world-of-a-visitor', '../worlds/dragon', 'Dragon', ''):
             self.assertIsNone(ready.share_picture(other))
 
+    async def test_a_world_can_be_found_by_what_people_search_for(self):
+        # Until January 2027 the only words on these pages were names such as "Race day", and no search ever showed one.
+        main._add_worlds()
+        listed = (await self.client.get('/sitemap.xml')).text
+        for world in ready.worlds():
+            with self.subTest(world=world['slug']):
+                path, heading = f"/shared/{world['slug']}", f"{world['title']}: {world['search']}"
+                self.assertRegex(world['search'], r'^free 3D [a-z ]+ game online$')
+                self.assertLessEqual(len(heading), 60)
+                page = (await self.client.get(path)).text
+                self.assertEqual(re.findall(r'<title>(.*?)</title>', page), [heading])
+                self.assertEqual(re.findall(r'<h1[^>]*>(.*?)</h1>', page), [heading])
+                self.assertIn(f"<loc>{PAGE.removesuffix('/worlds')}{path}</loc>", listed)
+                story = re.search(r'<noscript>.*?</noscript>', page, re.DOTALL)[0]
+                for words in (heading, world['about'], *world['typed']):
+                    self.assertIn(escape(words), story)
+                for link in re.findall(r'href="([^"]+)"', story):
+                    self.assertEqual((await self.client.get(link)).status_code, 200, link)
+        for other in ('a-world-of-a-visitor', '../worlds/dragon', 'Dragon', '', None):
+            self.assertIsNone(ready.page_words(other))
+
     async def test_the_pages_for_drivers_and_pilots_lead_to_worlds_that_open(self):
         main._add_worlds()
         for path, first, *others in (('/open-world-driving-game', 'taxi', 'race', 'stunts'), ('/flying-games', 'plane', 'dragon', 'jet'), ('/ski-game', 'ski', 'winter', 'plane', 'race')):
@@ -215,6 +244,15 @@ class WorldsOnTheServer(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(links, {f'/remix/{first}', *(f'/shared/{slug}' for slug in (first, *others))}, path)
             for link in sorted(links):
                 self.assertEqual((await self.client.get(link, follow_redirects=False)).status_code, 200 if link.startswith('/shared/') else 302, link)
+
+    async def test_readers_without_scripts_hear_of_the_worlds_on_the_home_page(self):
+        """ChatGPT reads these words before it recommends a game, and it prefers games in which there is something to do."""
+        main._add_worlds()
+        block = re.search(r'<noscript>.*?</noscript>', (await self.client.get('/')).text, re.DOTALL)[0]
+        links = [a['href'] for tag, a in _Document(block).tags if tag == 'a' and a['href'].startswith('/shared/')]
+        self.assertGreaterEqual(len(set(links)), 6)
+        for link in links:
+            self.assertEqual((await self.client.get(link, follow_redirects=False)).status_code, 200, link)
 
     async def test_the_page_is_fit_for_search_and_can_be_reached(self):
         response = await self.client.get('/worlds')

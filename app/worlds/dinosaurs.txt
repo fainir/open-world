@@ -1,5 +1,7 @@
 title: Dinosaur valley
 about: Dinosaurs as tall as houses walk around and roar. A T-rex hunts you, and a clock counts how long you survive.
+short: How long can you survive?
+search: free 3D dinosaur game online
 picture: Three green dinosaurs as tall as houses on a meadow, with a small player in front of them
 place: 6
 typed: add big dinosaurs that walk around and roar

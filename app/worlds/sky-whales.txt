@@ -1,7 +1,9 @@
 title: Sky whales
 about: Walk under three giant whales that swim slowly through an orange and pink sunset. Nobody chases you here.
+short: A calm walk under giant whales
+search: free 3D whale game online
 picture: Three giant dark blue whales swim through an orange and pink evening sky above a small player
-place: 12
+place: 13
 typed: let giant whales swim through the sky
 typed: make it sunset with an orange and pink sky
 

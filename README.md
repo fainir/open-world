@@ -4,7 +4,7 @@
 
 **[Play OpenWorld on desktop or mobile](https://open-world.gg/?utm_source=github&utm_medium=readme&utm_campaign=openworld-readme-first-edit)**. Play in your browser without an account. If an included text edit is available, choose **Try an edit** to open the starter ideas.
 
-Use the **Open World** menu during play to visit [Hangar Lake Resort](https://open-world.gg/island/resort) or [create a place](https://open-world.gg/island#studio). Both open in a new tab so you can return to your city session.
+Use the **15 more games** menu during play to visit [Hangar Lake Resort](https://open-world.gg/island/resort) or [create a place](https://open-world.gg/island#studio). Both open in a new tab so you can return to your city session.
 
 <p align="center">
   <a href="https://open-world.gg/?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=openworld-readme-first-edit"><img src="media/first-edit.webp" width="800" alt="Someone types &quot;Add a big friendly dragon ... Make it huge&quot; into OpenWorld, and the next picture shows a giant green dragon flying over the city"></a>

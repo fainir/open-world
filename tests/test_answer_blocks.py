@@ -35,6 +35,13 @@ class AnswerBlocks(unittest.TestCase):
             'a rule behind every block': both.replace('>>>SEARCH\n', '>>>SEARCH\n===\n') + TAGS,
             'lines of a text around the blocks': '---\n' + ONE + '...\n---\n' + TWO + '---\n' + TAGS,
             'a title with a rule under it': 'The dragon\n===\n' + ONE + 'The flight\n===\n' + TWO + TAGS,
+            # Three wishes of January 1, 2027 were refused for a tag in the code that ended and that nobody had opened.
+            'the end of the script behind the last code': TAGS + ONE + TWO.replace('>>>SEARCH', '</script>\n>>>SEARCH'),
+            'the end of the page behind the last code': TAGS + ONE + TWO.replace('>>>SEARCH', '</script>\n</body>\n</html>\n\n>>>SEARCH'),
+            'the end of the page behind every block': both.replace('>>>SEARCH', '  </script>  \n</body> </html>\n>>>SEARCH') + TAGS,
+            'the end of the script in place of the last line': TAGS + ONE + TWO.replace('>>>SEARCH\n', '</script>\n'),
+            'the end of what we give the game in': both.replace('>>>SEARCH', '</current_game_code>\n>>>SEARCH') + TAGS,
+            'the end of an answer behind a mark on the same line': both.replace('\n>>>SEARCH', '\n</answer>>>>SEARCH') + TAGS,
             # The slips that saved answers really had.
             'a second === before the end': both.replace('>>>SEARCH', '===\n>>>SEARCH') + TAGS,
             'a second === as the end': both.replace('>>>SEARCH', '===') + TAGS,
@@ -59,6 +66,8 @@ class AnswerBlocks(unittest.TestCase):
             'the next first line behind the code': both.replace('\n>>>SEARCH\n<<<SEARCH', '<<<SEARCH') + TAGS,
             'the description behind the code': (both + TAGS).replace('\n>>>SEARCH\n<desc', '<desc'),
             'no first line behind another block': ONE + '\n' + TWO.replace('<<<SEARCH\n', '') + TAGS,
+            'two changes in one block': both.replace('>>>SEARCH\n<<<SEARCH\n', '===\n') + TAGS,
+            'the description first, then two changes in one block': TAGS + both.replace('>>>SEARCH\n<<<SEARCH\n', '===\n\n'),
             # Nothing stands behind the last block when the description came first.
             'the answer ends without a last line': TAGS + both[:-len('>>>SEARCH\n')],
             'the answer ends with a second ===': TAGS + both.replace('>>>SEARCH', '==='),
@@ -72,6 +81,15 @@ class AnswerBlocks(unittest.TestCase):
         for name, answer in {
             'a rule in the middle of the code': ONE.replace('const dragon=1;\n', 'const dragon=1;\n===\n') + TAGS,
             'no rule': ONE.replace('===\n', '') + TAGS,
+            'four rules, which make no pairs': (ONE + TWO).replace('>>>SEARCH\n<<<SEARCH\n', '===\nlet b=2;\n===\n') + TAGS,
+            'two changes in one block, the second without new code': (ONE + TWO).replace('>>>SEARCH\n<<<SEARCH\n', '===\n').replace('fly(dt);\n// SKY\n>>>', '>>>') + TAGS,
+            'two changes in one block that never ends': (ONE + TWO).replace('>>>SEARCH\n<<<SEARCH\n', '===\n').replace('>>>SEARCH\n', '') + TAGS,
+            # Rules that belong to the code itself: a title between two lines of signs, in a comment and in a text.
+            'a title in a comment': ONE.replace('const dragon=1;\n', '/*\n=====\nTHE SKY\n=====\n*/\nconst dragon=1;\n') + TAGS,
+            'a title in a comment that begins with a line of code': ONE.replace('const dragon=1;\n', '/* const a=1;\n=====\nTHE SKY\n=====\n*/\nconst dragon=1;\n') + TAGS,
+            'a title in a text': ONE.replace('const dragon=1;\n', 'const sign=`The sign;\n=====\nTHE SKY\n=====\n`;\n') + TAGS,
+            'a title in a tag': ONE.replace('const dragon=1;\n', '<pre>\n=====\nTHE SKY\n=====\n</pre>\n') + TAGS,
+            'a function that goes on behind a rule': ONE.replace('const dragon=1;\n', 'function fly(){\n=====\n// SKY\n=====\n}\n') + TAGS,
             'two first lines': '<<<SEARCH\n' + ONE + TAGS,
             'no quote': '<<<SEARCH\n===\nconst dragon=1;\n>>>SEARCH\n' + TAGS,
             'code behind the end': ONE + 'const more=1;\n>>>SEARCH\n' + TAGS,
@@ -105,17 +123,62 @@ class AnswerBlocks(unittest.TestCase):
                 self.assertIsNone(read_blocks(answer)[0])
 
     def test_a_line_that_can_be_no_code_is_never_saved(self):
-        lines = ['</>>>', '</>', '>>', '===>', '>>>;', '<<', '<< the sky', '==', '=', '**', '/', '\\', '<!--', '<<<search>>>', '[/SEARCH]', '---', '...', '->', '"', '#', '<|endoftext|>', '</END>', '</search>', '/* x */ </search>',
-                 '=== The sky ===', '```js here', '@@ -1,2 +3,4 @@', '</answer>', '</thinking>', '</code>', '</Description>', '</script>', '<function_calls>',
+        lines = ['</>>>', '</>', '>>', '===>', '>>>;', '<<', '<< the sky', '==', '=', '**', '/', '\\', '<!--', '<<<search>>>', '[/SEARCH]', '---', '...', '->', '"', '#', '<|endoftext|>', '</END>', '/* x */ </search>',
+                 '=== The sky ===', '```js here', '@@ -1,2 +3,4 @@', 'x=1;</script>', '<function_calls>',
                  '<parameter name="content">', f'<{PREFIX}invoke name="edit">', f'x=1;</{PREFIX}parameter>', 'x=1;</parameter>']
         for line in lines:
             for answer in (ONE.replace('>>>SEARCH', line + '\n>>>SEARCH'), ONE.replace('>>>SEARCH', line) + TWO, ONE.replace('const dragon', line + '\nconst dragon')):
                 self.assertIsNone(read_blocks(answer + TAGS)[0], line)
+        # The end of something alone behind the last code is left out. In front of code nobody knows what it means.
+        for line in ('</search>', '</answer>', '</thinking>', '</code>', '</Description>', '</script>', '</style>', '</BODY></HTML>'):
+            self.assertEqual(read_blocks(ONE.replace('>>>SEARCH', line + '\n>>>SEARCH') + TAGS)[0], [FIRST], line)
+            self.assertEqual(read_blocks(ONE.replace('>>>SEARCH', line) + TWO + TAGS)[0], [FIRST, SECOND], line)
+            self.assertIsNone(read_blocks(ONE.replace('const dragon', line + '\nconst dragon') + TAGS)[0], line)
         for signs in ('/', '=', '**', '\\', '"', '# ', '- '):
             self.assertIsNone(read_blocks(ONE.replace('>>>SEARCH', signs + '>>>SEARCH') + TAGS)[0], signs)
         # The log says what is wrong when the signs of the lines do not.
-        self.assertEqual([read_blocks(ONE.replace('>>>SEARCH', line + '\n>>>SEARCH'))[1] for line in ('</answer>', '<parameter name="a">')],
-                         ['S.=.s, a tag ends that nobody opened', 'S.=.s, a tag of the answer in the code'])
+        self.assertEqual([read_blocks(ONE.replace('const dragon', line + '\nconst dragon'))[1] for line in ('</script>', '</p><p>\ny=2;</DIV></b>', '</secretcastle>', '<parameter name="a">')],
+                         ['S.=.s, a tag ends that nobody opened: script in line 1 of 3', 'S.=.s, a tag ends that nobody opened: div in line 2 of 4, b in line 2 of 4',
+                          'S.=.s, a tag ends that nobody opened: unknown in line 1 of 3', 'S.=.s, a tag of the answer in the code'])
+
+    def test_the_end_of_the_page_behind_the_last_code_is_left_out(self):
+        def read(*blocks):
+            return read_blocks(TAGS + ''.join(f'<<<SEARCH\n{quote}\n===\n{code}\n>>>SEARCH\n' for quote, code in blocks))[0]
+        # What the quote ends itself stays, and so does what the new code opened. Code needs no semicolon, and a comment may stand behind it.
+        for quote, code in (('</body>', '<b>1</b>\n</body>'), ('draw();\n</script>', 'fly();\n</script>'), ('<p>Map</p>', '<p>Map</p>\n<div>\n<b>1</b>\n</div>'),
+                            ('let a=1;', 'hud.innerHTML=`<ul>\n<li>1</li>\n</ul>`;\nlet a=1;'), ('let a=1;', 'let a=1;\nfly(); // over the city'), ('let a=1;', 'let a=2'), ('let a=1;', '// no second <script> here\nlet a=1;'),
+                            ('.hud{}', '.hud{color:red}\n/* the map */')):
+            for ends in ('', '\n</html>', '</html>' if code.endswith('</div>') else '\n\n</html>\n', '\n</answer>\n</html>'):
+                self.assertEqual(read((quote, code + ends)), [(quote, code)], ends)
+        # The end of the page shows that the answer did not break off. So the last line of the block may be missing behind any code.
+        for code in ('let a=1;\nfly(); // over the city', 'let a=1;\nlet b=2'):
+            self.assertEqual(read_blocks(TAGS + f'<<<SEARCH\nlet a=1;\n===\n{code}\n</script>\n')[0], [('let a=1;', code)])
+            self.assertEqual(read_blocks(TAGS + f'<<<SEARCH\nlet a=1;\n===\n{code}\n'), (None, 'TTS.=.'))
+            self.assertIsNone(read_blocks(f'<<<SEARCH\nlet a=1;\n===\n{code}\n</script>\n')[0])
+        self.assertEqual(read_blocks(TAGS + '<<<SEARCH\nlet a=1;\n===\nlet a=1;\n</div>\n')[1], 'TTS.=., a tag ends that nobody opened: div in line 2 of 2')
+        # Of two changes only the one that ended the script by mistake loses its last line.
+        ends = ('draw();\n</script>', 'fly();\n</script>')
+        self.assertEqual(read(ends, ('let a=1;', 'let a=1;\n</script>')), [ends, ('let a=1;', 'let a=1;')])
+
+    def test_an_end_that_may_be_meant_is_not_left_out(self):
+        def read(*blocks):
+            return read_blocks(TAGS + ''.join(f'<<<SEARCH\n{quote}\n===\n{code}\n>>>SEARCH\n' for quote, code in blocks))[0]
+        for blocks in (
+            # A part of the page: perhaps the rest shall stand outside of it, perhaps its beginning is missing.
+            *([('<b>1</b>', f'<b>1</b>\n</{name}>')] for name in ('div', 'p', 'h5', 'details', 'canvas', 'secretbox')), [('let a=1;', 'let a=1;\n</div>\n</body>')],
+            [('<p>Map</p>', '<div>\n<p>Map</p>'), ('let a=1;', 'let a=1;\n</div>')],
+            # Something opens it: another change, the quote, or the lines in front of it, and then the one too many stands further up.
+            [('<p>Map</p>', '<p>Map</p>\n<style>'), ('<p>Help</p>', '.hud{}\n</style>')], [('<style>', '.hud{}\n</style>')], [('<p>Map</p>', '<p>Map</p>\n</style>\n<style>\n.hud{}\n</style>')],
+            [('</style>\n<p>Map</p>', '<p>Map</p>'), ('.hud{}', '.hud{}\n</style>')],
+            # A word in a comment or a text opens nothing, and a browser ends the script of the game at the first </script>.
+            [('let a=1;', '// no second <script> here\nlet a=1;\n</script>\n</body>')], [('let a=1;', "a.text='<script>';\nlet a=1;\n</script></body>")],
+            [('let a=1;', '// <script>\nlet a=1;</script>\n</body>')], [('let a=1;', '// <script>\nlet a=1;\n</SCRIPT> // the end\n</body>')],
+            [('let a=1;', '// <script>\nlet a=1;\n</script>\n<!-- the end -->\n</body>')],
+            # What is left is not a change that stands on its own, or more than a page has was left out.
+            [('let a=1;', '</script>')], [('let a=1;', 'let a=1;\nNow the dragon flies over\n</script>')], [('let a=1;', 'function fly(){\n  up();\n</script>')],
+            [('let a=1;', 'let a=1;\n}\nloop();\n})();\n</script>')], [('let a=1;', 'let a=1;' + '\n</body>' * 9)],
+        ):
+            self.assertIsNone(read(*blocks), blocks)
 
     def test_new_code_may_open_and_close_tags(self):
         for quote, code in (('</body>', '<div id="hud">\n<b>SEARCH</b>\n</div>\n</body>'), ('<p>A</p>', '<P>A</p>'), ('</div>\n</div>', '</div>\n<br>\n</div>'),
@@ -127,6 +190,12 @@ class AnswerBlocks(unittest.TestCase):
         for quote, code in (('let a=1;', 'let  a = 2;'), ("showTip('Flying!')", "showTip('A dragon!')"), ('scene.fog=new THREE.Fog(1);', 'scene.fog=null;'),
                             ('<h1>OPEN WORLD</h1>', '<h1>DRAGON WORLD</h1>'), ('// SKY', 'fly(dt);\n// SKY'), ('function up(x){', 'function up(x){\n  if(x)return;')):
             self.assertEqual(read_blocks(f'{TAGS}<<<SEARCH\n{quote}\n===\n{code}\n')[0], [(quote, code)])
+
+    def test_three_changes_in_one_block(self):
+        packed = '<<<SEARCH\n' + '\n===\n'.join(('a();', 'b();', 'c();', 'd();', 'e();', 'f();\ng();')) + '\n>>>SEARCH\n'
+        self.assertEqual(read_blocks(packed + TAGS), ([('a();', 'b();'), ('c();', 'd();'), ('e();', 'f();\ng();')], 'S.=.=.=.=.=.sTT, several changes in one block'))
+        # The log does not call a block with an even number of rules so.
+        self.assertEqual(read_blocks(packed.replace('===\nf();', 'f();') + TAGS), (None, 'S.=.=.=.=.sTT'))
 
     def test_a_second_rule_ends_the_code_whatever_it_looks_like(self):
         self.assertEqual(read_blocks(f'<<<SEARCH\nlet a=1;\n===\nlet a=2; // the dragon\n===\n{TAGS}')[0], [('let a=1;', 'let a=2; // the dragon')])
@@ -188,10 +257,13 @@ class AnswerBlocks(unittest.TestCase):
         # One answer of 5 KB full of these signs once held up every other visitor for six seconds.
         for text in ('<<<SEARCH\n' * 300 + '===\n' * 600, '<<<SEARCH\nx\n' * 300 + '===\nx\n' * 600, '<<<SEARCH\n' + 'x\n' * 20000, '<<<SEARCH\n' + '\n' * 20000,
                      ONE + 'x\n\n' * 10000, 'x\n>>>SEARCH\n' * 10000, 'x' + ' ' * 100000, '<' * 100000, 'x SEARCH ' * 10000, '<<<SEARCH\nx\n===\nx' + '\n' * 60000 + 'x',
-                     '<<<SEARCH\nx\n===\n' + 'SEARCH\n' * 15000 + 'x', ONE + 'x\n===\n' * 15000,
+                     '<<<SEARCH\nx\n===\n' + 'SEARCH\n' * 15000 + 'x', ONE + 'x\n===\n' * 15000, '<<<SEARCH\n' + 'x\n===\n' * 15000, '<<<SEARCH\nx\n===\nx\n===\n' * 6000, '<<<SEARCH\n' + 'x\n\n===\n' * 15001 + 'x\n>>>SEARCH\n',
+                     '<<<SEARCH\nx;\n===\nx;\n===\nx;\n===\nx;\n>>>SEARCH\n' * 2500,
                      TAGS + '<<<SEARCH\nx\n===\n' + 'a(b)' * 30000 + 'x', TAGS + '<<<SEARCH\n' + 'x\n' * 30000 + '===\n' + 'y\n' * 30000, TAGS + ONE + 'a(' * 60000,
                      TAGS + '<<<SEARCH\n' + 'ab\n' * 20000 + '===\n' + 'aa\n' * 20000 + 'ab\n',
-                     '<<<SEARCH\nx\n===\n' + '<b></i>' * 15000 + '\n>>>SEARCH\n', '=' * 100000 + 'x', '<' * 50000 + '=' * 50000 + 'x', ONE + 'x\n' * 60000):
+                     '<<<SEARCH\nx\n===\n' + '<b></i>' * 15000 + '\n>>>SEARCH\n', '<<<SEARCH\nx;\n===\nx;\n' + '</b>\n' * 20000 + '>>>SEARCH\n', '<<<SEARCH\nx;\n===\nx;\n</b>\n>>>SEARCH\n' * 3000,
+                     '<<<SEARCH\nx;\n===\n' + '<i>\n' * 20000 + '</html>\n' * 8 + '>>>SEARCH\n', '<<<SEARCH\nx;\n===\nx;' + '</html>' * 14000 + '\n>>>SEARCH\n',
+                     ''.join(f'<<<SEARCH\n<t{n}>\n===\n<t{n}>\n</html>\n>>>SEARCH\n' for n in range(2200)), '=' * 100000 + 'x', '<' * 50000 + '=' * 50000 + 'x', ONE + 'x\n' * 60000):
             start = time.process_time()
             read_blocks(text)
             self.assertLess(time.process_time() - start, 1, text[:30])
